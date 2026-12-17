@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MAGNIFY, magnify, scaleAt } from "./magnify";
+import { DEFAULT_MAGNIFY, magnify, scaleAt, withStrength } from "./magnify";
 
 const centers = [24, 80, 136]; // drei Icons, 56 px Abstand
 
@@ -31,5 +31,29 @@ describe("magnify", () => {
 
   it("Maus weit weg: keine Vergrößerung", () => {
     expect(magnify(centers, 2000).every((t) => t.scale === 1 && t.shift === 0)).toBe(true);
+  });
+});
+
+describe("withStrength", () => {
+  const full = [
+    { scale: 1.6, shift: -20 },
+    { scale: 1.2, shift: 10 },
+  ];
+
+  it("lässt bei Stärke 1 alles, wie es ist", () => {
+    expect(withStrength(full, 1)).toEqual(full);
+  });
+
+  it("schaltet bei Stärke 0 die Vergrößerung ab", () => {
+    expect(withStrength(full, 0)).toEqual([
+      { scale: 1, shift: -0 },
+      { scale: 1, shift: 0 },
+    ]);
+  });
+
+  it("halbiert bei Stärke 0,5 Vergrößerung und Verschiebung", () => {
+    const half = withStrength(full, 0.5);
+    expect(half[0].scale).toBeCloseTo(1.3);
+    expect(half[0].shift).toBeCloseTo(-10);
   });
 });

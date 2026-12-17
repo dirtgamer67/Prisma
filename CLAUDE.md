@@ -31,6 +31,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - `main` ist 420 px hoch: unten 190 px Vergrößerungszone, darüber Platz für die Fenster-Vorschau. Beim Hovern = Region aus Zone + Vorschau-Panel.
 - Taskleiste ersetzen: das **Dock-Fenster** (`main`) ist als AppBar angemeldet – nie das Glas, das beim Hovern ständig bewegt wird (macht es träge). Shell_TrayWnd wird versteckt und bei SHOW erneut versteckt.
 - Fensterregion nur setzen, wenn sie sich ändert (`RegionShape`): SetWindowRgn zeichnet das ganze Fenster neu.
+- Vergrößerung ohne CSS-Übergänge: `dockMotion.ts` schickt pro Bild erst die neue Leistengröße an Rust (Glas wird verschoben), wartet auf die Antwort und zeichnet erst dann. Nie mehrere `set_dock_layout` ohne Warten hintereinander – sonst staut es sich und das Glas hinkt hunderte ms hinterher.
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
@@ -51,6 +52,7 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/api.ts                 Brücke zu Rust (invoke + Events)
   lib/types.ts               Datentypen, die Rust und Oberfläche teilen
   lib/magnify.ts             Rechnung für die Hover-Vergrößerung (reine Funktion, getestet)
+  lib/dockMotion.ts          Takt der Vergrößerung: erst Glas verschieben, dann zeichnen (getestet)
   lib/dockItems.ts           angepinnte + laufende Apps zu Dock-Einträgen zusammenführen
   lib/contextMenu.ts         Rechtsklick-Menü (natives Windows-Menü)
   lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)

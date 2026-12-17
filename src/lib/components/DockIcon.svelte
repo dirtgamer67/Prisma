@@ -61,7 +61,7 @@
     width: var(--icon-size);
     height: var(--icon-size);
     transform-origin: 50% 100%; /* von unten mittig wachsen */
-    transition: transform var(--magnify-speed) ease-out;
+    /* Kein CSS-Übergang: der Takt in dockMotion.ts animiert, synchron zum Glas. */
     will-change: transform;
   }
   img,
@@ -114,8 +114,7 @@
     transition:
       opacity 150ms ease,
       width 150ms ease,
-      left 150ms ease,
-      transform var(--magnify-speed) ease-out;
+      left 150ms ease;
   }
   .running .dot {
     opacity: 1;

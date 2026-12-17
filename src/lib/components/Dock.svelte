@@ -3,9 +3,10 @@
   import * as api from "../api";
   import { showItemMenu } from "../contextMenu";
   import { buildDockItems, normalizePath } from "../dockItems";
-  import { DEFAULT_MAGNIFY, magnify, type IconTransform } from "../magnify";
+  import { createDockMotion, type MotionFrame } from "../dockMotion";
+  import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
-  import type { DockItem, PinnedApp, RunningState } from "../types";
+  import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import DockIcon from "./DockIcon.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
@@ -18,7 +19,8 @@
   let running = $state<RunningState>({ apps: [], activePath: null });
   let icons = $state<Record<string, string>>({});
   let launching = $state<Record<string, boolean>>({});
-  let pointerX = $state<number | null>(null);
+  /** Was gerade gezeichnet wird – kommt aus dem Takt (dockMotion), erst nachdem das Glas folgt. */
+  let motionFrame = $state<MotionFrame>({ pointerX: null, strength: 0 });
   let expanded = false;
   let pointerInBar = false;
   let bar: HTMLDivElement;
@@ -28,22 +30,28 @@
   const groups = $derived(buildDockItems(pinned, running));
   const items = $derived([...groups.pinned, ...groups.others]);
 
-  // Mittelpunkte der Icons ohne Vergrößerung (offsetLeft ignoriert transform).
-  const transforms: IconTransform[] = $derived.by(() => {
+  /**
+   * Vergrößerung für einen Zustand. Icon-Mitten in Fenster-Koordinaten (ohne Vergrößerung;
+   * offsetLeft ignoriert transform) – die ändern sich nicht, wenn die Leiste wächst.
+   */
+  function transformsFor(frame: MotionFrame): IconTransform[] {
+    const left = bar?.getBoundingClientRect().left ?? 0;
     const centers = items.map((_, i) => {
       const el = iconElements[i];
-      return el ? el.offsetLeft + el.offsetWidth / 2 : 0;
+      return el ? left + el.offsetLeft + el.offsetWidth / 2 : 0;
     });
-    return magnify(centers, pointerX, DEFAULT_MAGNIFY);
-  });
+    return withStrength(magnify(centers, frame.pointerX, DEFAULT_MAGNIFY), frame.strength);
+  }
+  const transforms: IconTransform[] = $derived(transformsFor(motionFrame));
 
   // Zusätzliche Breite eines vergrößerten Icons.
   const extraOf = (t: IconTransform) => DEFAULT_MAGNIFY.baseSize * (t.scale - 1);
   // Um so viel wächst die Icon-Reihe nach links und rechts → Balken wächst mit, Uhr rückt nach rechts.
-  const spread = $derived.by(() => {
-    const last = transforms.at(-1);
+  function spreadOf(list: IconTransform[]): number {
+    const last = list.at(-1);
     return last ? Math.round(last.shift + extraOf(last) / 2) : 0;
-  });
+  }
+  const spread = $derived(spreadOf(transforms));
   // Der Trennstrich zwischen angepinnten und anderen Apps rückt mit.
   const groupDividerShift = $derived.by(() => {
     const first = transforms[groups.pinned.length];
@@ -86,11 +94,14 @@
   function sendLayout() {
     if (!bar) return;
     const rect = bar.getBoundingClientRect();
-    const panel = previewItem && previewElement ? previewElement.getBoundingClientRect() : null;
-    const preview = panel ? { x: panel.left, y: panel.top, width: panel.width, height: panel.height } : null;
     api
-      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, preview)
+      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, previewRect())
       .catch((err) => api.reportError("Dock-Layout", err));
+  }
+
+  function previewRect(): BarRect | null {
+    const panel = previewItem && previewElement ? previewElement.getBoundingClientRect() : null;
+    return panel ? { x: panel.left, y: panel.top, width: panel.width, height: panel.height } : null;
   }
 
   let shrinkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -113,34 +124,42 @@
     setExpanded(pointerInBar || previewPath !== null);
   }
 
-  // --- Maus: Position höchstens einmal pro Bild auswerten ---
-  let frame = 0;
-  let lastClientX = 0;
+  // --- Maus: Takt, der erst das Glas verschiebt und dann zeichnet (siehe dockMotion.ts) ---
+  const motion = createDockMotion({
+    durationMs: 110,
+    sync: (frame) => {
+      if (!bar) return Promise.resolve();
+      // Leistengröße NACH diesem Schritt vorhersagen: wächst um `next - spread` je Seite.
+      const next = spreadOf(transformsFor(frame));
+      const r = bar.getBoundingClientRect();
+      const predicted = { x: r.left - (next - spread), y: r.top, width: r.width + 2 * (next - spread), height: r.height };
+      return api
+        .setDockLayout(predicted, expanded, previewRect())
+        .catch((err) => api.reportError("Dock-Layout", err));
+    },
+    apply: (frame) => (motionFrame = frame),
+  });
+
   function onPointerMove(event: PointerEvent) {
-    lastClientX = event.clientX;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      pointerX = lastClientX - bar.getBoundingClientRect().left;
-    });
+    motion.move(event.clientX);
   }
   function onPointerEnter(event: PointerEvent) {
     pointerInBar = true;
     updateExpanded();
-    onPointerMove(event);
+    motion.move(event.clientX);
   }
   function onPointerLeave() {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    pointerX = null;
     pointerInBar = false;
     updateExpanded();
+    motion.leave();
   }
 
-  /** Spielmodus an/aus: Maus ist woanders → Vergrößerung und Vorschau zurücksetzen. */
+  /** Spielmodus an/aus: Maus ist woanders → Vergrößerung und Vorschau sofort zurücksetzen. */
   function resetHover() {
     hover.close();
-    onPointerLeave();
+    pointerInBar = false;
+    updateExpanded();
+    motion.reset();
   }
 
   // --- Aktionen ---
@@ -285,7 +304,6 @@
     gap: var(--icon-gap);
     height: var(--bar-height);
     padding: 0 calc(12px + var(--spread, 0px));
-    transition: padding var(--magnify-speed) ease-out;
     box-sizing: border-box;
     border-radius: var(--bar-radius);
     /* Das Glas selbst liefert das Acrylic-Fenster dahinter; hier nur Rand und Glanz. */
@@ -300,7 +318,6 @@
     display: flex;
     align-items: center;
     height: 100%;
-    transition: transform var(--magnify-speed) ease-out;
   }
   .divider {
     align-self: center;
@@ -308,6 +325,5 @@
     height: 36px;
     margin: 0 4px;
     background: rgba(255, 255, 255, 0.25);
-    transition: transform var(--magnify-speed) ease-out;
   }
 </style>

@@ -48,3 +48,11 @@ export function magnify(
     return { scale, shift };
   });
 }
+
+/**
+ * Schwächt die Vergrößerung ab: 0 = aus, 1 = voll. So wachsen/schrumpfen die Icons
+ * beim Betreten/Verlassen weich – ohne CSS-Übergang (der würde dem Glas davonlaufen).
+ */
+export function withStrength(transforms: IconTransform[], strength: number): IconTransform[] {
+  return transforms.map(({ scale, shift }) => ({ scale: 1 + (scale - 1) * strength, shift: shift * strength }));
+}
