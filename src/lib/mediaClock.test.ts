@@ -14,6 +14,7 @@ const base: MediaInfo = {
   canNext: true,
   canPrevious: true,
   cover: null,
+  videoId: null,
 };
 
 describe("positionAt", () => {

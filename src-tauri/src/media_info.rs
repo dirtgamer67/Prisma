@@ -32,6 +32,8 @@ pub struct MediaInfo {
     pub can_previous: bool,
     /// Cover als data-URL (wird gesondert geladen, siehe `read_cover`).
     pub cover: Option<String>,
+    /// YouTube-Video-ID (nur von der Firefox-Erweiterung; für das Musikvideo in Etappe 4).
+    pub video_id: Option<String>,
 }
 
 /// Titel, Status und Zeitleiste lesen (ohne Cover – das ist teurer und ändert sich selten).
@@ -57,6 +59,7 @@ pub fn read(session: &Session) -> windows::core::Result<MediaInfo> {
         can_next: controls.IsNextEnabled()?,
         can_previous: controls.IsPreviousEnabled()?,
         cover: None,
+        video_id: None,
     })
 }
 

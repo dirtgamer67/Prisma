@@ -70,6 +70,8 @@ export interface MediaInfo {
   canPrevious: boolean;
   /** Cover als data-URL. */
   cover: string | null;
+  /** YouTube-Video-ID (nur über die Firefox-Erweiterung). */
+  videoId: string | null;
 }
 
 export type MediaAction = "toggle" | "next" | "previous";

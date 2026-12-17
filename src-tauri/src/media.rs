@@ -1,8 +1,9 @@
 //! Beobachtet die Windows-Medienschnittstelle – nur über Ereignisse, ohne Polling.
 //!
 //! Ein eigener Thread wartet auf Signale ("andere App spielt jetzt", "neuer Titel",
-//! "Pause gedrückt"), sammelt sie 60 ms lang und meldet dann den neuen Stand als
-//! Ereignis `media-changed` an die Oberfläche.
+//! "Pause gedrückt", "Firefox-Erweiterung meldet sich"), sammelt sie 60 ms lang,
+//! führt beide Quellen zusammen (media_merge.rs) und meldet den neuen Stand als
+//! Ereignis `media-changed` – aber nur, wenn sich wirklich etwas geändert hat.
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::Mutex;
@@ -16,7 +17,9 @@ use windows::Media::Control::{
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
+use crate::bridge;
 use crate::media_info::{self, MediaInfo};
+use crate::media_merge::{self, EXTENSION_SOURCE};
 
 pub const EVENT_NAME: &str = "media-changed";
 /// So lange werden Signale gesammelt, bevor wir einmal neu lesen.
@@ -30,6 +33,8 @@ enum Signal {
     Properties,
     /// Play/Pause oder Position geändert.
     State,
+    /// Die Firefox-Erweiterung hat etwas gemeldet.
+    Extension,
 }
 
 /// Die beobachtete Sitzung (für Play/Pause-Befehle) und der zuletzt gemeldete Stand.
@@ -37,8 +42,13 @@ static CURRENT: Mutex<Option<Session>> = Mutex::new(None);
 static LAST: Mutex<Option<MediaInfo>> = Mutex::new(None);
 
 pub fn start(app: AppHandle) {
+    let (tx, rx) = channel();
+    let from_extension = tx.clone();
+    bridge::start(move || {
+        let _ = from_extension.send(Signal::Extension);
+    });
     let spawned = std::thread::Builder::new().name("media-watcher".into()).spawn(move || {
-        if let Err(err) = run(&app) {
+        if let Err(err) = run(&app, tx, rx) {
             log::error!("Medien-Beobachter: {err}");
         }
     });
@@ -54,6 +64,10 @@ pub fn current() -> Option<MediaInfo> {
 
 /// Play/Pause, weiter, zurück in der App, die gerade spielt.
 pub fn control(action: &str) -> Result<(), String> {
+    let from_extension = LAST.lock().ok().and_then(|l| l.as_ref().map(|i| i.source == EXTENSION_SOURCE));
+    if from_extension == Some(true) {
+        return bridge::send_command(action);
+    }
     let session = CURRENT
         .lock()
         .map_err(|_| "Medien-Zustand gesperrt".to_string())?
@@ -72,7 +86,7 @@ pub fn control(action: &str) -> Result<(), String> {
     }
 }
 
-fn run(app: &AppHandle) -> Result<(), String> {
+fn run(app: &AppHandle, tx: Sender<Signal>, rx: Receiver<Signal>) -> Result<(), String> {
     // SAFETY: COM für diesen Thread starten (WinRT braucht das); bleibt bis Programmende.
     unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }
         .ok()
@@ -81,7 +95,6 @@ fn run(app: &AppHandle) -> Result<(), String> {
         .and_then(|op| op.join())
         .map_err(|e| format!("Medienschnittstelle öffnen: {e}"))?;
 
-    let (tx, rx) = channel();
     let on_session = tx.clone();
     manager
         .CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
@@ -100,10 +113,15 @@ fn run(app: &AppHandle) -> Result<(), String> {
 
     let mut watched = Watched::default();
     let mut cover: Option<String> = None;
+    let mut from_windows: Option<MediaInfo> = None;
     let _ = tx.send(Signal::Session);
-    while let Some(signals) = next_batch(&rx) {
+    // Solange die Erweiterung einen Stand hat, nach dessen Ablauf einmal neu prüfen.
+    while let Some(signals) = next_batch(&rx, bridge::time_until_stale()) {
         if signals.contains(&Signal::Session) {
             watched = watched.switch_to(manager.GetCurrentSession().ok(), &tx);
+            if let Ok(mut current) = CURRENT.lock() {
+                current.clone_from(&watched.session);
+            }
         }
         if signals.iter().any(|s| matches!(s, Signal::Session | Signal::Properties)) {
             cover = watched.session.as_ref().and_then(|s| {
@@ -113,14 +131,27 @@ fn run(app: &AppHandle) -> Result<(), String> {
                 })
             });
         }
-        publish(app, watched.session.as_ref(), &cover);
+        if signals.iter().any(|s| *s != Signal::Extension) {
+            from_windows = read_windows(watched.session.as_ref(), &cover);
+        }
+        let info = media_merge::merge(from_windows.clone(), bridge::active_track().as_ref());
+        publish(app, info);
     }
     Ok(())
 }
 
-/// Wartet auf ein Signal und sammelt danach kurz weitere ein. `None` = Kanal zu.
-fn next_batch(rx: &Receiver<Signal>) -> Option<Vec<Signal>> {
-    let mut signals = vec![rx.recv().ok()?];
+/// Wartet auf ein Signal (höchstens `timeout`) und sammelt danach kurz weitere ein.
+/// Leere Liste = Zeit abgelaufen; `None` = Kanal zu.
+fn next_batch(rx: &Receiver<Signal>, timeout: Option<Duration>) -> Option<Vec<Signal>> {
+    let first = match timeout {
+        Some(timeout) => match rx.recv_timeout(timeout + DEBOUNCE) {
+            Ok(signal) => signal,
+            Err(RecvTimeoutError::Timeout) => return Some(Vec::new()),
+            Err(RecvTimeoutError::Disconnected) => return None,
+        },
+        None => rx.recv().ok()?,
+    };
+    let mut signals = vec![first];
     loop {
         match rx.recv_timeout(DEBOUNCE) {
             Ok(signal) => signals.push(signal),
@@ -130,8 +161,8 @@ fn next_batch(rx: &Receiver<Signal>) -> Option<Vec<Signal>> {
     }
 }
 
-/// Neuen Stand lesen und nur bei Änderung melden.
-fn publish(app: &AppHandle, session: Option<&Session>, cover: &Option<String>) {
+/// Stand der Windows-Medienschnittstelle lesen (leere Sitzungen zählen als nichts).
+fn read_windows(session: Option<&Session>, cover: &Option<String>) -> Option<MediaInfo> {
     let info = session.and_then(|s| match media_info::read(s) {
         Ok(mut info) => {
             info.cover = cover.clone();
@@ -146,15 +177,17 @@ fn publish(app: &AppHandle, session: Option<&Session>, cover: &Option<String>) {
             None
         }
     });
-    let info = info.filter(|i| !i.title.is_empty()); // leere Sitzungen ignorieren
-    if let Ok(mut current) = CURRENT.lock() {
-        *current = session.cloned();
-    }
+    info.filter(|i| !i.title.is_empty())
+}
+
+/// Neuen Stand nur melden, wenn er sich von dem unterscheidet, was die Oberfläche
+/// ohnehin selbst weiterrechnet (sonst kämen 4 Meldungen pro Sekunde an).
+fn publish(app: &AppHandle, info: Option<MediaInfo>) {
     let Ok(mut last) = LAST.lock() else {
         log::error!("Medien-Zustand gesperrt");
         return;
     };
-    if *last == info {
+    if !media_merge::is_significant(last.as_ref(), info.as_ref()) {
         return;
     }
     if last.as_ref().map(|l| (&l.title, &l.artist)) != info.as_ref().map(|i| (&i.title, &i.artist)) {

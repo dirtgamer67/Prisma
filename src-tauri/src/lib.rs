@@ -2,6 +2,7 @@
 
 mod app_actions;
 mod app_info;
+mod bridge;
 mod appbar;
 mod commands;
 mod dock_window;
@@ -12,6 +13,7 @@ mod logging;
 mod lyrics;
 mod media;
 mod media_info;
+mod media_merge;
 mod paths;
 mod settings;
 mod state;

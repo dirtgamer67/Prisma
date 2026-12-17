@@ -34,6 +34,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Vergrößerung ohne CSS-Übergänge: `dockMotion.ts` schickt pro Bild erst die neue Leistengröße an Rust (Glas wird verschoben), wartet auf die Antwort und zeichnet erst dann. Nie mehrere `set_dock_layout` ohne Warten hintereinander – sonst staut es sich und das Glas hinkt hunderte ms hinterher.
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
+- Firefox-Erweiterung: `content.js` liest das `<video>` (4×/s), `background.js` schickt es an `bridge.rs`. Nur Origin `moz-extension://` wird angenommen. Ihre Position gewinnt (`media_merge.rs`); an die Oberfläche geht nur, was sich wirklich ändert (Titel, Pause, über 300 ms Abweichung). Ist die Erweiterung die Quelle, gehen Play/Pause/Weiter über sie statt über SMTC.
 - Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
@@ -85,8 +86,11 @@ src-tauri/                   Rust-Kern
   src/media.rs               Windows-Medienschnittstelle (SMTC) beobachten, Play/Pause/Weiter
   src/media_info.rs          Titel, Status, Position und Cover einer Wiedergabe lesen (getestet)
   src/lyrics.rs              Songtexte von lrclib.net laden (getestet; Netz-Test nur mit --ignored)
+  src/media_merge.rs         Erweiterung + Windows-Medien zusammenführen, "wichtige Änderung?" (getestet)
+  src/bridge.rs              lokaler WebSocket-Server für die Firefox-Erweiterung (127.0.0.1:47813)
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
+extension/firefox/           Firefox-Erweiterung für YT Music (README.md: wie man sie lädt)
   capabilities/              Rechte der Oberfläche
 ```
 
