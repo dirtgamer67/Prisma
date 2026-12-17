@@ -50,7 +50,8 @@ pub async fn get_icon(path: String, state: State<'_, AppState>) -> Result<String
     if let Some(url) = lock(&state.icons, "Icons").get(&key) {
         return Ok(url.clone());
     }
-    let url = logged(icons::icon_data_url(&path))?;
+    // Kein Icon ist ein erwarteter Fall (z. B. Store-Apps) → Warnung, kein Fehler.
+    let url = icons::icon_data_url(&path).inspect_err(|e| log::warn!("{e}"))?;
     lock(&state.icons, "Icons").insert(key, url.clone());
     Ok(url)
 }

@@ -55,7 +55,7 @@
       api
         .getIcon(item.path)
         .then((url) => (icons[key] = url))
-        .catch((err) => api.reportError(`Icon für ${item.name}`, err));
+        .catch((err) => console.warn(`Kein Icon für ${item.name}`, err)); // Rust hat es schon geloggt
     }
   });
 
