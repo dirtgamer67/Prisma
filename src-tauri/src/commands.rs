@@ -1,0 +1,94 @@
+//! Befehle, die die Oberfläche mit `invoke(...)` aufrufen darf.
+//! Jeder Fehler wird geloggt UND an die Oberfläche zurückgegeben.
+
+use serde::Serialize;
+use tauri::{AppHandle, State};
+
+use crate::dock_window::{self, BarRect};
+use crate::settings::{self, PinnedApp};
+use crate::state::{lock, AppState};
+use crate::window_tracker::RunningState;
+use crate::{app_actions, app_info, icons, paths};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DockState {
+    pub pinned: Vec<PinnedApp>,
+    pub running: RunningState,
+}
+
+fn logged<T>(result: Result<T, String>) -> Result<T, String> {
+    if let Err(err) = &result {
+        log::error!("{err}");
+    }
+    result
+}
+
+/// Fenster und "letzter Vordergrund" einer App aus dem Tracker.
+fn windows_of(state: &AppState, path: &str) -> (Vec<isize>, Option<isize>) {
+    let running = lock(&state.running, "Laufende Apps");
+    let windows = running
+        .apps
+        .iter()
+        .find(|app| paths::same_path(&app.path, path))
+        .map(|app| app.windows.clone())
+        .unwrap_or_default();
+    (windows, running.last_foreground)
+}
+
+#[tauri::command]
+pub fn get_dock_state(state: State<'_, AppState>) -> DockState {
+    DockState {
+        pinned: lock(&state.settings, "Einstellungen").pinned.clone(),
+        running: lock(&state.running, "Laufende Apps").clone(),
+    }
+}
+
+#[tauri::command]
+pub async fn get_icon(path: String, state: State<'_, AppState>) -> Result<String, String> {
+    let key = paths::normalize(&path);
+    if let Some(url) = lock(&state.icons, "Icons").get(&key) {
+        return Ok(url.clone());
+    }
+    let url = logged(icons::icon_data_url(&path))?;
+    lock(&state.icons, "Icons").insert(key, url.clone());
+    Ok(url)
+}
+
+#[tauri::command]
+pub async fn activate_app(path: String, state: State<'_, AppState>) -> Result<(), String> {
+    let (windows, last_foreground) = windows_of(&state, &path);
+    logged(app_actions::activate(&path, &windows, last_foreground)).map(|_| ())
+}
+
+#[tauri::command]
+pub fn quit_app(path: String, state: State<'_, AppState>) -> Result<(), String> {
+    let (windows, _) = windows_of(&state, &path);
+    logged(app_actions::close_all(&windows))
+}
+
+#[tauri::command]
+pub fn pin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedApp>, String> {
+    let mut settings = lock(&state.settings, "Einstellungen");
+    let name = app_info::display_name(&path);
+    if settings.pin(PinnedApp { name, path: path.clone() }) {
+        logged(settings::save(&paths::settings_file(), &settings))?;
+        log::info!("Angepinnt: {path}");
+    }
+    Ok(settings.pinned.clone())
+}
+
+#[tauri::command]
+pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedApp>, String> {
+    let mut settings = lock(&state.settings, "Einstellungen");
+    if settings.unpin(&path) {
+        logged(settings::save(&paths::settings_file(), &settings))?;
+        log::info!("Gelöst: {path}");
+    }
+    Ok(settings.pinned.clone())
+}
+
+#[tauri::command]
+pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
+    logged(dock_window::update_layout(&app, bar, expanded))
+}

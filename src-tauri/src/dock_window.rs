@@ -1,0 +1,175 @@
+//! Das Dock besteht aus zwei Fenstern:
+//! - "main": durchsichtig, zeigt Icons und Uhr (WebView). Über eine Fensterregion
+//!   ist nur der Balken klickbar – daneben gehen Klicks zu den Fenstern dahinter.
+//! - "glass": ohne Inhalt, genau so groß wie der Balken, mit Acrylic-Glas.
+//!   So können Icons beim Hovern über den Glasbalken hinauswachsen.
+
+use serde::Deserialize;
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, GetMonitorInfoW, MonitorFromPoint, SetWindowRgn, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, PostMessageW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_NOACTIVATE,
+    SWP_SHOWWINDOW, WM_NCACTIVATE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+};
+
+pub const DOCK_LABEL: &str = "main";
+pub const GLASS_LABEL: &str = "glass";
+/// Höhe des Dock-Fensters (logische Pixel) – inklusive Platz für vergrößerte Icons.
+const DOCK_HEIGHT: f64 = 190.0;
+/// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
+const GLASS_TINT: (u8, u8, u8, u8) = (24, 24, 32, 90);
+
+/// Position des Balkens im Dock-Fenster, in CSS-Pixeln (kommt von der Oberfläche).
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct BarRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Richtet beide Fenster ein und zeigt das Dock.
+pub fn setup(app: &AppHandle) -> Result<(), String> {
+    let dock = dock_window(app)?;
+    let dock_hwnd = HWND(dock.hwnd().map_err(|e| format!("Dock-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
+    // Nie aktiv werden: Klicks aufs Dock nehmen der aktuellen App nicht den Fokus weg.
+    make_tool_window(dock_hwnd, true);
+    place_at_bottom(&dock)?;
+    create_glass_window(app)?;
+    dock.show().map_err(|e| format!("Dock anzeigen: {e}"))?;
+    Ok(())
+}
+
+/// Wird von der Oberfläche aufgerufen, wenn sich der Balken ändert oder gehovert wird.
+pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
+    let dock = dock_window(app)?;
+    let glass = glass_window(app)?;
+    let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+    let pos = dock.outer_position().map_err(|e| format!("Dock-Position: {e}"))?;
+    let size = dock.outer_size().map_err(|e| format!("Dock-Größe: {e}"))?;
+    let dock_hwnd = HWND(dock.hwnd().map_err(|e| format!("Dock-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
+    let glass_hwnd = HWND(glass.hwnd().map_err(|e| format!("Glas-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
+
+    let px = |v: f64| (v * scale).round() as i32;
+    let (x, y, w, h) = (px(bar.x), px(bar.y), px(bar.width), px(bar.height));
+
+    // SAFETY: Handles gehören zu unseren Fenstern; die Region gehört danach Windows.
+    unsafe {
+        let region = if expanded {
+            CreateRectRgn(0, 0, size.width as i32, size.height as i32)
+        } else {
+            CreateRectRgn(x - 2, y - 2, x + w + 2, y + h + 2)
+        };
+        if SetWindowRgn(dock_hwnd, Some(region), true) == 0 {
+            return Err("SetWindowRgn fehlgeschlagen".into());
+        }
+        // Glas genau unter den Balken legen, direkt hinter das Dock-Fenster.
+        SetWindowPos(glass_hwnd, Some(dock_hwnd), pos.x + x, pos.y + y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
+            .map_err(|e| format!("Glas positionieren: {e}"))?;
+    }
+    Ok(())
+}
+
+fn dock_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+    app.get_webview_window(DOCK_LABEL).ok_or_else(|| "Dock-Fenster fehlt".to_string())
+}
+
+fn glass_window(app: &AppHandle) -> Result<Window, String> {
+    app.get_window(GLASS_LABEL).ok_or_else(|| "Glas-Fenster fehlt".to_string())
+}
+
+/// Unten mittig über die volle Breite des Hauptbildschirms (über der Taskleiste).
+fn place_at_bottom(dock: &WebviewWindow) -> Result<(), String> {
+    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: `info` hat die richtige Größe eingetragen.
+    let ok = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY), &mut info) };
+    if !ok.as_bool() {
+        return Err("Bildschirm-Infos nicht lesbar".into());
+    }
+    let work = info.rcWork; // Bildschirm ohne Taskleiste
+    let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+    let height = (DOCK_HEIGHT * scale).round() as i32;
+    let width = work.right - work.left;
+    dock.set_size(PhysicalSize::new(width as u32, height as u32)).map_err(|e| format!("Dock-Größe: {e}"))?;
+    dock.set_position(PhysicalPosition::new(work.left, work.bottom - height)).map_err(|e| format!("Dock-Position: {e}"))?;
+    Ok(())
+}
+
+fn create_glass_window(app: &AppHandle) -> Result<(), String> {
+    let glass = tauri::window::WindowBuilder::new(app, GLASS_LABEL)
+        .title("Prisma Glas")
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(|e| format!("Glas-Fenster: {e}"))?;
+    let hwnd = HWND(glass.hwnd().map_err(|e| format!("Glas-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
+    make_tool_window(hwnd, true);
+    // Klicks gehen durch das Glas hindurch (das Dock-Fenster liegt ja davor).
+    glass.set_ignore_cursor_events(true).map_err(|e| format!("Glas klickdurchlässig: {e}"))?;
+
+    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(GLASS_TINT)) {
+        log::error!("Acrylic nicht verfügbar: {err}");
+    }
+    // SAFETY: Fenster wurde gerade in diesem Thread erzeugt.
+    unsafe {
+        let corner = DWMWCP_ROUND;
+        if let Err(err) = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner as *const _ as *const _,
+            std::mem::size_of_val(&corner) as u32,
+        ) {
+            log::warn!("Runde Ecken nicht verfügbar: {err}");
+        }
+        keep_active_look(hwnd);
+    }
+    Ok(())
+}
+
+/// Nicht in der Taskleiste und nicht in Alt+Tab: Werkzeugfenster-Stil.
+fn make_tool_window(hwnd: HWND, no_activate: bool) {
+    // SAFETY: ändert nur Stil-Bits unseres eigenen, noch unsichtbaren Fensters.
+    unsafe {
+        let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        style = (style | WS_EX_TOOLWINDOW.0) & !WS_EX_APPWINDOW.0;
+        if no_activate {
+            style |= WS_EX_NOACTIVATE.0;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style as isize);
+    }
+}
+
+/// Windows 11 schaltet Acrylic bei inaktiven Fenstern ab. Das Glas-Fenster
+/// behauptet deshalb immer "ich bin aktiv", damit das Glas sichtbar bleibt.
+///
+/// SAFETY: Muss im Thread aufgerufen werden, der das Fenster erzeugt hat.
+unsafe fn keep_active_look(hwnd: HWND) {
+    unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        // SAFETY: Weiterleitung an die normale Fensterprozedur.
+        unsafe {
+            if msg == WM_NCACTIVATE {
+                return DefSubclassProc(hwnd, msg, WPARAM(1), lparam);
+            }
+            DefSubclassProc(hwnd, msg, wparam, lparam)
+        }
+    }
+    // SAFETY: siehe Funktionskommentar.
+    unsafe {
+        if !SetWindowSubclass(hwnd, Some(subclass), 1, 0).as_bool() {
+            log::warn!("Glas-Fenster: Aktiv-Trick nicht möglich");
+            return;
+        }
+        if let Err(err) = PostMessageW(Some(hwnd), WM_NCACTIVATE, WPARAM(1), LPARAM(0)) {
+            log::warn!("Glas-Fenster aktivieren: {err}");
+        }
+    }
+}
