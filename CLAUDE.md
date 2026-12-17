@@ -7,7 +7,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 ## Aktueller Stand
 
-- Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig. Nächstes Ziel: Etappe 3 (Musik).
+- Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig.
+- Etappe 3 (Musik) ist gebaut: Widget (SMTC), Songtexte (lrclib.net), Firefox-Erweiterung. Offen: Test mit der echten Erweiterung auf YT Music durch den Entwickler. Danach Etappe 4 (Musikvideo).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
 - Erst zur nächsten Etappe, wenn die aktuelle stabil läuft und committet ist.
@@ -20,6 +21,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Kontextmenü ist ein normales Windows-Menü (Glas-Menü kommt mit Etappe 6).
 - Nur die Taskleiste des Hauptbildschirms wird ersetzt; Infobereich (Tray) fehlt bis Etappe 5 (Win+A / Win+N gehen weiter).
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
+- Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart.
+- Lange Songtext-Zeilen werden im Widget mit „…“ abgeschnitten.
 - WebView2 hat `CalculateNativeWinOcclusion` abgeschaltet (tauri.conf.json), sonst zeichnet das Dock nach dem Spielmodus nicht neu.
 
 ## Aufbau des Docks
