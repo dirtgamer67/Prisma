@@ -12,6 +12,7 @@ export const activateApp = (path: string) => invoke<void>("activate_app", { path
 export const quitApp = (path: string) => invoke<void>("quit_app", { path });
 export const pinApp = (path: string) => invoke<PinnedApp[]>("pin_app", { path });
 export const unpinApp = (path: string) => invoke<PinnedApp[]>("unpin_app", { path });
+export const openStartMenu = () => invoke<void>("open_start_menu");
 export const setDockLayout = (bar: BarRect, expanded: boolean) =>
   invoke<void>("set_dock_layout", { bar, expanded });
 

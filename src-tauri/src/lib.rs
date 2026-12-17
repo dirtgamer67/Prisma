@@ -2,13 +2,17 @@
 
 mod app_actions;
 mod app_info;
+mod appbar;
 mod commands;
 mod dock_window;
+mod fullscreen;
+pub mod guard;
 mod icons;
 mod logging;
 mod paths;
 mod settings;
 mod state;
+mod taskbar;
 mod win32;
 mod window_filter;
 mod window_tracker;
@@ -16,7 +20,7 @@ mod window_tracker;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 use crate::state::AppState;
 use crate::window_tracker::RunningState;
@@ -27,6 +31,10 @@ pub fn run() {
     let running = Arc::new(Mutex::new(RunningState::default()));
 
     let result = tauri::Builder::default()
+        // Nur eine Prisma-Instanz: ein zweiter Start beendet sich sofort wieder.
+        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {
+            log::info!("Prisma läuft schon – zweiter Start ignoriert");
+        }))
         .plugin(logging::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::get_dock_state,
@@ -36,21 +44,37 @@ pub fn run() {
             commands::pin_app,
             commands::unpin_app,
             commands::set_dock_layout,
+            commands::open_start_menu,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
             let settings = settings::load_or_create(&paths::settings_file());
             log::info!("{} angepinnte Apps geladen", settings.pinned.len());
+            let replace_taskbar = settings.replace_taskbar;
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 running: running.clone(),
                 icons: Mutex::new(HashMap::new()),
             });
-            dock_window::setup(app.handle()).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
+            if replace_taskbar {
+                // Erst das Sicherheitsnetz, dann die Taskleiste verstecken.
+                guard::start();
+            }
+            dock_window::setup(app.handle(), replace_taskbar).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             Ok(())
         })
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!())
+        .map(|app| {
+            app.run(|_app, event| {
+                if let RunEvent::Exit = event {
+                    log::info!("Prisma wird beendet");
+                    if taskbar::is_replacing() && let Err(err) = taskbar::restore() {
+                        log::error!("Taskleiste zurückholen: {err}");
+                    }
+                }
+            })
+        });
 
     if let Err(err) = result {
         log::error!("Prisma beendet mit Fehler: {err}");

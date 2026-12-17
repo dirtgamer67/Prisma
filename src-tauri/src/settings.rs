@@ -2,7 +2,8 @@
 //!
 //! Beispiel:
 //! ```json
-//! { "version": 1, "pinned": [ { "name": "Explorer", "path": "C:\\Windows\\explorer.exe" } ] }
+//! { "version": 1, "replaceTaskbar": true,
+//!   "pinned": [ { "name": "Explorer", "path": "C:\\Windows\\explorer.exe" } ] }
 //! ```
 
 use serde::{Deserialize, Serialize};
@@ -23,15 +24,17 @@ pub struct PinnedApp {
 /// Alle Einstellungen. `#[serde(default)]` heißt: fehlt ein Feld in der
 /// Datei, wird der Standardwert genommen, statt abzubrechen.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub version: u32,
     pub pinned: Vec<PinnedApp>,
+    /// Windows-Taskleiste (Hauptbildschirm) ausblenden und durch das Dock ersetzen.
+    pub replace_taskbar: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new() }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true }
     }
 }
 
@@ -170,6 +173,13 @@ mod tests {
     fn missing_fields_use_defaults() {
         let settings: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(settings, Settings::default());
+        assert!(settings.replace_taskbar, "Etappe 2: Taskleiste wird standardmäßig ersetzt");
+    }
+
+    #[test]
+    fn replace_taskbar_can_be_switched_off() {
+        let settings: Settings = serde_json::from_str(r#"{ "replaceTaskbar": false }"#).unwrap();
+        assert!(!settings.replace_taskbar);
     }
 
     #[test]

@@ -4,11 +4,15 @@
 //! - "glass": ohne Inhalt, genau so groß wie der Balken, mit Acrylic-Glas.
 //!   So können Icons beim Hovern über den Glasbalken hinauswachsen.
 
+use std::sync::Mutex;
+
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, GetMonitorInfoW, MonitorFromPoint, SetWindowRgn, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+
+use crate::{appbar, taskbar};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, PostMessageW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_NOACTIVATE,
@@ -19,6 +23,12 @@ pub const DOCK_LABEL: &str = "main";
 pub const GLASS_LABEL: &str = "glass";
 /// Höhe des Dock-Fensters (logische Pixel) – inklusive Platz für vergrößerte Icons.
 const DOCK_HEIGHT: f64 = 190.0;
+/// So viel Platz (logische Pixel) hält Prisma unten frei, wenn es die Taskleiste ersetzt:
+/// Balken 64 + Abstand unten 6 + Luft nach oben 6.
+const RESERVED_HEIGHT: f64 = 76.0;
+
+/// Zuletzt gemeldetes Layout – um es nach dem Spielmodus wiederherzustellen.
+static LAST_LAYOUT: Mutex<Option<(BarRect, bool)>> = Mutex::new(None);
 /// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
 const GLASS_TINT: (u8, u8, u8, u8) = (24, 24, 32, 90);
 
@@ -32,19 +42,36 @@ pub struct BarRect {
 }
 
 /// Richtet beide Fenster ein und zeigt das Dock.
-pub fn setup(app: &AppHandle) -> Result<(), String> {
+pub fn setup(app: &AppHandle, replace_taskbar: bool) -> Result<(), String> {
     let dock = dock_window(app)?;
+    if replace_taskbar {
+        let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+        if let Err(err) = taskbar::hide((RESERVED_HEIGHT * scale).round() as i32) {
+            log::error!("Taskleiste ausblenden: {err}");
+        }
+    }
     let dock_hwnd = HWND(dock.hwnd().map_err(|e| format!("Dock-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
     // Nie aktiv werden: Klicks aufs Dock nehmen der aktuellen App nicht den Fokus weg.
     make_tool_window(dock_hwnd, true);
     place_at_bottom(&dock)?;
-    create_glass_window(app)?;
+    let glass_hwnd = create_glass_window(app)?;
+    if replace_taskbar {
+        let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+        let reserve = (RESERVED_HEIGHT * scale).round() as i32;
+        if let Err(err) = appbar::register(app, glass_hwnd, reserve) {
+            log::error!("AppBar anmelden: {err}");
+        }
+    }
     dock.show().map_err(|e| format!("Dock anzeigen: {e}"))?;
     Ok(())
 }
 
 /// Wird von der Oberfläche aufgerufen, wenn sich der Balken ändert oder gehovert wird.
 pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
+    if let Ok(mut last) = LAST_LAYOUT.lock() {
+        *last = Some((bar, expanded));
+    }
+    let hidden = appbar::is_fullscreen();
     let dock = dock_window(app)?;
     let glass = glass_window(app)?;
     let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
@@ -58,7 +85,9 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<()
 
     // SAFETY: Handles gehören zu unseren Fenstern; die Region gehört danach Windows.
     unsafe {
-        let region = if expanded {
+        let region = if hidden {
+            CreateRectRgn(0, 0, 0, 0) // Spielmodus: nichts sichtbar, Klicks gehen durch
+        } else if expanded {
             CreateRectRgn(0, 0, size.width as i32, size.height as i32)
         } else {
             CreateRectRgn(x - 2, y - 2, x + w + 2, y + h + 2)
@@ -67,10 +96,26 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<()
             return Err("SetWindowRgn fehlgeschlagen".into());
         }
         // Glas genau unter den Balken legen, direkt hinter das Dock-Fenster.
-        SetWindowPos(glass_hwnd, Some(dock_hwnd), pos.x + x, pos.y + y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        // Im Spielmodus bleibt es versteckt.
+        let show = if hidden { SWP_NOACTIVATE } else { SWP_NOACTIVATE | SWP_SHOWWINDOW };
+        SetWindowPos(glass_hwnd, Some(dock_hwnd), pos.x + x, pos.y + y, w, h, show)
             .map_err(|e| format!("Glas positionieren: {e}"))?;
     }
     Ok(())
+}
+
+/// Spielmodus an/aus. Das Dock-Fenster wird dabei NICHT versteckt (WebView2 zeichnet
+/// danach nicht mehr neu), sondern bekommt über `update_layout` eine leere Region.
+pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
+    let glass = glass_window(app)?;
+    if !visible {
+        glass.hide().map_err(|e| format!("Glas verstecken: {e}"))?;
+    }
+    let last = LAST_LAYOUT.lock().map_err(|_| "Layout gesperrt".to_string())?.to_owned();
+    match last {
+        Some((bar, expanded)) => update_layout(app, bar, expanded),
+        None => Ok(()), // Oberfläche hat noch kein Layout gemeldet
+    }
 }
 
 fn dock_window(app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -81,15 +126,11 @@ fn glass_window(app: &AppHandle) -> Result<Window, String> {
     app.get_window(GLASS_LABEL).ok_or_else(|| "Glas-Fenster fehlt".to_string())
 }
 
-/// Unten mittig über die volle Breite des Hauptbildschirms (über der Taskleiste).
+/// Unten über die volle Breite des Hauptbildschirms: am Bildschirmrand, wenn Prisma
+/// die Taskleiste ersetzt, sonst direkt über der Taskleiste.
 fn place_at_bottom(dock: &WebviewWindow) -> Result<(), String> {
-    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-    // SAFETY: `info` hat die richtige Größe eingetragen.
-    let ok = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY), &mut info) };
-    if !ok.as_bool() {
-        return Err("Bildschirm-Infos nicht lesbar".into());
-    }
-    let work = info.rcWork; // Bildschirm ohne Taskleiste
+    let (monitor, work_area) = taskbar::primary_monitor()?;
+    let work = if taskbar::is_replacing() { monitor } else { work_area };
     let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
     let height = (DOCK_HEIGHT * scale).round() as i32;
     let width = work.right - work.left;
@@ -98,7 +139,7 @@ fn place_at_bottom(dock: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-fn create_glass_window(app: &AppHandle) -> Result<(), String> {
+fn create_glass_window(app: &AppHandle) -> Result<HWND, String> {
     let glass = tauri::window::WindowBuilder::new(app, GLASS_LABEL)
         .title("Prisma Glas")
         .decorations(false)
@@ -132,7 +173,7 @@ fn create_glass_window(app: &AppHandle) -> Result<(), String> {
         }
         keep_active_look(hwnd);
     }
-    Ok(())
+    Ok(hwnd)
 }
 
 /// Nicht in der Taskleiste und nicht in Alt+Tab: Werkzeugfenster-Stil.
@@ -158,6 +199,9 @@ unsafe fn keep_active_look(hwnd: HWND) {
         unsafe {
             if msg == WM_NCACTIVATE {
                 return DefSubclassProc(hwnd, msg, WPARAM(1), lparam);
+            }
+            if appbar::handle_message(msg, wparam, lparam) {
+                return LRESULT(0);
             }
             DefSubclassProc(hwnd, msg, wparam, lparam)
         }

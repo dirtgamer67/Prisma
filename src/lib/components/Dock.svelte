@@ -7,6 +7,7 @@
   import type { DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import DockIcon from "./DockIcon.svelte";
+  import StartButton from "./StartButton.svelte";
 
   /** So lange bleibt der klickbare Bereich nach dem Verlassen groß (Icons schrumpfen noch). */
   const SHRINK_DELAY_MS = 220;
@@ -176,6 +177,10 @@
     onpointermove={onPointerMove}
     onpointerleave={onPointerLeave}
   >
+    <span class="leading" style:transform="translateX({-spread}px)">
+      <StartButton />
+      <span class="divider"></span>
+    </span>
     {#each items as item, i (normalizePath(item.path))}
       {#if i === groups.pinned.length && groups.others.length > 0 && groups.pinned.length > 0}
         <span class="divider" style:transform="translateX({groupDividerShift}px)"></span>
@@ -226,6 +231,7 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
     outline: none;
   }
+  .leading,
   .trailing {
     display: flex;
     align-items: center;

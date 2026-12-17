@@ -4,7 +4,7 @@ use std::path::Path;
 
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_MENU,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN, VK_MENU,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -67,7 +67,7 @@ pub fn bring_to_front(raw: isize) -> Result<(), String> {
         }
         // Windows lässt Programme nur dann ein anderes Fenster nach vorne holen,
         // wenn sie gerade selbst "dran" sind. Ein kurzer Alt-Druck hebt die Sperre auf.
-        tap_alt_key();
+        tap_key(VK_MENU);
         if SetForegroundWindow(hwnd).as_bool() {
             Ok(())
         } else {
@@ -98,12 +98,16 @@ pub fn close_all(windows: &[isize]) -> Result<(), String> {
     if errors.is_empty() { Ok(()) } else { Err(format!("Schließen fehlgeschlagen: {}", errors.join(", "))) }
 }
 
-fn tap_alt_key() {
+/// Öffnet das Startmenü (wie ein Druck auf die Windows-Taste).
+pub fn open_start_menu() {
+    tap_key(VK_LWIN);
+}
+
+/// Drückt eine Taste kurz (runter + hoch).
+fn tap_key(vk: VIRTUAL_KEY) {
     let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT { wVk: VIRTUAL_KEY(VK_MENU.0), dwFlags: flags, ..Default::default() },
-        },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, ..Default::default() } },
     };
     let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
     // SAFETY: Array und Größe passen zusammen.

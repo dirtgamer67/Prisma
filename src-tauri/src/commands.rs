@@ -93,3 +93,8 @@ pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedA
 pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
     logged(dock_window::update_layout(&app, bar, expanded))
 }
+
+#[tauri::command]
+pub fn open_start_menu() {
+    app_actions::open_start_menu();
+}

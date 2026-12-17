@@ -7,20 +7,22 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetForegroundWindow, GetMessageW, KillTimer, SetTimer, TranslateMessage,
     CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_TIMER,
+    EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, MSG, OBJID_WINDOW,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_TIMER, PostThreadMessageW,
 };
 
-use crate::{app_info, paths, win32, window_filter};
+use crate::{app_info, fullscreen, paths, taskbar, win32, window_filter};
 
 /// Name des Ereignisses, das die Oberfläche empfängt.
 pub const EVENT_NAME: &str = "running-apps-changed";
@@ -73,7 +75,23 @@ pub fn start(app: AppHandle, shared: SharedRunning) {
     }
 }
 
+/// Thread-ID des Trackers, damit andere Threads ihm Aufträge schicken können.
+static TRACKER_THREAD: AtomicU32 = AtomicU32::new(0);
+/// Auftrag: "Prüf den Spielmodus jetzt" (siehe `request_fullscreen_check`).
+const MSG_CHECK_FULLSCREEN: u32 = WM_APP + 1;
+
+/// Bittet den Tracker-Thread, den Spielmodus neu zu prüfen (aus jedem Thread aufrufbar).
+pub fn request_fullscreen_check() {
+    let thread = TRACKER_THREAD.load(Ordering::SeqCst);
+    // SAFETY: legt nur eine Nachricht in die Warteschlange des Tracker-Threads.
+    if thread != 0 && let Err(err) = unsafe { PostThreadMessageW(thread, MSG_CHECK_FULLSCREEN, WPARAM(0), LPARAM(0)) } {
+        log::warn!("Spielmodus-Prüfung nicht angestoßen: {err}");
+    }
+}
+
 fn run(app: AppHandle, shared: SharedRunning) {
+    // SAFETY: liest nur die eigene Thread-ID.
+    TRACKER_THREAD.store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst);
     let own_pid = std::process::id();
     // SAFETY: liest nur das aktuelle Vordergrundfenster.
     let foreground = unsafe { GetForegroundWindow() };
@@ -124,6 +142,8 @@ fn run(app: AppHandle, shared: SharedRunning) {
         }
         if msg.message == WM_TIMER && msg.hwnd.0.is_null() {
             with_tracker(Tracker::on_timer);
+        } else if msg.message == MSG_CHECK_FULLSCREEN && msg.hwnd.0.is_null() {
+            fullscreen::check_now(own_pid);
         } else {
             // SAFETY: Nachricht kommt direkt von GetMessageW.
             unsafe {
@@ -164,10 +184,14 @@ unsafe extern "system" fn on_event(
 
 impl Tracker {
     fn on_event(&mut self, event: u32, hwnd: HWND) {
+        if event == EVENT_OBJECT_SHOW {
+            taskbar::on_window_shown(hwnd); // Taskleiste wieder aufgetaucht?
+        }
         let raw = win32::to_raw(hwnd);
         let relevant = match event {
             EVENT_SYSTEM_FOREGROUND => {
                 let info = win32::window_info(hwnd);
+                fullscreen::on_foreground(hwnd, self.own_pid); // Spielmodus an/aus?
                 if window_filter::is_app_window(&info, self.own_pid) {
                     self.last_foreground = Some(raw);
                 } else if info.pid != self.own_pid {
