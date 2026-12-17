@@ -9,7 +9,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 - Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig. Nächstes Ziel: Etappe 3 (Musik).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
-- Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json.
+- Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
 - Erst zur nächsten Etappe, wenn die aktuelle stabil läuft und committet ist.
 
 ## Bekannte Grenzen
@@ -29,7 +29,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Die Oberfläche meldet die Balkenposition per `set_dock_layout`; Rust setzt Region und Glas-Position.
 - Laufende Apps: Thread `window-tracker` mit `SetWinEventHook`, 40-ms-Entprellung, Ereignis `running-apps-changed`.
 - `main` ist 420 px hoch: unten 190 px Vergrößerungszone, darüber Platz für die Fenster-Vorschau. Beim Hovern = Region aus Zone + Vorschau-Panel.
-- Taskleiste ersetzen: Glas-Fenster ist als **AppBar** angemeldet (Windows hält unten Platz frei). Shell_TrayWnd wird versteckt und bei SHOW erneut versteckt.
+- Taskleiste ersetzen: das **Dock-Fenster** (`main`) ist als AppBar angemeldet – nie das Glas, das beim Hovern ständig bewegt wird (macht es träge). Shell_TrayWnd wird versteckt und bei SHOW erneut versteckt.
+- Fensterregion nur setzen, wenn sie sich ändert (`RegionShape`): SetWindowRgn zeichnet das ganze Fenster neu.
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 

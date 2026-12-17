@@ -56,6 +56,7 @@ pub fn run() {
             let settings = settings::load_or_create(&paths::settings_file());
             log::info!("{} angepinnte Apps geladen", settings.pinned.len());
             let replace_taskbar = settings.replace_taskbar;
+            let reserve_space = settings.reserve_dock_space;
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 running: running.clone(),
@@ -65,7 +66,7 @@ pub fn run() {
                 // Erst das Sicherheitsnetz, dann die Taskleiste verstecken.
                 guard::start();
             }
-            dock_window::setup(app.handle(), replace_taskbar).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
+            dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             Ok(())
         })

@@ -137,6 +137,12 @@
     updateExpanded();
   }
 
+  /** Spielmodus an/aus: Maus ist woanders → Vergrößerung und Vorschau zurücksetzen. */
+  function resetHover() {
+    hover.close();
+    onPointerLeave();
+  }
+
   // --- Aktionen ---
   async function activate(item: DockItem) {
     hover.close();
@@ -170,9 +176,14 @@
     let unlisten: (() => void) | undefined;
     let disposed = false;
 
+    let unlistenReset: (() => void) | undefined;
     api
       .onRunningAppsChanged((state) => (running = state))
       .then((fn) => (disposed ? fn() : (unlisten = fn)))
+      .catch((err) => api.reportError("Ereignis abonnieren", err));
+    api
+      .onDockReset(resetHover)
+      .then((fn) => (disposed ? fn() : (unlistenReset = fn)))
       .catch((err) => api.reportError("Ereignis abonnieren", err));
 
     api
@@ -191,6 +202,7 @@
     return () => {
       disposed = true;
       unlisten?.();
+      unlistenReset?.();
       observer.disconnect();
       window.removeEventListener("resize", sendLayout);
       clearTimeout(shrinkTimer);

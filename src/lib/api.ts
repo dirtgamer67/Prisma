@@ -25,6 +25,11 @@ export function onRunningAppsChanged(callback: (state: RunningState) => void): P
   return listen<RunningState>("running-apps-changed", (event) => callback(event.payload));
 }
 
+/** Wird gerufen, wenn das Dock seinen Hover-Zustand zurücksetzen soll (z. B. nach dem Spielmodus). */
+export function onDockReset(callback: () => void): Promise<UnlistenFn> {
+  return listen("dock-reset", () => callback());
+}
+
 /** Fehler nie verschlucken: in die Log-Datei schreiben (und in die Konsole). */
 export function reportError(context: string, err: unknown): void {
   const message = `${context}: ${err instanceof Error ? err.message : String(err)}`;

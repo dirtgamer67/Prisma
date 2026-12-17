@@ -88,7 +88,13 @@ pub fn restore() -> Result<(), String> {
             let _ = ShowWindow(tray, SW_SHOWNA);
         }
     }
-    set_work_area(&default_work_area()?)
+    // Nur ändern, wenn nötig: jede Änderung lässt Windows Fenster neu anordnen.
+    let (_, work) = primary_monitor()?;
+    let default = default_work_area()?;
+    if work != default {
+        set_work_area(&default)?;
+    }
+    Ok(())
 }
 
 /// Wird vom Fenster-Tracker gerufen, wenn irgendein Fenster sichtbar wird.

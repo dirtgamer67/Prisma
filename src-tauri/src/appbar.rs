@@ -6,13 +6,16 @@
 //!   → Spielmodus: Dock verstecken. Das ENDE meldet Windows nicht zuverlässig,
 //!   deshalb prüft `fullscreen.rs` zusätzlich selbst nach.
 //!
-//! Angemeldet wird das Glas-Fenster, weil es ohnehin eine eigene Fensterprozedur
-//! (Subclass) hat, über die die Nachrichten von Windows ankommen.
+//! Angemeldet wird das Dock-Fenster (es bewegt sich nie, nur seine Region ändert sich).
+//! Platz wird nur reserviert, wenn "reserveDockSpace" an ist.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
+
+/// Ereignis an die Oberfläche: Hover-Zustand zurücksetzen.
+pub const DOCK_RESET_EVENT: &str = "dock-reset";
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA};
@@ -51,8 +54,8 @@ pub fn register(app: &AppHandle, hwnd: HWND, height_px: i32) -> Result<(), Strin
         return Err("Windows hat die AppBar abgelehnt".into());
     }
     APPBAR_HWND.store(win32::to_raw(hwnd), Ordering::SeqCst);
-    log::info!("Dock als AppBar angemeldet ({height_px} px)");
-    reserve(height_px)
+    log::info!("Dock als AppBar angemeldet (reserviert: {height_px} px)");
+    if height_px > 0 { reserve(height_px) } else { Ok(()) }
 }
 
 /// Reserviert unten `height_px` Pixel auf dem Hauptbildschirm.
@@ -114,10 +117,14 @@ pub fn set_fullscreen(active: bool) {
     log::info!("{}", if active { "Vollbild-App erkannt – Dock versteckt" } else { "Vollbild beendet – Dock wieder da" });
     // Über Tauri verstecken/zeigen – an Tauri vorbei (ShowWindow) merkt es sich den
     // Zustand nicht und lässt die Fenster danach nicht wieder erscheinen.
-    if let Some(app) = APP.get()
-        && let Err(err) = crate::dock_window::set_visible(app, !active)
-    {
-        log::error!("Spielmodus: {err}");
+    if let Some(app) = APP.get() {
+        if let Err(err) = crate::dock_window::set_visible(app, !active) {
+            log::error!("Spielmodus: {err}");
+        }
+        // Oberfläche soll Hover/Vergrößerung zurücksetzen (die Maus ist inzwischen woanders).
+        if let Err(err) = app.emit(DOCK_RESET_EVENT, ()) {
+            log::warn!("Dock-Zurücksetzen nicht gesendet: {err}");
+        }
     }
 }
 

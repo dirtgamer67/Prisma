@@ -10,7 +10,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
-use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 
 use crate::{appbar, taskbar, thumbnails};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
@@ -31,6 +31,8 @@ const RESERVED_HEIGHT: f64 = 76.0;
 
 /// Zuletzt gemeldetes Layout – um es nach dem Spielmodus wiederherzustellen.
 static LAST_LAYOUT: Mutex<Option<(BarRect, bool, Option<BarRect>)>> = Mutex::new(None);
+/// Zuletzt gesetzte Fensterregion.
+static LAST_REGION: Mutex<Option<RegionShape>> = Mutex::new(None);
 /// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
 const GLASS_TINT: (u8, u8, u8, u8) = (24, 24, 32, 90);
 
@@ -44,23 +46,29 @@ pub struct BarRect {
 }
 
 /// Richtet beide Fenster ein und zeigt das Dock.
-pub fn setup(app: &AppHandle, replace_taskbar: bool) -> Result<(), String> {
+pub fn setup(app: &AppHandle, replace_taskbar: bool, reserve_space: bool) -> Result<(), String> {
     let dock = dock_window(app)?;
-    if replace_taskbar {
-        let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
-        if let Err(err) = taskbar::hide((RESERVED_HEIGHT * scale).round() as i32) {
-            log::error!("Taskleiste ausblenden: {err}");
-        }
+    let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+    // Platz unten nur freihalten, wenn gewünscht – sonst rutschen Fenster beim Start weg.
+    let reserve = if reserve_space { (RESERVED_HEIGHT * scale).round() as i32 } else { 0 };
+    if replace_taskbar && let Err(err) = taskbar::hide(reserve) {
+        log::error!("Taskleiste ausblenden: {err}");
     }
     let dock_hwnd = HWND(dock.hwnd().map_err(|e| format!("Dock-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
     // Nie aktiv werden: Klicks aufs Dock nehmen der aktuellen App nicht den Fokus weg.
     make_tool_window(dock_hwnd, true);
+    // Bis die Oberfläche ihre Maße meldet: nichts klickbar. Sonst "fängt" das große,
+    // unsichtbare Fenster beim Start die Maus und die Icons bleiben vergrößert.
+    // SAFETY: eigenes Fenster; die Region gehört danach Windows.
+    unsafe { SetWindowRgn(dock_hwnd, Some(RegionShape::Empty.create()), false) };
     place_at_bottom(&dock)?;
-    let glass_hwnd = create_glass_window(app)?;
+    create_glass_window(app)?;
     if replace_taskbar {
-        let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
-        let reserve = (RESERVED_HEIGHT * scale).round() as i32;
-        if let Err(err) = appbar::register(app, glass_hwnd, reserve) {
+        // AppBar ist das Dock-Fenster, NICHT das Glas: Das Glas wird beim Hovern ständig
+        // verschoben, und jede Bewegung einer AppBar wertet Windows aufwendig aus.
+        // SAFETY: Dock-Fenster wurde in diesem (Haupt-)Thread erzeugt.
+        unsafe { forward_appbar_messages(dock_hwnd) };
+        if let Err(err) = appbar::register(app, dock_hwnd, reserve) {
             log::error!("AppBar anmelden: {err}");
         }
     }
@@ -85,23 +93,25 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, preview: Opt
     let px = |v: f64| (v * scale).round() as i32;
     let (x, y, w, h) = (px(bar.x), px(bar.y), px(bar.width), px(bar.height));
 
+    // Region nur setzen, wenn sie sich ändert: SetWindowRgn zeichnet das ganze
+    // Fenster neu – bei jedem Bild der Hover-Animation wäre das viel zu teuer.
+    let shape = if hidden {
+        RegionShape::Empty
+    } else if expanded {
+        RegionShape::Expanded {
+            zone_top: size.height as i32 - px(MAGNIFY_ZONE),
+            width: size.width as i32,
+            height: size.height as i32,
+            panel: preview.map(|p| (px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height))),
+        }
+    } else {
+        RegionShape::Bar(x - 2, y - 2, x + w + 2, y + h + 2)
+    };
+    let changed = LAST_REGION.lock().map(|mut last| last.replace(shape) != Some(shape)).unwrap_or(true);
+
     // SAFETY: Handles gehören zu unseren Fenstern; die Region gehört danach Windows.
     unsafe {
-        let region = if hidden {
-            CreateRectRgn(0, 0, 0, 0) // Spielmodus: nichts sichtbar, Klicks gehen durch
-        } else if expanded {
-            // Vergrößerungszone unten über die ganze Breite + ggf. das Vorschau-Panel.
-            let zone = CreateRectRgn(0, size.height as i32 - px(MAGNIFY_ZONE), size.width as i32, size.height as i32);
-            if let Some(p) = preview {
-                let panel = CreateRectRgn(px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height));
-                CombineRgn(Some(zone), Some(zone), Some(panel), RGN_OR);
-                let _ = DeleteObject(panel.into());
-            }
-            zone
-        } else {
-            CreateRectRgn(x - 2, y - 2, x + w + 2, y + h + 2)
-        };
-        if SetWindowRgn(dock_hwnd, Some(region), true) == 0 {
+        if changed && SetWindowRgn(dock_hwnd, Some(shape.create()), true) == 0 {
             return Err("SetWindowRgn fehlgeschlagen".into());
         }
         // Glas genau unter den Balken legen, direkt hinter das Dock-Fenster.
@@ -138,6 +148,39 @@ pub fn show_thumbnails(app: &AppHandle, rects: &[thumbnails::ThumbRect]) -> Resu
     thumbnails::show(hwnd, scale, rects)
 }
 
+/// Form des klickbaren Bereichs des Dock-Fensters (echte Pixel).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum RegionShape {
+    /// Spielmodus: nichts sichtbar, Klicks gehen durch.
+    Empty,
+    /// Nur der Balken (links, oben, rechts, unten).
+    Bar(i32, i32, i32, i32),
+    /// Beim Hovern: Vergrößerungszone über die ganze Breite + ggf. Vorschau-Panel.
+    Expanded { zone_top: i32, width: i32, height: i32, panel: Option<(i32, i32, i32, i32)> },
+}
+
+impl RegionShape {
+    /// Erzeugt die Windows-Region. Sie gehört danach dem Fenster (SetWindowRgn).
+    unsafe fn create(self) -> HRGN {
+        // SAFETY: nur Regionen erzeugen/verknüpfen; das Hilfs-Rechteck wird freigegeben.
+        unsafe {
+            match self {
+                Self::Empty => CreateRectRgn(0, 0, 0, 0),
+                Self::Bar(l, t, r, b) => CreateRectRgn(l, t, r, b),
+                Self::Expanded { zone_top, width, height, panel } => {
+                    let zone = CreateRectRgn(0, zone_top, width, height);
+                    if let Some((l, t, r, b)) = panel {
+                        let extra = CreateRectRgn(l, t, r, b);
+                        CombineRgn(Some(zone), Some(zone), Some(extra), RGN_OR);
+                        let _ = DeleteObject(extra.into());
+                    }
+                    zone
+                }
+            }
+        }
+    }
+}
+
 fn dock_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     app.get_webview_window(DOCK_LABEL).ok_or_else(|| "Dock-Fenster fehlt".to_string())
 }
@@ -159,7 +202,7 @@ fn place_at_bottom(dock: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-fn create_glass_window(app: &AppHandle) -> Result<HWND, String> {
+fn create_glass_window(app: &AppHandle) -> Result<(), String> {
     let glass = tauri::window::WindowBuilder::new(app, GLASS_LABEL)
         .title("Prisma Glas")
         .decorations(false)
@@ -193,7 +236,24 @@ fn create_glass_window(app: &AppHandle) -> Result<HWND, String> {
         }
         keep_active_look(hwnd);
     }
-    Ok(hwnd)
+    Ok(())
+}
+
+/// Leitet Windows' AppBar-Nachrichten an `appbar.rs` weiter.
+///
+/// SAFETY: Muss im Thread aufgerufen werden, der das Fenster erzeugt hat.
+unsafe fn forward_appbar_messages(hwnd: HWND) {
+    unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+        if appbar::handle_message(msg, wparam, lparam) {
+            return LRESULT(0);
+        }
+        // SAFETY: Weiterleitung an die normale Fensterprozedur.
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+    }
+    // SAFETY: siehe Funktionskommentar.
+    if !unsafe { SetWindowSubclass(hwnd, Some(subclass), 2, 0) }.as_bool() {
+        log::warn!("Dock-Fenster: AppBar-Nachrichten nicht empfangbar");
+    }
 }
 
 /// Nicht in der Taskleiste und nicht in Alt+Tab: Werkzeugfenster-Stil.
@@ -219,9 +279,6 @@ unsafe fn keep_active_look(hwnd: HWND) {
         unsafe {
             if msg == WM_NCACTIVATE {
                 return DefSubclassProc(hwnd, msg, WPARAM(1), lparam);
-            }
-            if appbar::handle_message(msg, wparam, lparam) {
-                return LRESULT(0);
             }
             DefSubclassProc(hwnd, msg, wparam, lparam)
         }

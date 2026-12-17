@@ -30,11 +30,14 @@ pub struct Settings {
     pub pinned: Vec<PinnedApp>,
     /// Windows-Taskleiste (Hauptbildschirm) ausblenden und durch das Dock ersetzen.
     pub replace_taskbar: bool,
+    /// Unten Platz für das Dock freihalten (maximierte Fenster enden über dem Dock).
+    /// Aus: Fenster behalten den ganzen Bildschirm und werden beim Start nicht verschoben.
+    pub reserve_dock_space: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false }
     }
 }
 
@@ -180,6 +183,14 @@ mod tests {
     fn replace_taskbar_can_be_switched_off() {
         let settings: Settings = serde_json::from_str(r#"{ "replaceTaskbar": false }"#).unwrap();
         assert!(!settings.replace_taskbar);
+    }
+
+    #[test]
+    fn dock_space_is_not_reserved_by_default() {
+        let settings: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!settings.reserve_dock_space, "sonst verschieben sich Fenster beim Start");
+        let on: Settings = serde_json::from_str(r#"{ "reserveDockSpace": true }"#).unwrap();
+        assert!(on.reserve_dock_space);
     }
 
     #[test]
