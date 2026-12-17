@@ -73,3 +73,11 @@ export interface MediaInfo {
 }
 
 export type MediaAction = "toggle" | "next" | "previous";
+
+/** Songtext von lrclib.net (siehe src-tauri/src/lyrics.rs). */
+export interface Lyrics {
+  /** LRC-Text mit Zeitstempeln. */
+  synced: string | null;
+  plain: string | null;
+  instrumental: boolean;
+}

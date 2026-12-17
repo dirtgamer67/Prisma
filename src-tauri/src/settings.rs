@@ -33,11 +33,13 @@ pub struct Settings {
     /// Unten Platz für das Dock freihalten (maximierte Fenster enden über dem Dock).
     /// Aus: Fenster behalten den ganzen Bildschirm und werden beim Start nicht verschoben.
     pub reserve_dock_space: bool,
+    /// Songtexte von lrclib.net laden (schickt Titel und Interpret dorthin).
+    pub lyrics: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true }
     }
 }
 
@@ -183,6 +185,14 @@ mod tests {
     fn replace_taskbar_can_be_switched_off() {
         let settings: Settings = serde_json::from_str(r#"{ "replaceTaskbar": false }"#).unwrap();
         assert!(!settings.replace_taskbar);
+    }
+
+    #[test]
+    fn lyrics_are_on_by_default_and_can_be_switched_off() {
+        let settings: Settings = serde_json::from_str("{}").unwrap();
+        assert!(settings.lyrics);
+        let off: Settings = serde_json::from_str(r#"{ "lyrics": false }"#).unwrap();
+        assert!(!off.lyrics);
     }
 
     #[test]

@@ -8,6 +8,7 @@ import type {
   BarRect,
   DockState,
   MediaAction,
+  Lyrics,
   MediaInfo,
   PinnedApp,
   RunningState,
@@ -30,6 +31,13 @@ export const focusWindow = (hwnd: number) => invoke<void>("focus_window", { hwnd
 export const closeWindow = (hwnd: number) => invoke<void>("close_window", { hwnd });
 export const getMedia = () => invoke<MediaInfo | null>("get_media");
 export const mediaControl = (action: MediaAction) => invoke<void>("media_control", { action });
+export const getLyrics = (media: MediaInfo) =>
+  invoke<Lyrics | null>("get_lyrics", {
+    artist: media.artist,
+    title: media.title,
+    album: media.album,
+    durationMs: media.durationMs,
+  });
 
 /** Wird aufgerufen, wenn sich Titel, Status oder Position der Wiedergabe ändern. */
 export function onMediaChanged(callback: (media: MediaInfo | null) => void): Promise<UnlistenFn> {

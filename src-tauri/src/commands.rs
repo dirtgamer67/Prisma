@@ -139,3 +139,23 @@ pub fn get_media() -> Option<crate::media_info::MediaInfo> {
 pub async fn media_control(action: String) -> Result<(), String> {
     logged(crate::media::control(&action))
 }
+
+/// Songtext zum aktuellen Titel (lrclib.net). `None`, wenn keiner gefunden wurde
+/// oder Songtexte in den Einstellungen ausgeschaltet sind.
+#[tauri::command]
+pub async fn get_lyrics(
+    artist: String,
+    title: String,
+    album: String,
+    duration_ms: Option<u64>,
+    state: State<'_, AppState>,
+) -> Result<Option<crate::lyrics::Lyrics>, String> {
+    if !lock(&state.settings, "Einstellungen").lyrics {
+        return Ok(None);
+    }
+    // Netzwerk blockiert: in einem eigenen Thread, damit andere Befehle weiterlaufen.
+    let result = tauri::async_runtime::spawn_blocking(move || crate::lyrics::fetch(&artist, &title, &album, duration_ms))
+        .await
+        .map_err(|e| format!("Songtext-Thread: {e}"))?;
+    logged(result)
+}

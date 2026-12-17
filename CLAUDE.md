@@ -34,6 +34,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Vergrößerung ohne CSS-Übergänge: `dockMotion.ts` schickt pro Bild erst die neue Leistengröße an Rust (Glas wird verschoben), wartet auf die Antwort und zeichnet erst dann. Nie mehrere `set_dock_layout` ohne Warten hintereinander – sonst staut es sich und das Glas hinkt hunderte ms hinterher.
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
+- Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -59,6 +60,7 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)
   lib/mediaClock.ts          Wiedergabe-Position zwischen zwei Meldungen weiterrechnen (getestet)
   lib/coverColor.ts          Akzentfarbe aus dem Albumcover (getestet)
+  lib/lyrics.ts              LRC-Songtexte zerlegen, aktuelle Zeile finden (getestet)
   lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
@@ -82,6 +84,7 @@ src-tauri/                   Rust-Kern
   src/thumbnails.rs          DWM-Live-Miniaturen für die Fenster-Vorschau
   src/media.rs               Windows-Medienschnittstelle (SMTC) beobachten, Play/Pause/Weiter
   src/media_info.rs          Titel, Status, Position und Cover einer Wiedergabe lesen (getestet)
+  src/lyrics.rs              Songtexte von lrclib.net laden (getestet; Netz-Test nur mit --ignored)
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
   capabilities/              Rechte der Oberfläche

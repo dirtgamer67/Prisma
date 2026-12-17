@@ -9,6 +9,7 @@ mod fullscreen;
 pub mod guard;
 mod icons;
 mod logging;
+mod lyrics;
 mod media;
 mod media_info;
 mod paths;
@@ -54,6 +55,7 @@ pub fn run() {
             commands::close_window,
             commands::get_media,
             commands::media_control,
+            commands::get_lyrics,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));

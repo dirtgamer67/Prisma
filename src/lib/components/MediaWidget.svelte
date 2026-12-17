@@ -4,15 +4,9 @@
   import { onMount } from "svelte";
   import * as api from "../api";
   import { accentFromImage, type Rgb } from "../coverColor";
+  import { lineAt, msUntilNext, parseLrc, type LyricLine } from "../lyrics";
   import { positionAt } from "../mediaClock";
   import type { MediaAction, MediaInfo } from "../types";
-
-  interface Props {
-    /** Zweite Zeile statt des Interpreten (z. B. die aktuelle Songtext-Zeile). */
-    subtitle?: string | null;
-    onmedia?: (media: MediaInfo | null) => void;
-  }
-  let { subtitle = null, onmedia }: Props = $props();
 
   let media = $state<MediaInfo | null>(null);
   let accent = $state<Rgb | null>(null);
@@ -20,10 +14,7 @@
   onMount(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    const apply = (next: MediaInfo | null) => {
-      media = next;
-      onmedia?.(next);
-    };
+    const apply = (next: MediaInfo | null) => (media = next);
     api
       .onMediaChanged(apply)
       .then((fn) => (disposed ? fn() : (unlisten = fn)))
@@ -52,6 +43,43 @@
       .then((color) => cover === lastCover && (accent = color))
       .catch((err) => api.reportError("Cover-Farbe", err));
   });
+
+  // Songtext laden, sobald ein neuer Titel läuft.
+  let lyricLines = $state<LyricLine[]>([]);
+  let lyricIndex = $state(-1);
+  let trackKey: string | null = null;
+  $effect(() => {
+    const current = media;
+    const key = current ? `${current.artist}\u001f${current.title}` : null;
+    if (key === trackKey) return;
+    trackKey = key;
+    lyricLines = [];
+    if (!current) return;
+    api
+      .getLyrics(current)
+      .then((lyrics) => trackKey === key && (lyricLines = lyrics?.synced ? parseLrc(lyrics.synced) : []))
+      .catch((err) => api.reportError("Songtext laden", err));
+  });
+
+  // Zeile weiterschalten: ein Timer genau bis zum nächsten Zeitstempel, kein Polling.
+  $effect(() => {
+    const current = media;
+    const lines = lyricLines;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const position = current ? positionAt(current, Date.now()) : null;
+      if (!current || position === null || lines.length === 0) {
+        lyricIndex = -1;
+        return;
+      }
+      lyricIndex = lineAt(lines, position);
+      const wait = current.playing ? msUntilNext(lines, position) : null;
+      if (wait !== null) timer = setTimeout(tick, wait + 20);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  });
+  const lyric = $derived(lyricIndex >= 0 ? lyricLines[lyricIndex]?.text || "♪" : null);
 
   // Fortschritt: Startpunkt und Restzeit für die CSS-Animation.
   const progress = $derived.by(() => {
@@ -91,7 +119,9 @@
     </button>
     <div class="text">
       <span class="title">{media.title}</span>
-      <span class="subtitle" class:lyric={subtitle !== null}>{subtitle ?? media.artist}</span>
+      {#key lyric ?? ""}
+        <span class="subtitle" class:lyric={lyric !== null}>{lyric ?? media.artist}</span>
+      {/key}
       {#if progress}
         <span class="track">
           {#key progress.key}
@@ -202,6 +232,13 @@
   .subtitle.lyric {
     opacity: 1;
     color: color-mix(in srgb, var(--accent) 35%, white);
+    animation: lyric-in 220ms ease-out;
+  }
+  @keyframes lyric-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
   }
   .track {
     position: relative;
