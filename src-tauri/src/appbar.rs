@@ -108,6 +108,9 @@ pub fn set_fullscreen(active: bool) {
     if FULLSCREEN.swap(active, Ordering::SeqCst) == active {
         return;
     }
+    if active {
+        crate::thumbnails::hide_all();
+    }
     log::info!("{}", if active { "Vollbild-App erkannt – Dock versteckt" } else { "Vollbild beendet – Dock wieder da" });
     // Über Tauri verstecken/zeigen – an Tauri vorbei (ShowWindow) merkt es sich den
     // Zustand nicht und lässt die Fenster danach nicht wieder erscheinen.

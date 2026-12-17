@@ -4,9 +4,11 @@
   import { showItemMenu } from "../contextMenu";
   import { buildDockItems, normalizePath } from "../dockItems";
   import { DEFAULT_MAGNIFY, magnify, type IconTransform } from "../magnify";
+  import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
   import type { DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import DockIcon from "./DockIcon.svelte";
+  import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
 
   /** So lange bleibt der klickbare Bereich nach dem Verlassen groß (Icons schrumpfen noch). */
@@ -18,7 +20,9 @@
   let launching = $state<Record<string, boolean>>({});
   let pointerX = $state<number | null>(null);
   let expanded = false;
+  let pointerInBar = false;
   let bar: HTMLDivElement;
+  let previewElement = $state<HTMLDivElement>();
   let iconElements = $state<HTMLButtonElement[]>([]);
 
   const groups = $derived(buildDockItems(pinned, running));
@@ -46,6 +50,24 @@
     return first ? first.shift - extraOf(first) / 2 : 0;
   });
 
+  // --- Fenster-Vorschau ---
+  let previewPath = $state<string | null>(null);
+  const hover = createPreviewHover({
+    ...DEFAULT_PREVIEW_DELAYS,
+    onChange: (path) => {
+      previewPath = path;
+      updateExpanded();
+      if (path === null) sendLayout();
+    },
+  });
+  const previewIndex = $derived(items.findIndex((i) => normalizePath(i.path) === previewPath && i.windows.length > 0));
+  const previewItem = $derived(previewIndex >= 0 ? items[previewIndex] : null);
+  // Mitte des Icons ohne Vergrößerung – darüber steht die Vorschau.
+  const previewAnchor = $derived.by(() => {
+    const el = iconElements[previewIndex];
+    return el && bar ? bar.getBoundingClientRect().left + el.offsetLeft + el.offsetWidth / 2 : 0;
+  });
+
   // Fehlende Icons nachladen (jedes nur einmal).
   const requested = new Set<string>();
   $effect(() => {
@@ -64,8 +86,10 @@
   function sendLayout() {
     if (!bar) return;
     const rect = bar.getBoundingClientRect();
+    const panel = previewItem && previewElement ? previewElement.getBoundingClientRect() : null;
+    const preview = panel ? { x: panel.left, y: panel.top, width: panel.width, height: panel.height } : null;
     api
-      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded)
+      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, preview)
       .catch((err) => api.reportError("Dock-Layout", err));
   }
 
@@ -84,6 +108,11 @@
     }
   }
 
+  // Groß bleiben, solange die Maus auf dem Balken ist oder eine Vorschau offen ist.
+  function updateExpanded() {
+    setExpanded(pointerInBar || previewPath !== null);
+  }
+
   // --- Maus: Position höchstens einmal pro Bild auswerten ---
   let frame = 0;
   let lastClientX = 0;
@@ -96,18 +125,21 @@
     });
   }
   function onPointerEnter(event: PointerEvent) {
-    setExpanded(true);
+    pointerInBar = true;
+    updateExpanded();
     onPointerMove(event);
   }
   function onPointerLeave() {
     cancelAnimationFrame(frame);
     frame = 0;
     pointerX = null;
-    setExpanded(false);
+    pointerInBar = false;
+    updateExpanded();
   }
 
   // --- Aktionen ---
   async function activate(item: DockItem) {
+    hover.close();
     const key = normalizePath(item.path);
     if (!item.running) {
       launching[key] = true;
@@ -122,6 +154,7 @@
   }
 
   function openMenu(item: DockItem) {
+    hover.close();
     showItemMenu(item, {
       togglePin: () => {
         const action = item.pinned ? api.unpinApp(item.path) : api.pinApp(item.path);
@@ -165,6 +198,23 @@
   });
 </script>
 
+{#if previewItem}
+  <PreviewPanel
+    item={previewItem}
+    icon={icons[normalizePath(previewItem.path)]}
+    anchorX={previewAnchor}
+    bind:element={previewElement}
+    onlayout={sendLayout}
+    onfocus={(hwnd) => {
+      hover.close();
+      api.focusWindow(hwnd).catch((err) => api.reportError("Fenster fokussieren", err));
+    }}
+    onclosewindow={(hwnd) => api.closeWindow(hwnd).catch((err) => api.reportError("Fenster schließen", err))}
+    onpointerenter={hover.panelEnter}
+    onpointerleave={hover.panelLeave}
+  />
+{/if}
+
 <div class="dock">
   <div
     class="bar"
@@ -194,6 +244,8 @@
         bind:element={iconElements[i]}
         onactivate={() => activate(item)}
         onmenu={() => openMenu(item)}
+        onhover={(inside) =>
+          inside ? hover.iconEnter(normalizePath(item.path), item.running && item.windows.length > 0) : hover.iconLeave()}
       />
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">

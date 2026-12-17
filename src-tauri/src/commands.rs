@@ -4,6 +4,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
+use crate::thumbnails::{self, ThumbRect, WindowPreview};
 use crate::dock_window::{self, BarRect};
 use crate::settings::{self, PinnedApp};
 use crate::state::{lock, AppState};
@@ -90,8 +91,36 @@ pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedA
 }
 
 #[tauri::command]
-pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
-    logged(dock_window::update_layout(&app, bar, expanded))
+pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool, preview: Option<BarRect>) -> Result<(), String> {
+    logged(dock_window::update_layout(&app, bar, expanded, preview))
+}
+
+/// Titel und Größen der Fenster für die Vorschau.
+#[tauri::command]
+pub fn describe_windows(windows: Vec<isize>) -> Vec<WindowPreview> {
+    thumbnails::describe(&windows)
+}
+
+/// Live-Miniaturen an diese Stellen legen (leere Liste = alle weg).
+#[tauri::command]
+pub fn show_thumbnails(app: AppHandle, rects: Vec<ThumbRect>) -> Result<(), String> {
+    if rects.is_empty() {
+        thumbnails::hide_all();
+        return Ok(());
+    }
+    logged(dock_window::show_thumbnails(&app, &rects))
+}
+
+/// Ein einzelnes Fenster nach vorne holen (Klick auf eine Miniatur).
+#[tauri::command]
+pub fn focus_window(hwnd: isize) -> Result<(), String> {
+    logged(app_actions::bring_to_front(hwnd))
+}
+
+/// Ein einzelnes Fenster schließen (× in der Vorschau).
+#[tauri::command]
+pub fn close_window(hwnd: isize) -> Result<(), String> {
+    logged(app_actions::close_all(&[hwnd]))
 }
 
 #[tauri::command]

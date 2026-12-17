@@ -13,6 +13,7 @@ mod paths;
 mod settings;
 mod state;
 mod taskbar;
+mod thumbnails;
 mod win32;
 mod window_filter;
 mod window_tracker;
@@ -45,6 +46,10 @@ pub fn run() {
             commands::unpin_app,
             commands::set_dock_layout,
             commands::open_start_menu,
+            commands::describe_windows,
+            commands::show_thumbnails,
+            commands::focus_window,
+            commands::close_window,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));

@@ -24,6 +24,7 @@ export function buildDockItems(
       pinned: true,
       running: runningByPath.has(key),
       active: key === active,
+      windows: runningByPath.get(key)?.windows ?? [],
     };
   });
 
@@ -36,6 +37,7 @@ export function buildDockItems(
       pinned: false,
       running: true,
       active: normalizePath(app.path) === active,
+      windows: app.windows,
     }));
 
   return { pinned: pinnedItems, others };

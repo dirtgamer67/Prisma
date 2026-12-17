@@ -10,9 +10,9 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR};
 
-use crate::{appbar, taskbar};
+use crate::{appbar, taskbar, thumbnails};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, PostMessageW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_NOACTIVATE,
@@ -21,14 +21,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 pub const DOCK_LABEL: &str = "main";
 pub const GLASS_LABEL: &str = "glass";
-/// Höhe des Dock-Fensters (logische Pixel) – inklusive Platz für vergrößerte Icons.
-const DOCK_HEIGHT: f64 = 190.0;
+/// Höhe des Dock-Fensters (logische Pixel) – inklusive Platz für Fenster-Vorschau.
+const DOCK_HEIGHT: f64 = 420.0;
+/// Untere Zone (logische Pixel), in der vergrößerte Icons und Namen Platz haben.
+const MAGNIFY_ZONE: f64 = 190.0;
 /// So viel Platz (logische Pixel) hält Prisma unten frei, wenn es die Taskleiste ersetzt:
 /// Balken 64 + Abstand unten 6 + Luft nach oben 6.
 const RESERVED_HEIGHT: f64 = 76.0;
 
 /// Zuletzt gemeldetes Layout – um es nach dem Spielmodus wiederherzustellen.
-static LAST_LAYOUT: Mutex<Option<(BarRect, bool)>> = Mutex::new(None);
+static LAST_LAYOUT: Mutex<Option<(BarRect, bool, Option<BarRect>)>> = Mutex::new(None);
 /// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
 const GLASS_TINT: (u8, u8, u8, u8) = (24, 24, 32, 90);
 
@@ -67,9 +69,9 @@ pub fn setup(app: &AppHandle, replace_taskbar: bool) -> Result<(), String> {
 }
 
 /// Wird von der Oberfläche aufgerufen, wenn sich der Balken ändert oder gehovert wird.
-pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<(), String> {
+pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, preview: Option<BarRect>) -> Result<(), String> {
     if let Ok(mut last) = LAST_LAYOUT.lock() {
-        *last = Some((bar, expanded));
+        *last = Some((bar, expanded, preview));
     }
     let hidden = appbar::is_fullscreen();
     let dock = dock_window(app)?;
@@ -88,7 +90,14 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool) -> Result<()
         let region = if hidden {
             CreateRectRgn(0, 0, 0, 0) // Spielmodus: nichts sichtbar, Klicks gehen durch
         } else if expanded {
-            CreateRectRgn(0, 0, size.width as i32, size.height as i32)
+            // Vergrößerungszone unten über die ganze Breite + ggf. das Vorschau-Panel.
+            let zone = CreateRectRgn(0, size.height as i32 - px(MAGNIFY_ZONE), size.width as i32, size.height as i32);
+            if let Some(p) = preview {
+                let panel = CreateRectRgn(px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height));
+                CombineRgn(Some(zone), Some(zone), Some(panel), RGN_OR);
+                let _ = DeleteObject(panel.into());
+            }
+            zone
         } else {
             CreateRectRgn(x - 2, y - 2, x + w + 2, y + h + 2)
         };
@@ -113,9 +122,20 @@ pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     }
     let last = LAST_LAYOUT.lock().map_err(|_| "Layout gesperrt".to_string())?.to_owned();
     match last {
-        Some((bar, expanded)) => update_layout(app, bar, expanded),
+        Some((bar, expanded, preview)) => update_layout(app, bar, expanded, preview),
         None => Ok(()), // Oberfläche hat noch kein Layout gemeldet
     }
+}
+
+/// Live-Miniaturen ins Dock-Fenster legen (Fenster-Vorschau).
+pub fn show_thumbnails(app: &AppHandle, rects: &[thumbnails::ThumbRect]) -> Result<(), String> {
+    if appbar::is_fullscreen() {
+        return Ok(());
+    }
+    let dock = dock_window(app)?;
+    let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
+    let hwnd = HWND(dock.hwnd().map_err(|e| format!("Dock-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
+    thumbnails::show(hwnd, scale, rects)
 }
 
 fn dock_window(app: &AppHandle) -> Result<WebviewWindow, String> {

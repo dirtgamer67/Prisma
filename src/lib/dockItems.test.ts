@@ -20,7 +20,7 @@ describe("buildDockItems", () => {
       ["Firefox", true, true],
     ]);
     expect(result.others).toEqual([
-      { name: "Code", path: "C:\\Code\\code.exe", pinned: false, running: true, active: false },
+      { name: "Code", path: "C:\\Code\\code.exe", pinned: false, running: true, active: false, windows: [2, 3] },
     ]);
   });
 

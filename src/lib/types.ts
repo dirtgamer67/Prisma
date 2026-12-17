@@ -30,6 +30,8 @@ export interface DockItem {
   pinned: boolean;
   running: boolean;
   active: boolean;
+  /** Fenster-Handles (leer, wenn die App nicht läuft). */
+  windows: number[];
 }
 
 /** Position des Balkens in CSS-Pixeln. */
@@ -38,4 +40,17 @@ export interface BarRect {
   y: number;
   width: number;
   height: number;
+}
+
+/** Ein Fenster in der Vorschau (vom Rust-Kern). */
+export interface WindowPreview {
+  hwnd: number;
+  title: string;
+  width: number;
+  height: number;
+}
+
+/** Wohin die Live-Miniatur eines Fensters soll (CSS-Pixel im Dock-Fenster). */
+export interface ThumbRect extends BarRect {
+  hwnd: number;
 }

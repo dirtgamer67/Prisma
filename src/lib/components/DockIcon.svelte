@@ -10,9 +10,11 @@
     element?: HTMLButtonElement;
     onactivate: () => void;
     onmenu: (event: MouseEvent) => void;
+    /** Maus kommt aufs Icon (true) oder geht (false) – für die Fenster-Vorschau. */
+    onhover: (inside: boolean) => void;
   }
 
-  let { item, icon, scale, shift, launching, element = $bindable(), onactivate, onmenu }: Props = $props();
+  let { item, icon, scale, shift, launching, element = $bindable(), onactivate, onmenu, onhover }: Props = $props();
 </script>
 
 <button
@@ -23,6 +25,8 @@
   class:launching
   aria-label={item.name}
   onclick={onactivate}
+  onpointerenter={() => onhover(true)}
+  onpointerleave={() => onhover(false)}
   oncontextmenu={(event) => {
     event.preventDefault();
     onmenu(event);

@@ -7,16 +7,20 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 ## Aktueller Stand
 
-- Etappe 0 (Setup) und Etappe 1 (Grund-Dock) sind fertig. Nächstes Ziel: Etappe 2 (Taskleiste ersetzen).
-- Die Windows-Taskleiste bleibt bis Etappe 2 sichtbar. **Keine Windows-Einstellungen ändern.**
+- Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig. Nächstes Ziel: Etappe 3 (Musik).
+- Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
+- Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json.
 - Erst zur nächsten Etappe, wenn die aktuelle stabil läuft und committet ist.
 
-## Bekannte Grenzen (Etappe 1)
+## Bekannte Grenzen
 
 - Store-Apps (z. B. WhatsApp, Rechner): Icon fehlt (steckt im App-Paket, nicht in der .exe) → Platzhalter-Buchstabe. Anheften startet sie nicht zuverlässig (bräuchten ihre App-ID).
 - Minimierte Store-Apps können als `ApplicationFrameHost.exe` erscheinen.
 - Dock nur auf dem Hauptbildschirm; Bildschirmwechsel/Auflösungsänderung erst nach Neustart.
 - Kontextmenü ist ein normales Windows-Menü (Glas-Menü kommt mit Etappe 6).
+- Nur die Taskleiste des Hauptbildschirms wird ersetzt; Infobereich (Tray) fehlt bis Etappe 5 (Win+A / Win+N gehen weiter).
+- Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
+- WebView2 hat `CalculateNativeWinOcclusion` abgeschaltet (tauri.conf.json), sonst zeichnet das Dock nach dem Spielmodus nicht neu.
 
 ## Aufbau des Docks
 
@@ -24,6 +28,10 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Beide sind Werkzeugfenster (`WS_EX_TOOLWINDOW` + `WS_EX_NOACTIVATE`): nicht in Taskleiste/Alt+Tab, nehmen keinen Fokus.
 - Die Oberfläche meldet die Balkenposition per `set_dock_layout`; Rust setzt Region und Glas-Position.
 - Laufende Apps: Thread `window-tracker` mit `SetWinEventHook`, 40-ms-Entprellung, Ereignis `running-apps-changed`.
+- `main` ist 420 px hoch: unten 190 px Vergrößerungszone, darüber Platz für die Fenster-Vorschau. Beim Hovern = Region aus Zone + Vorschau-Panel.
+- Taskleiste ersetzen: Glas-Fenster ist als **AppBar** angemeldet (Windows hält unten Platz frei). Shell_TrayWnd wird versteckt und bei SHOW erneut versteckt.
+- Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
+- Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
 
@@ -44,7 +52,8 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/magnify.ts             Rechnung für die Hover-Vergrößerung (reine Funktion, getestet)
   lib/dockItems.ts           angepinnte + laufende Apps zu Dock-Einträgen zusammenführen
   lib/contextMenu.ts         Rechtsklick-Menü (natives Windows-Menü)
-  lib/components/            Dock, DockIcon, Clock
+  lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)
+  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
   src/main.rs                nur der Startpunkt
@@ -59,7 +68,12 @@ src-tauri/                   Rust-Kern
   src/dock_window.rs         Fenster-Stil, Position, Acrylic
   src/icons.rs               Icon aus einer .exe lesen
   src/window_tracker.rs      laufende Apps über SetWinEventHook verfolgen
-  src/app_actions.rs         starten, fokussieren, minimieren, beenden
+  src/app_actions.rs         starten, fokussieren, minimieren, beenden, Startmenü
+  src/guard.rs               Wächterprozess + Notfall-Taste (eigener Modus von prisma.exe)
+  src/taskbar.rs             Windows-Taskleiste verstecken/zurückholen
+  src/appbar.rs              Dock als AppBar anmelden, Spielmodus ein/aus
+  src/fullscreen.rs          Vollbild-Erkennung für den Spielmodus (getestet)
+  src/thumbnails.rs          DWM-Live-Miniaturen für die Fenster-Vorschau
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
   capabilities/              Rechte der Oberfläche
