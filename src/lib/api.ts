@@ -4,7 +4,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { error as logError } from "@tauri-apps/plugin-log";
-import type { BarRect, DockState, PinnedApp, RunningState, ThumbRect, WindowPreview } from "./types";
+import type {
+  BarRect,
+  DockState,
+  MediaAction,
+  MediaInfo,
+  PinnedApp,
+  RunningState,
+  ThumbRect,
+  WindowPreview,
+} from "./types";
 
 export const getDockState = () => invoke<DockState>("get_dock_state");
 export const getIcon = (path: string) => invoke<string>("get_icon", { path });
@@ -19,6 +28,13 @@ export const describeWindows = (windows: number[]) => invoke<WindowPreview[]>("d
 export const showThumbnails = (rects: ThumbRect[]) => invoke<void>("show_thumbnails", { rects });
 export const focusWindow = (hwnd: number) => invoke<void>("focus_window", { hwnd });
 export const closeWindow = (hwnd: number) => invoke<void>("close_window", { hwnd });
+export const getMedia = () => invoke<MediaInfo | null>("get_media");
+export const mediaControl = (action: MediaAction) => invoke<void>("media_control", { action });
+
+/** Wird aufgerufen, wenn sich Titel, Status oder Position der Wiedergabe ändern. */
+export function onMediaChanged(callback: (media: MediaInfo | null) => void): Promise<UnlistenFn> {
+  return listen<MediaInfo | null>("media-changed", (event) => callback(event.payload));
+}
 
 /** Wird aufgerufen, sobald Apps starten, schließen oder der Vordergrund wechselt. */
 export function onRunningAppsChanged(callback: (state: RunningState) => void): Promise<UnlistenFn> {

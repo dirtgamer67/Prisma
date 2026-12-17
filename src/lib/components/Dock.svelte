@@ -8,6 +8,7 @@
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
+  import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
@@ -281,6 +282,7 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
+      <MediaWidget />
       <Clock />
     </span>
   </div>

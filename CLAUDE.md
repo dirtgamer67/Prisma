@@ -33,6 +33,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Fensterregion nur setzen, wenn sie sich ändert (`RegionShape`): SetWindowRgn zeichnet das ganze Fenster neu.
 - Vergrößerung ohne CSS-Übergänge: `dockMotion.ts` schickt pro Bild erst die neue Leistengröße an Rust (Glas wird verschoben), wartet auf die Antwort und zeichnet erst dann. Nie mehrere `set_dock_layout` ohne Warten hintereinander – sonst staut es sich und das Glas hinkt hunderte ms hinterher.
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
+- Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -56,7 +57,9 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/dockItems.ts           angepinnte + laufende Apps zu Dock-Einträgen zusammenführen
   lib/contextMenu.ts         Rechtsklick-Menü (natives Windows-Menü)
   lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)
-  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel
+  lib/mediaClock.ts          Wiedergabe-Position zwischen zwei Meldungen weiterrechnen (getestet)
+  lib/coverColor.ts          Akzentfarbe aus dem Albumcover (getestet)
+  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
   src/main.rs                nur der Startpunkt
@@ -77,6 +80,8 @@ src-tauri/                   Rust-Kern
   src/appbar.rs              Dock als AppBar anmelden, Spielmodus ein/aus
   src/fullscreen.rs          Vollbild-Erkennung für den Spielmodus (getestet)
   src/thumbnails.rs          DWM-Live-Miniaturen für die Fenster-Vorschau
+  src/media.rs               Windows-Medienschnittstelle (SMTC) beobachten, Play/Pause/Weiter
+  src/media_info.rs          Titel, Status, Position und Cover einer Wiedergabe lesen (getestet)
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
   capabilities/              Rechte der Oberfläche

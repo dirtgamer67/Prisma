@@ -9,6 +9,8 @@ mod fullscreen;
 pub mod guard;
 mod icons;
 mod logging;
+mod media;
+mod media_info;
 mod paths;
 mod settings;
 mod state;
@@ -50,6 +52,8 @@ pub fn run() {
             commands::show_thumbnails,
             commands::focus_window,
             commands::close_window,
+            commands::get_media,
+            commands::media_control,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -68,6 +72,7 @@ pub fn run() {
             }
             dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
+            media::start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())

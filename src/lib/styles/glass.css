@@ -1,4 +1,4 @@
-﻿/* Globale Optik des Docks. Werte als Variablen, damit Themes (Etappe 6) sie spÃ¤ter Ã¤ndern kÃ¶nnen. */
+/* Globale Optik des Docks. Werte als Variablen, damit Themes (Etappe 6) sie später ändern können. */
 :root {
   --bar-height: 64px;
   --icon-size: 48px;

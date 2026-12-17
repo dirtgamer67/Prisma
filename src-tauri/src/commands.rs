@@ -127,3 +127,15 @@ pub fn close_window(hwnd: isize) -> Result<(), String> {
 pub fn open_start_menu() {
     app_actions::open_start_menu();
 }
+
+/// Was gerade spielt (beim Start der Oberfläche; danach kommt das Ereignis `media-changed`).
+#[tauri::command]
+pub fn get_media() -> Option<crate::media_info::MediaInfo> {
+    crate::media::current()
+}
+
+/// Play/Pause ("toggle"), "next" oder "previous" – async, weil Windows dafür kurz wartet.
+#[tauri::command]
+pub async fn media_control(action: String) -> Result<(), String> {
+    logged(crate::media::control(&action))
+}

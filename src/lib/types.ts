@@ -54,3 +54,22 @@ export interface WindowPreview {
 export interface ThumbRect extends BarRect {
   hwnd: number;
 }
+
+/** Was gerade spielt (aus der Windows-Medienschnittstelle, siehe src-tauri/src/media_info.rs). */
+export interface MediaInfo {
+  source: string;
+  title: string;
+  artist: string;
+  album: string;
+  playing: boolean;
+  /** Position in ms zum Zeitpunkt `positionAtMs` (Unix-ms), falls bekannt. */
+  positionMs: number | null;
+  positionAtMs: number | null;
+  durationMs: number | null;
+  canNext: boolean;
+  canPrevious: boolean;
+  /** Cover als data-URL. */
+  cover: string | null;
+}
+
+export type MediaAction = "toggle" | "next" | "previous";
