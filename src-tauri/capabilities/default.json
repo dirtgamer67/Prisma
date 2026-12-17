@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Rechte der Dock-Oberfläche",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}
