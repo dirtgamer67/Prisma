@@ -160,3 +160,10 @@ export interface BtDevice {
   paired: boolean;
   connected: boolean;
 }
+
+/** Ein Tray-Icon (Infobereich), siehe tray_data.rs. */
+export interface TrayItem {
+  id: string;
+  tip: string;
+  icon: string;
+}

@@ -75,6 +75,17 @@ pub async fn bluetooth_pair(id: String) -> Result<bool, String> {
     blocking(move || bluetooth::pair(&id)).await
 }
 
+#[tauri::command]
+pub fn tray_icons() -> Vec<crate::tray_data::TrayItem> {
+    crate::tray_host::items()
+}
+
+/// Klick auf ein Tray-Icon: "left", "right" oder "double".
+#[tauri::command]
+pub fn tray_click(id: String, button: String) -> Result<(), String> {
+    crate::tray_click::click(&id, &button).inspect_err(|e| log::warn!("{e}"))
+}
+
 /// Klicks außerhalb des Docks melden (Ereignis `outside-click`), solange ein Panel offen ist.
 #[tauri::command]
 pub fn watch_outside_clicks(app: AppHandle, on: bool) -> Result<(), String> {

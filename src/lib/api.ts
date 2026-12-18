@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type {
+  TrayItem,
   AppVolume,
   BarRect,
   BtDevice,
@@ -134,6 +135,12 @@ export function onNetworkChanged(callback: (state: NetworkState) => void): Promi
   return listen<NetworkState>("network-changed", (event) => callback(event.payload));
 }
 export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth" | "location" | "networks") => invoke<void>("open_settings", { page });
+/** Tray-Icons (Infobereich) der Programme. */
+export const trayIcons = () => invoke<TrayItem[]>("tray_icons");
+export const trayClick = (id: string, button: "left" | "right" | "double") => invoke<void>("tray_click", { id, button });
+export function onTrayChanged(callback: (items: TrayItem[]) => void): Promise<UnlistenFn> {
+  return listen<TrayItem[]>("tray-changed", (event) => callback(event.payload));
+}
 /** Klicks außerhalb des Docks melden lassen (nur solange ein Panel offen ist). */
 export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
 export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {

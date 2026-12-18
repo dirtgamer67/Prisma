@@ -12,6 +12,7 @@
   import Clock from "./Clock.svelte";
   import ControlCenter from "./ControlCenter.svelte";
   import StatusIcons from "./StatusIcons.svelte";
+  import TrayIcons from "./TrayIcons.svelte";
   import { createControlState } from "../controlState.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
@@ -365,6 +366,7 @@
           miniOpen = !miniOpen;
           if (miniOpen) controlOpen = false;
         }} />
+      <TrayIcons />
       <StatusIcons {control} open={controlOpen} ontoggle={toggleControl} />
       <Clock />
     </span>

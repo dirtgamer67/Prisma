@@ -10,7 +10,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig.
 - Etappe 3 (Musik) ist fertig: Widget (SMTC), Songtexte (lrclib.net + YT Music), Firefox-Erweiterung.
 - Etappe 4 (Musikvideo) ist fertig (wartet auf Bestätigung im Alltag): Musik-Modus auf dem Desktop im Stil von Glass Dock (Video oder verschwommenes Cover, Leuchtrand, große Uhr, Songtext-Zeile, „Läuft gerade“-Liste), Sync gemessen Ø ~23 ms, Start < 1 s, Knopf im Widget, Mini-Player über dem Dock (Klick aufs Widget, Zufall/Wiederholen über die Erweiterung, Spulen, Songtext an/aus), Start-Animation des Musik-Modus, Rand/Balken zur Musik, nächstes Video vorladen. Nicht machbar: Leuchtfarbe live aus dem Video (iframe). 
-- Etappe 5 (Kontrollzentrum) läuft, Reihenfolge A → B → C → D: A Kontrollzentrum + Lautstärke pro App (fertig), B Schnellsuche (fertig), C Glas-Startmenü (fertig), D Tray-Icons.
+- Etappe 5 (Kontrollzentrum) läuft, Reihenfolge A → B → C → D: A Kontrollzentrum + Lautstärke pro App (fertig), B Schnellsuche (fertig), C Glas-Startmenü (fertig), D Tray-Icons (gebaut, Klicks noch im Alltag bestätigen).
 - Vorbild fürs Design ist das alte „Glass Dock“ des Nutzers (Musik-Pille links, Dock mit Infobereich, Musik-Modus, Glas-Startmenü, Einstellungen mit Reitern).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
@@ -22,7 +22,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Minimierte Store-Apps können als `ApplicationFrameHost.exe` erscheinen.
 - Dock nur auf dem Hauptbildschirm; Bildschirmwechsel/Auflösungsänderung erst nach Neustart.
 - Kontextmenü ist ein normales Windows-Menü (Glas-Menü kommt mit Etappe 6).
-- Nur die Taskleiste des Hauptbildschirms wird ersetzt; Infobereich (Tray) fehlt bis Etappe 5 (Win+A / Win+N gehen weiter).
+- Nur die Taskleiste des Hauptbildschirms wird ersetzt; Win+A / Win+N gehen weiter. Tray: alle Icons werden gezeigt (noch kein Überlauf-Menü wie bei Windows).
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
 - Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
 - Musik-Modus: Leuchtfarbe kommt vom Cover, nicht live aus dem Video (iframe lässt sich nicht auslesen). Warteschlange und YT-Music-Zeitstempel nur mit der Firefox-Erweiterung. Beim Abspielen der Video-Fassung können die Zeitstempel um das Video-Intro verschoben sein. Karaoke innerhalb einer Zeile ist geschätzt (Zeitstempel gibt es nur pro Zeile). Für Musikvideo-Fassungen hat YT Music oft keine Zeitstempel → lrclib-Text, der verschoben sein kann (im Mini-Player feinjustieren). Die Erweiterung holt die Video-ID vom YT-Music-Player (`playingId.js`), nicht aus der Adresszeile – die hat beim Stöbern keine.
@@ -53,6 +53,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Aufklapp-Fenster (`popup_window.rs`): Suche und Startmenü sind eigene Fenster, weil das Dock nie den Tastatur-Fokus nimmt. Schließen bei Esc, Fokusverlust, Klick neben das Panel; ein Klick auf den Dock-Knopf bis 0,4 s nach dem Schließen öffnet nicht neu (= zweiter Klick schließt). `hide_popups` schließt beide (auch nach dem Öffnen eines Ergebnisses).
 - Glas-Startmenü (`StartMenu.svelte`, Route `/start`, `start_commands.rs`): Start-Knopf öffnet es über dem linken Balkenende (Windows-Taste öffnet weiter das Windows-Startmenü). Suchfeld = dieselben Ergebnisse wie die Schnellsuche (`SearchResults.svelte`, `search/activate.ts`), angeheftete Dock-Apps als Kacheln, alle Apps A–Z (`startMenu.ts`, getestet), Ein/Aus-Menü (`PowerMenu`, `power.rs`: Sperren per LockWorkStation, sonst feste shutdown.exe-Aufrufe – nie selbst testen). Icons von Verknüpfungen löst `shortcut.rs` selbst auf (IShellLinkW; die Shell schafft es in Hintergrund-Threads oft nicht).
 - Schnellsuche: Fenster `search` (Route `/search`, `search_window.rs`). Öffnen per Lupe im Dock (`SearchButton`) oder Alt+Leertaste (`RegisterHotKey` im Thread `search-hotkey`, nur solange Prisma läuft); schließt bei Esc, zweitem Klick auf die Lupe (Klick kurz nach dem Fokusverlust öffnet nicht neu), Fokusverlust, Klick neben das Panel oder nach dem Öffnen. Einträge liest `search_index.rs` bei jedem Öffnen frisch: Startmenü-Verknüpfungen (ohne Deinstallieren/Readme) + Dateien (Zuletzt verwendet, Desktop/Dokumente/Downloads bis 3 Ordner tief, max. 4000). Bewertung, Rechner (eigener Formel-Leser, kein eval), Einheiten und Ergebnisliste in `src/lib/search/` (getestet). Websuche (Google) nur auf Enter/Klick.
+- Tray-Icons (`tray_host.rs`, Thread `tray-host`): eigenes unsichtbares Fenster der Klasse `Shell_TrayWnd` (Titel „Prisma Tray“, TOPMOST, damit `FindWindow` es zuerst findet) + Rundruf `TaskbarCreated` → Programme melden ihre Icons bei uns an. JEDE Nachricht geht unverändert an das Explorer-`Shell_TrayWnd` weiter (`taskbar::explorer_tray` überspringt unser Fenster) – Windows bleibt synchron, auch nach Absturz. `tray_data.rs` liest SHELLTRAYDATA/NOTIFYICONDATA (Handles 32 Bit) und führt die Liste (getestet); Icons sofort in PNG wandeln (Handle gehört dem Programm). Ereignis `tray-changed` (80 ms gesammelt). Klicks (`tray_click.rs`) schicken die Rückruf-Nachricht wie die Taskleiste (Version 4: NIN_SELECT/WM_CONTEXTMENU). Nur mit `replaceTaskbar`; abschaltbar mit `"trayIcons": false`.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -93,7 +94,7 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/throttle.ts            Regler drosseln, letzter Wert kommt immer an (getestet)
   lib/sceneIntro.ts          Start- und Schluss-Animation des Musik-Modus (Web-Animations-API, getestet)
   lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget,
-                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, StartMenu, PowerMenu, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
+                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, StartMenu, PowerMenu, TrayIcons, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
   routes/video/+page.svelte  Seite des Video-Fensters hinter den Desktop-Icons
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
@@ -137,6 +138,9 @@ src-tauri/                   Rust-Kern
   src/search_window.rs       Suchfenster + Alt+Leertaste
   src/start_commands.rs      Glas-Startmenü öffnen, Fenster schließen, Ein/Aus
   src/power.rs               Sperren, Abmelden, Neu starten, Herunterfahren
+  src/tray_host.rs           eigenes Shell_TrayWnd: Tray-Icons empfangen, an Windows weiterleiten
+  src/tray_data.rs           Tray-Nachrichten lesen, Icon-Liste führen (getestet)
+  src/tray_click.rs          Klick auf ein Tray-Icon an das Programm geben
   src/shortcut.rs            Verknüpfungen auslesen (Icon-Quelle, getestet)
   src/search_commands.rs     Befehle der Schnellsuche, Websuche (getestet)
   src/wifi.rs                WLAN-Netze suchen/verbinden (getestet)

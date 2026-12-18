@@ -39,6 +39,9 @@ mod stay_visible;
 mod state;
 mod taskbar;
 mod thumbnails;
+mod tray_click;
+mod tray_data;
+mod tray_host;
 mod wallpaper;
 mod win32;
 mod window_filter;
@@ -96,6 +99,8 @@ pub fn run() {
             control_commands::set_radio,
             control_commands::open_settings,
             control_commands::watch_outside_clicks,
+            control_commands::tray_icons,
+            control_commands::tray_click,
             control_commands::wifi_scan,
             control_commands::wifi_connect,
             control_commands::wifi_disconnect,
@@ -115,6 +120,7 @@ pub fn run() {
             log::info!("{} angepinnte Apps geladen", settings.pinned.len());
             let replace_taskbar = settings.replace_taskbar;
             let reserve_space = settings.reserve_dock_space;
+            let tray_icons = settings.tray_icons;
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 running: running.clone(),
@@ -126,6 +132,10 @@ pub fn run() {
             }
             dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
+            // Tray-Icons nur, wenn wir die Taskleiste ersetzen (sonst zeigt Windows sie ja selbst).
+            if replace_taskbar && tray_icons {
+                tray_host::start(app.handle().clone());
+            }
             queue::init(app.handle().clone()); // vor der Brücke (startet mit media)
             media::start(app.handle().clone());
             audio_watch::start(app.handle().clone());

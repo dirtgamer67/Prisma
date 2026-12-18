@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IsWindowVisible, ShowWindow, SystemParametersInfoW, SPIF_SENDCHANGE, SPI_SETWORKAREA, SW_HIDE, SW_SHOWNA,
+    FindWindowExW, GetWindowTextW, IsWindowVisible, ShowWindow, SystemParametersInfoW, SPIF_SENDCHANGE, SPI_SETWORKAREA, SW_HIDE, SW_SHOWNA,
 };
 use windows::core::{w, PCWSTR};
 
@@ -31,10 +31,36 @@ pub fn is_replacing() -> bool {
     REPLACING.load(Ordering::SeqCst)
 }
 
+/// Titel unseres eigenen „Shell_TrayWnd“ (tray_host.rs) – daran erkennen wir es.
+pub const OWN_TRAY_TITLE: &str = "Prisma Tray";
+
 /// Taskleiste des Hauptbildschirms (die Nebenbildschirme behalten ihre).
 fn tray_window() -> Option<HWND> {
-    // SAFETY: sucht nur nach einem Fenster.
-    unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }.ok().filter(|h| !h.0.is_null())
+    explorer_tray()
+}
+
+/// Das „Shell_TrayWnd“ des Explorers – nicht unser gleichnamiges Tray-Fenster.
+pub fn explorer_tray() -> Option<HWND> {
+    let mut after: Option<HWND> = None;
+    for _ in 0..8 {
+        // SAFETY: sucht nur nach Fenstern.
+        let hwnd = unsafe { FindWindowExW(None, after, w!("Shell_TrayWnd"), PCWSTR::null()) }.ok()?;
+        if hwnd.0.is_null() {
+            return None;
+        }
+        if !is_own_tray(hwnd) {
+            return Some(hwnd);
+        }
+        after = Some(hwnd);
+    }
+    None
+}
+
+fn is_own_tray(hwnd: HWND) -> bool {
+    let mut title = [0u16; 32];
+    // SAFETY: Puffer mit fester Größe, Windows schreibt höchstens so viel hinein.
+    let len = unsafe { GetWindowTextW(hwnd, &mut title) };
+    String::from_utf16_lossy(&title[..len.max(0) as usize]) == OWN_TRAY_TITLE
 }
 
 /// (ganzer Bildschirm, Arbeitsbereich) des Hauptbildschirms in Pixeln.

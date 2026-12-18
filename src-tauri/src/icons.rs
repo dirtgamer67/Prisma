@@ -23,12 +23,17 @@ pub fn icon_data_url(path: &str) -> Result<String, String> {
     // Verknüpfungen (.lnk) löst die Shell über COM auf – ohne Anmeldung des Threads schlägt das oft fehl.
     crate::audio_volume::ensure_com();
     let hicon = extract(path)?;
-    let pixels = icon_to_rgba(hicon);
+    let url = hicon_data_url(hicon).map_err(|e| format!("Icon von {path}: {e}"));
     // SAFETY: Icon stammt von uns und wird genau einmal freigegeben.
     if let Err(err) = unsafe { DestroyIcon(hicon) } {
         log::warn!("DestroyIcon fehlgeschlagen: {err}");
     }
-    let (width, height, rgba) = pixels.map_err(|e| format!("Icon von {path}: {e}"))?;
+    url
+}
+
+/// Ein vorhandenes Icon-Handle als PNG-data-URL (gibt das Handle NICHT frei).
+pub fn hicon_data_url(hicon: HICON) -> Result<String, String> {
+    let (width, height, rgba) = icon_to_rgba(hicon)?;
     let png = encode_png(width, height, &rgba)?;
     Ok(format!(
         "data:image/png;base64,{}",

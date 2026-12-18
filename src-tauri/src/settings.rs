@@ -43,11 +43,13 @@ pub struct Settings {
     pub show_lyrics: bool,
     /// Songtext-Versatz pro Lied (Video-ID oder „Interpret␟Titel“ → ms), siehe lyrics_offset.rs.
     pub lyrics_offsets: BTreeMap<String, i64>,
+    /// Tray-Icons im Dock zeigen (eigenes Shell_TrayWnd, siehe tray_host.rs). Nur mit replaceTaskbar.
+    pub tray_icons: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new() }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true }
     }
 }
 
