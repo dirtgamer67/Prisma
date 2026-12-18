@@ -48,3 +48,16 @@ function clamp(value: number, min: number, max: number): number {
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+/** Abweichungen (ms) sammeln; alle `every` Werte Mittel und Höchstwert melden. */
+export function createDriftStats(every: number, report: (averageMs: number, maxMs: number) => void) {
+  let values: number[] = [];
+  return {
+    add(valueMs: number) {
+      values.push(valueMs);
+      if (values.length < every) return;
+      report(values.reduce((sum, v) => sum + v, 0) / values.length, Math.max(...values));
+      values = [];
+    },
+  };
+}

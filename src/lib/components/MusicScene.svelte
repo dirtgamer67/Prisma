@@ -10,7 +10,7 @@
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
   import { playSceneIntro, playSceneOutro, type IntroLayers } from "$lib/sceneIntro";
   import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
-  import MusicVideo from "./MusicVideo.svelte";
+  import SceneVideos from "./SceneVideos.svelte";
   import SceneClock from "./SceneClock.svelte";
   import SceneLyrics from "./SceneLyrics.svelte";
   import SceneQueue from "./SceneQueue.svelte";
@@ -27,6 +27,7 @@
   /** Fenster sichtbar – bleibt während der Schluss-Animation noch an, damit Video/Cover mit ausblenden. */
   let visible = $state(false);
   const videoId = $derived(visible && !gameMode ? (media?.musicVideoId ?? null) : null);
+  const nextVideoId = $derived(videoId ? (media?.nextMusicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
 
   // Fenster nur zeigen, solange der Musik-Modus etwas zu zeigen hat
@@ -94,7 +95,7 @@
       {/key}
     {/if}
 
-    <MusicVideo {media} {videoId} onshowing={(showing) => (videoShowing = showing)} />
+    <SceneVideos {media} {videoId} {nextVideoId} onshowing={(showing) => (videoShowing = showing)} />
 
     <div class="shade" class:video={videoShowing}></div>
     <div class="top-shade"></div>

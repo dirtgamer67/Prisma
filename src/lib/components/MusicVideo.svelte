@@ -2,11 +2,12 @@
   // Musikvideo im Musik-Modus (MusicScene): spielt stumm das Video zum laufenden Lied
   // und hält es im Gleichschritt mit der Musik (Regeln in videoSync.ts).
   // Meldet über `onshowing`, ob es gerade sichtbar läuft – sonst zeigt die Szene das Cover.
+  // `standby`: lädt vor (SceneVideos) – spielt unsichtbar ab 0 s, ohne Nachregeln.
   import { onMount, untrack } from "svelte";
   import * as api from "$lib/api";
   import { positionAt } from "$lib/mediaClock";
   import type { MediaInfo } from "$lib/types";
-  import { nextSeekLead, syncStep } from "$lib/videoSync";
+  import { createDriftStats, nextSeekLead, syncStep } from "$lib/videoSync";
   import {
     EMBED_ORIGIN,
     EMPTY_REPORT,
@@ -27,16 +28,16 @@
   const AFTER_SEEK_MS = 1500;
   /** Beim Start genauer ausrichten (der Player startet nur auf ganze Sekunden). */
   const FIRST_ALIGN_S = 0.25;
-  /** Alle so viele Messungen (~30 s) eine Zeile mit der Abweichung ins Log. */
-  const STATS_EVERY = 60;
 
   interface Props {
     media: MediaInfo | null;
     /** Video, das laufen soll (null = keins). */
     videoId: string | null;
+    /** Nur vorladen: unsichtbar, ab 0 s, nicht im Takt der Musik. */
+    standby?: boolean;
     onshowing: (showing: boolean) => void;
   }
-  let { media, videoId, onshowing }: Props = $props();
+  let { media, videoId, standby = false, onshowing }: Props = $props();
 
   let failed = $state<string[]>([]); // Videos, die nicht eingebettet werden dürfen
   let src = $state<string | null>(null);
@@ -50,11 +51,15 @@
   let visible = $state(false); // läuft sichtbar (steuert das Einblenden)
   let requestedAt = 0;
   let started = false;
+  let playingSince = 0; // seit wann der Player ununterbrochen spielt (0 = gerade nicht)
   let aligned = false;
   let lastSeekAt = 0;
   let checkSeek = false;
   let seekLead = 0.3;
-  let drifts: number[] = [];
+  // Alle ~30 s eine Zeile mit der mittleren Abweichung ins Log.
+  const driftStats = createDriftStats(60, (average, max) =>
+    api.logInfo(`Musikvideo-Sync: Abweichung Ø ${average.toFixed(0)} ms, max ${max.toFixed(0)} ms, Vorhalt ${seekLead} s`),
+  );
 
   const wanted = $derived(videoId && !failed.includes(videoId) ? videoId : null);
   const playing = $derived(media?.playing ?? false);
@@ -77,9 +82,27 @@
 
   // Nachregeln nur, solange Musik spielt und ein Player da ist.
   $effect(() => {
-    if (!playing || !src) return;
+    if (!playing || !src || standby) return;
     const timer = setInterval(syncTick, SYNC_INTERVAL_MS);
     return () => clearInterval(timer);
+  });
+
+  // Vom Vorladen zum sichtbaren Player: sofort an die Stelle der Musik springen.
+  // YouTubes Einblendung ist dann meist schon vorbei → gleich zeigen.
+  let wasStandby = untrack(() => standby);
+  $effect(() => {
+    const now = standby;
+    untrack(() => {
+      if (now === wasStandby) return;
+      wasStandby = now;
+      if (now) return hideNow();
+      const target = targetSeconds(Date.now());
+      if (target !== null && ready && report.state === PLAYING) {
+        aligned = true;
+        seek(target + seekLead);
+      }
+      revealSoon();
+    });
   });
 
   function loadVideo(id: string) {
@@ -88,6 +111,7 @@
     requestedAt = Date.now();
     started = false;
     aligned = false;
+    playingSince = 0;
     hideNow(); // neues Video: erst zeigen, wenn YouTubes Einblendung vorbei ist
     const startS = (targetSeconds(requestedAt) ?? 0) + seekLead;
     if (ready && frame) {
@@ -118,12 +142,16 @@
   const REVEAL_AFTER_MS = 3200;
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Kurz warten nach einem Sprung, damit kein falsches Bild aufblitzt. */
+  const AFTER_PROMOTE_MS = 400;
+
   function revealSoon() {
-    if (visible || revealTimer) return;
+    if (standby || visible || revealTimer) return;
+    const waited = playingSince ? Date.now() - playingSince : 0;
     revealTimer = setTimeout(() => {
       revealTimer = undefined;
-      if (report.state === PLAYING && isCurrent() && playing) setVisible(true);
-    }, REVEAL_AFTER_MS);
+      if (report.state === PLAYING && isCurrent() && playing && !standby) setVisible(true);
+    }, Math.max(AFTER_PROMOTE_MS, REVEAL_AFTER_MS - waited));
   }
 
   function hideNow() {
@@ -148,6 +176,7 @@
 
   /** Wo die Musik gerade steht (s) – nur, wenn sie zum geladenen Video gehört. */
   function targetSeconds(nowMs: number): number | null {
+    if (standby) return null; // vorladen: ab Anfang, nicht im Takt
     if (!media || media.musicVideoId !== loadedId) return null;
     const position = positionAt(media, nowMs);
     return position === null ? null : position / 1000;
@@ -185,6 +214,8 @@
 
   function onReport() {
     if (!isCurrent()) return;
+    if (report.state !== PLAYING) playingSince = 0;
+    else if (!playingSince) playingSince = Date.now();
     if (report.state === PLAYING) {
       if (!started) {
         started = true;
@@ -223,23 +254,13 @@
     const step = syncStep(video, target, report.rate, seekLead);
     if (step.kind === "seek") return seek(step.to);
     if (step.kind === "rate") sendCommand(frame, "setPlaybackRate", [step.rate]);
-    collectStats(drift);
+    driftStats.add(Math.abs(drift) * 1000);
   }
 
   function seek(toS: number) {
     sendCommand(frame, "seekTo", [toS, true]);
     lastSeekAt = Date.now();
     checkSeek = true;
-  }
-
-  function collectStats(drift: number) {
-    drifts.push(Math.abs(drift) * 1000);
-    if (drifts.length < STATS_EVERY) return;
-    const average = drifts.reduce((sum, d) => sum + d, 0) / drifts.length;
-    api.logInfo(
-      `Musikvideo-Sync: Abweichung Ø ${average.toFixed(0)} ms, max ${Math.max(...drifts).toFixed(0)} ms, Vorhalt ${seekLead} s`,
-    );
-    drifts = [];
   }
 
   onMount(() => {

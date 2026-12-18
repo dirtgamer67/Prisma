@@ -78,6 +78,8 @@ export interface MediaInfo {
   repeat: "NONE" | "ALL" | "ONE" | null;
   /** Passendes Musikvideo, falls die Erweiterung eins gefunden hat. */
   musicVideoId: string | null;
+  /** Musikvideo des nächsten Lieds (zum Vorladen). */
+  nextMusicVideoId: string | null;
 }
 
 /** "shuffle"/"repeat" gehen nur über die Firefox-Erweiterung (siehe MediaInfo.shuffle). */

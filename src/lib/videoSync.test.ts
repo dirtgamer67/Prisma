@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_RATE, MIN_RATE, nextSeekLead, syncStep } from "./videoSync";
+import { createDriftStats, MAX_RATE, MIN_RATE, nextSeekLead, syncStep } from "./videoSync";
 
 describe("Musikvideo nachregeln", () => {
   it("tut unter 0,08 s Abweichung nichts", () => {
@@ -33,5 +33,14 @@ describe("Musikvideo nachregeln", () => {
     expect(nextSeekLead(0.4, 0.1)).toBe(0.3); // diesmal 0,1 s zu früh
     expect(nextSeekLead(0.2, 0.5)).toBe(0); // nie negativ
     expect(nextSeekLead(1, -3)).toBe(1.5); // nie mehr als 1,5 s
+  });
+});
+
+describe("Sync-Statistik", () => {
+  it("meldet alle n Werte Mittel und Höchstwert und fängt dann neu an", () => {
+    const reports: number[][] = [];
+    const stats = createDriftStats(3, (average, max) => reports.push([average, max]));
+    [10, 20, 30, 100].forEach((v) => stats.add(v));
+    expect(reports).toEqual([[20, 30]]);
   });
 });

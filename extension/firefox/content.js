@@ -12,6 +12,8 @@ let timer = null;
 let reportedGone = false;
 let extrasVideoId = null; // Lied, für das Songtext und Musikvideo gerade gesucht werden
 const musicVideos = new Map(); // Lied-ID → Musikvideo-ID oder null (gemerkt, spart Suchen)
+let nextSongId = null; // nächstes Lied der Warteschlange (sein Video lädt das Dock vor)
+let nextLookup = null; // Lied, dessen Musikvideo gerade im Voraus gesucht wird
 const MAX_REMEMBERED = 200;
 let stopped = false;
 let lastQueueKey = ""; // zuletzt gemeldete Warteschlange (nur Änderungen schicken)
@@ -77,6 +79,7 @@ function report() {
     repeat: bar?.getAttribute("repeat-mode") ?? null,
     videoId,
     musicVideoId: musicVideos.get(videoId) ?? null,
+    nextMusicVideoId: (nextSongId && musicVideos.get(nextSongId)) ?? null,
     // Position und Uhrzeit im selben Moment messen – das Dock rechnet damit weiter.
     positionMs: video.currentTime * 1000,
     durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
@@ -88,6 +91,22 @@ function report() {
   } catch (err) {
     console.warn("Prisma-Brücke: Warteschlange nicht gelesen", err);
   }
+  lookUpNextVideo();
+}
+
+/** Musikvideo des nächsten Lieds schon jetzt suchen – erst wenn das laufende fertig gesucht ist. */
+function lookUpNextVideo() {
+  const id = nextSongId;
+  if (!id || nextLookup || musicVideos.has(id) || !musicVideos.has(extrasVideoId)) return;
+  nextLookup = id;
+  youtubeApi("next", { videoId: id, isAudioOnly: true })
+    .then((next) => findMusicVideo(id, next))
+    .catch((err) => console.warn("Prisma-Brücke: nächstes Musikvideo nicht gesucht", err))
+    .finally(() => {
+      // Auch bei Fehlern merken („keins“) – sonst wird jede Viertelsekunde neu gefragt.
+      if (!musicVideos.has(id)) musicVideos.set(id, null);
+      nextLookup = null;
+    });
 }
 
 /** ID des laufenden Videos – auch wenn die Adresszeile keine mehr hat (siehe playingId.js). */
@@ -139,6 +158,7 @@ function reportQueue() {
     data: queueData(el),
   }));
   const items = PrismaQueue.upcoming(entries, undefined, playingVideoId());
+  nextSongId = items[0]?.current ? (items[1]?.videoId ?? null) : null;
   const key = JSON.stringify(items);
   if (key === lastQueueKey) return;
   lastQueueKey = key;

@@ -16,6 +16,7 @@ const base: MediaInfo = {
   cover: null,
   videoId: null,
   musicVideoId: null,
+  nextMusicVideoId: null,
   shuffle: null,
   repeat: null,
 };

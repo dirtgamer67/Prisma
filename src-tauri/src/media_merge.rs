@@ -26,6 +26,9 @@ pub struct ExtensionTrack {
     /// Passendes Musikvideo (die Erweiterung sucht es bei YT Music), sonst None.
     #[serde(default)]
     pub music_video_id: Option<String>,
+    /// Musikvideo des nächsten Lieds (zum Vorladen), sonst None.
+    #[serde(default)]
+    pub next_music_video_id: Option<String>,
     /// Zufallsmix an (Attribut `shuffle-on` der YT-Music-Leiste).
     #[serde(default)]
     pub shuffle: Option<bool>,
@@ -66,6 +69,7 @@ pub fn merge(windows: Option<MediaInfo>, extension: Option<&ExtensionTrack>) -> 
         cover,
         video_id: ext.video_id.clone(),
         music_video_id: ext.music_video_id.clone(),
+        next_music_video_id: ext.next_music_video_id.clone(),
         shuffle: ext.shuffle,
         repeat: ext.repeat.clone().filter(|mode| matches!(mode.as_str(), "NONE" | "ALL" | "ONE")),
     })
@@ -92,6 +96,7 @@ pub fn is_significant(previous: Option<&MediaInfo>, next: Option<&MediaInfo>) ->
         && a.cover == b.cover
         && a.video_id == b.video_id
         && a.music_video_id == b.music_video_id
+        && a.next_music_video_id == b.next_music_video_id
         && a.shuffle == b.shuffle
         && a.repeat == b.repeat;
     if !same_details {
@@ -132,6 +137,7 @@ mod tests {
             album: String::new(),
             video_id: Some("abc".into()),
             music_video_id: Some("mv1".into()),
+            next_music_video_id: Some("mv2".into()),
             shuffle: Some(true),
             repeat: Some("ALL".into()),
             position_ms: 12_345.6,
@@ -149,6 +155,7 @@ mod tests {
         assert_eq!(merged.position_at_ms, Some(1_000_000));
         assert_eq!(merged.video_id.as_deref(), Some("abc"));
         assert_eq!(merged.music_video_id.as_deref(), Some("mv1"));
+        assert_eq!(merged.next_music_video_id.as_deref(), Some("mv2"));
         assert!(merged.cover.is_some());
     }
 
