@@ -3,6 +3,8 @@
 // Leuchtrand glüht auf, Uhr schwebt von oben, Liste von links, Songtext von unten.
 // Schluss: dasselbe rückwärts, danach versteckt die Seite das Fenster.
 // Web-Animations-API statt neu einhängen – so lädt das Musikvideo nicht neu.
+// Nur Durchsichtigkeit und Bewegung (keine Filter wie blur/brightness): die rechnet die
+// Grafikkarte direkt, Filter auf bildschirmgroßen Ebenen ließen die Animation ruckeln.
 
 export interface IntroLayers {
   backdrop: HTMLElement;
@@ -22,7 +24,7 @@ export interface Step {
   delay: number;
 }
 
-const SHOWN: Keyframe = { opacity: 1, transform: "none", filter: "none" };
+const SHOWN: Keyframe = { opacity: 1, transform: "none" };
 /** Sehr weich auslaufend (easeOutQuint) – wirkt beim Ankommen wie Schweben. */
 const EASE_IN_SCENE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** Sanft anfahrend und weich endend (easeInOutSine) fürs Verschwinden. */
@@ -31,32 +33,32 @@ const EASE_OUT_SCENE = "cubic-bezier(0.37, 0, 0.63, 1)";
 export const INTRO_STEPS: readonly Step[] = [
   {
     layer: "backdrop",
-    hidden: { opacity: 0, transform: "scale(1.12)", filter: "brightness(0.2) blur(1.5vmin)" },
+    hidden: { opacity: 0, transform: "scale(1.1)" },
     duration: 2400,
     delay: 0,
   },
   {
     layer: "glow",
-    hidden: { opacity: 0, filter: "brightness(1)" },
-    peak: { opacity: 1, filter: "brightness(1.6)", offset: 0.5 },
+    hidden: { opacity: 0, transform: "scale(1.04)" },
+    peak: { opacity: 1, transform: "scale(0.995)", offset: 0.6 },
     duration: 2600,
     delay: 200,
   },
   {
     layer: "clock",
-    hidden: { opacity: 0, transform: "translateY(-6vh) scale(0.97)", filter: "blur(1.2vh)" },
+    hidden: { opacity: 0, transform: "translateY(-6vh) scale(0.97)" },
     duration: 1800,
     delay: 450,
   },
   {
     layer: "queue",
-    hidden: { opacity: 0, transform: "translateX(-5vw)", filter: "blur(0.6vh)" },
+    hidden: { opacity: 0, transform: "translateX(-5vw)" },
     duration: 1700,
     delay: 750,
   },
   {
     layer: "lyrics",
-    hidden: { opacity: 0, transform: "translateY(4vh) scale(0.97)", filter: "blur(1vh)" },
+    hidden: { opacity: 0, transform: "translateY(4vh) scale(0.97)" },
     duration: 1800,
     delay: 1000,
   },

@@ -44,6 +44,8 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
 
 /// Zeigen, sobald ein Video läuft; verstecken, wenn keins da ist (dann sieht man den Hintergrund).
 pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
+    // Musik nur mithören, solange der Musik-Modus zu sehen ist (Rand + Balken bewegen sich).
+    crate::audio_capture::set_active(app, visible);
     let window = video_window(app)?;
     if !visible {
         return window.hide().map_err(|e| format!("Video-Fenster verstecken: {e}"));

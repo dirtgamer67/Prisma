@@ -57,6 +57,15 @@ export const setMusicVideoEnabled = (enabled: boolean) => invoke<void>("set_musi
 export function onMusicVideoEnabled(callback: (enabled: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>("music-video-enabled", (event) => callback(event.payload));
 }
+/** Musik-Pegel (0..1), ~30-mal pro Sekunde – nur im Video-Fenster, solange es sichtbar ist. */
+export interface AudioLevels {
+  bass: number;
+  mid: number;
+  high: number;
+}
+export function onAudioLevels(callback: (levels: AudioLevels) => void): Promise<UnlistenFn> {
+  return listen<AudioLevels>("audio-levels", (event) => callback(event.payload));
+}
 export const getLyricsOffsets = () => invoke<Record<string, number>>("get_lyrics_offsets");
 export const setLyricsOffset = (key: string, offsetMs: number) =>
   invoke<number>("set_lyrics_offset", { key, offsetMs: Math.round(offsetMs) });

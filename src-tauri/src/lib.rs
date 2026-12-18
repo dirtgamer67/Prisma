@@ -4,6 +4,8 @@ mod app_actions;
 mod app_info;
 mod bridge;
 mod appbar;
+mod audio_capture;
+mod audio_meter;
 mod commands;
 mod dock_window;
 mod fullscreen;

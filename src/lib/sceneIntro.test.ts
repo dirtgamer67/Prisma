@@ -30,3 +30,13 @@ describe("Animationen des Musik-Modus", () => {
     for (const step of INTRO_STEPS) expect(step.hidden.opacity).toBe(0);
   });
 });
+
+describe("Flüssigkeit", () => {
+  it("animiert nur Durchsichtigkeit und Bewegung, keine teuren Filter", () => {
+    for (const step of [...INTRO_STEPS, ...OUTRO_STEPS]) {
+      for (const frame of [step.hidden, step.peak].filter(Boolean)) {
+        expect(frame).not.toHaveProperty("filter");
+      }
+    }
+  });
+});

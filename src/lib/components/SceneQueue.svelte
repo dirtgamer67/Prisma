@@ -148,7 +148,7 @@
     opacity: 0.8;
   }
 
-  /* Kleine Pegel-Balken beim laufenden Lied (reine CSS-Animation, kein Timer). */
+  /* Kleine Pegel-Balken beim laufenden Lied: ohne Musik-Pegel eine CSS-Animation. */
   .bars {
     flex: none;
     display: flex;
@@ -177,6 +177,19 @@
   /* Bei Pause stehen die Balken still (spart Rechenzeit). */
   .paused .bars i {
     animation-play-state: paused;
+  }
+
+  /* Mit Musik-Pegeln (Szene hat .live): Balken folgen Bass, Mitten, Höhen statt der Animation. */
+  :global(.live) .bars i {
+    animation: none;
+    transform: scaleY(calc(0.15 + 0.85 * var(--bass, 0)));
+    transition: transform 80ms linear;
+  }
+  :global(.live) .bars i:nth-child(2) {
+    transform: scaleY(calc(0.15 + 0.85 * var(--mid, 0)));
+  }
+  :global(.live) .bars i:nth-child(3) {
+    transform: scaleY(calc(0.15 + 0.85 * var(--high, 0)));
   }
 
   @keyframes bounce {

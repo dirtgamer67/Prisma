@@ -54,16 +54,39 @@
     api.setVideoVisible(false).catch((err) => api.reportError("Musik-Modus verstecken", err));
   }
 
+  // Musik-Pegel → CSS-Variablen --bass/--mid/--high an der Szene (Rand pulsiert, Balken hüpfen).
+  // Direkt am Element gesetzt statt über Svelte-Zustand: 30-mal pro Sekunde, ohne Neuzeichnen.
+  let sceneElement = $state<HTMLDivElement>();
+  let quietTimer: ReturnType<typeof setTimeout> | undefined;
+  const shape = (value: number) => Math.pow(Math.min(1, Math.max(0, value)), 1.6).toFixed(3);
+  function showLevels(levels: api.AudioLevels) {
+    const el = sceneElement;
+    if (!el) return;
+    el.style.setProperty("--bass", shape(levels.bass));
+    el.style.setProperty("--mid", shape(levels.mid));
+    el.style.setProperty("--high", shape(levels.high));
+    el.classList.add("live");
+    clearTimeout(quietTimer);
+    // Kommt nichts mehr (Pause, Stille): zurück zur ruhigen Ansicht.
+    quietTimer = setTimeout(() => {
+      el.classList.remove("live");
+      for (const name of ["--bass", "--mid", "--high"]) el.style.setProperty(name, "0");
+    }, 600);
+  }
+
   onMount(() => {
-    const subscription = api.onGameMode((on) => (gameMode = on));
+    const subscriptions = [api.onGameMode((on) => (gameMode = on)), api.onAudioLevels(showLevels)];
     return () => {
-      subscription.then((stop) => stop()).catch((err) => api.reportError("Abmelden", err));
+      clearTimeout(quietTimer);
+      for (const subscription of subscriptions) {
+        subscription.then((stop) => stop()).catch((err) => api.reportError("Abmelden", err));
+      }
     };
   });
 </script>
 
 <!-- Jede Ebene liegt in einem bildschirmgroßen Rahmen, den die Start-Animation bewegt. -->
-<div class="scene" style:--accent={accent}>
+<div class="scene" style:--accent={accent} bind:this={sceneElement}>
   <div class="layer base" bind:this={layers.backdrop}>
     {#if media?.cover}
       {#key media.cover}
@@ -76,7 +99,10 @@
     <div class="shade" class:video={videoShowing}></div>
     <div class="top-shade"></div>
   </div>
-  <div class="layer" bind:this={layers.glow}><div class="glow"></div></div>
+  <div class="layer" bind:this={layers.glow}>
+    <div class="glow"></div>
+    <div class="pulse"></div>
+  </div>
 
   <div class="layer" bind:this={layers.clock}><SceneClock /></div>
   <div class="layer" bind:this={layers.queue}><SceneQueue playing={media?.playing ?? false} /></div>
@@ -149,5 +175,19 @@
       inset 0 0 7vmin 2.5vmin color-mix(in srgb, var(--accent) 95%, transparent),
       inset 0 0 22vmin 6vmin color-mix(in srgb, var(--accent) 50%, transparent);
     transition: box-shadow 1.2s ease;
+  }
+
+  /* Pulsierender Rand: leuchtet mit dem Bass auf (Musik-Pegel aus Rust, sonst unsichtbar).
+     Nur die Durchsichtigkeit ändert sich – das rechnet die Grafikkarte. */
+  .pulse {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: calc(var(--bass, 0) * 0.9);
+    box-shadow:
+      inset 0 0 2.5vmin 1vmin color-mix(in srgb, var(--accent) 75%, white),
+      inset 0 0 12vmin 4vmin color-mix(in srgb, var(--accent) 90%, transparent);
+    transition: opacity 90ms linear;
+    will-change: opacity;
   }
 </style>
