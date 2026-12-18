@@ -1,6 +1,6 @@
 <script lang="ts">
   // Musik-Widget im Dock: Cover (Play/Pause), Titel, Songtext-Zeile, Steuerung, Fortschritt.
-  // Den Stand liefert nowPlaying.svelte.ts; ein Klick auf den Text öffnet das Songtext-Fenster.
+  // Den Stand liefert nowPlaying.svelte.ts; ein Klick auf den Text fährt den Mini-Player aus/ein.
   // Der Fortschrittsbalken läuft als CSS-Animation bis zum Liedende – kein Timer nötig.
   import * as api from "../api";
   import { positionAt } from "../mediaClock";
@@ -10,11 +10,10 @@
 
   interface Props {
     now: NowPlaying;
-    lyricsOpen: boolean;
-    element?: HTMLElement;
-    ontogglelyrics: () => void;
+    miniOpen: boolean;
+    ontoggleplayer: () => void;
   }
-  let { now, lyricsOpen, element = $bindable(), ontogglelyrics }: Props = $props();
+  let { now, miniOpen, ontoggleplayer }: Props = $props();
 
   const media = $derived(now.media);
   const video = createVideoSwitch();
@@ -39,7 +38,7 @@
 </script>
 
 {#if media}
-  <div class="media" style:--accent={accentCss(now.accent)} bind:this={element}>
+  <div class="media" style:--accent={accentCss(now.accent)}>
     <button class="cover" aria-label={media.playing ? "Pause" : "Abspielen"} onclick={() => control("toggle")}>
       {#if media.cover}
         <img src={media.cover} alt="" draggable="false" />
@@ -56,9 +55,10 @@
     </button>
     <button
       class="text"
-      class:open={lyricsOpen}
-      title="Songtext {lyricsOpen ? 'schließen' : 'anzeigen'} – {media.title} · {media.artist}"
-      onclick={ontogglelyrics}
+      class:open={miniOpen}
+      title="Player {miniOpen ? 'einfahren' : 'ausfahren'} – {media.title} · {media.artist}"
+      aria-expanded={miniOpen}
+      onclick={ontoggleplayer}
     >
       <span class="title">{media.title}</span>
       {#key lyric ?? ""}

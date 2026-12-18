@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import * as api from "../api";
   import { showItemMenu } from "../contextMenu";
   import { buildDockItems, normalizePath } from "../dockItems";
@@ -12,7 +12,6 @@
   import Clock from "./Clock.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
-  import LyricsPanel from "./LyricsPanel.svelte";
   import MiniPlayer from "./MiniPlayer.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
@@ -81,38 +80,17 @@
     return el && bar ? bar.getBoundingClientRect().left + el.offsetLeft + el.offsetWidth / 2 : 0;
   });
 
-  // --- Musik + Songtext-Fenster ---
+  // --- Musik + Mini-Player ---
+  // Klick auf den Titel im Widget fährt den Mini-Player aus bzw. wieder ein
+  // (unabhängig vom Musik-Modus). Während einer Fenster-Vorschau ist er kurz weg.
   const now = createNowPlaying();
-  let lyricsOpen = $state(false);
-  let lyricsAnchor = $state(0);
-  let lyricsElement = $state<HTMLDivElement>();
-  let mediaElement = $state<HTMLElement>();
-
-  // Mini-Player über dem Dock: nur im Musik-Modus; „ד blendet ihn bis zum nächsten Lied aus.
   const musicMode = createVideoSwitch();
-  let miniClosed = $state(false);
+  let miniOpen = $state(false);
   let miniElement = $state<HTMLDivElement>();
-  const showMini = $derived(now.media !== null && musicMode.enabled && !miniClosed && !previewItem);
-  let miniSong: string | undefined;
+  const showMini = $derived(now.media !== null && miniOpen && !previewItem);
+  // Musik ganz aus → eingefahren lassen, bis wieder jemand klickt.
   $effect(() => {
-    const song = now.media?.title;
-    if (song !== miniSong) miniClosed = false;
-    miniSong = song;
-  });
-
-  function toggleLyrics(fromMini = false) {
-    if (lyricsOpen) return closeLyrics();
-    const rect = (fromMini ? miniElement : mediaElement)?.getBoundingClientRect();
-    lyricsAnchor = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-    lyricsOpen = true; // das Panel meldet sich nach dem Zeichnen selbst (onlayout)
-  }
-  function closeLyrics() {
-    lyricsOpen = false;
-    tick().then(sendLayout); // erst wenn es weg ist, den klickbaren Bereich verkleinern
-  }
-  // Nichts spielt mehr → Fenster zu.
-  $effect(() => {
-    if (!now.media && lyricsOpen) closeLyrics();
+    if (!now.media) miniOpen = false;
   });
 
   // Fehlende Icons nachladen (jedes nur einmal).
@@ -138,12 +116,12 @@
       .catch((err) => api.reportError("Dock-Layout", err));
   }
 
-  /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Songtext). */
+  /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Mini-Player). */
   function panelRects(): BarRect[] {
     const open = [
       previewItem ? previewElement : undefined,
-      lyricsOpen ? lyricsElement : undefined,
-      showMini ? miniElement : undefined,
+      // Mini-Player zählt, solange er im DOM ist – auch beim Einfahren, sonst würde er abgeschnitten.
+      miniElement,
     ];
     return open
       // bind:this setzt beim Ausblenden null – solche Panels gibt es nicht mehr.
@@ -294,26 +272,13 @@
   />
 {/if}
 
-{#if lyricsOpen}
-  <LyricsPanel
-    {now}
-    anchorX={lyricsAnchor}
-    bottom={showMini ? 156 : 80}
-    bind:element={lyricsElement}
-    onlayout={sendLayout}
-    onclose={closeLyrics}
-  />
-{/if}
-
 {#if showMini}
   <MiniPlayer
     {now}
     {musicMode}
-    {lyricsOpen}
     bind:element={miniElement}
     onlayout={sendLayout}
-    ontogglelyrics={() => toggleLyrics(true)}
-    onclose={() => (miniClosed = true)}
+    onclose={() => (miniOpen = false)}
   />
 {/if}
 
@@ -352,7 +317,7 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget {now} {lyricsOpen} bind:element={mediaElement} ontogglelyrics={() => toggleLyrics()} />
+      <MediaWidget {now} {miniOpen} ontoggleplayer={() => (miniOpen = !miniOpen)} />
       <Clock />
     </span>
   </div>

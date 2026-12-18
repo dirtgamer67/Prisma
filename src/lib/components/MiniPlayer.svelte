@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Mini-Player über dem Dock (wie bei Glass Dock), nur im Musik-Modus:
+  // Mini-Player über dem Dock (wie bei Glass Dock), fährt per Klick auf das Musik-Widget aus:
   // Zufall · Zurück · Play/Pause · Weiter · Wiederholen | Cover, Titel, Fortschritt |
-  // Songtext · Musik-Modus aus · Schließen.
+  // Musik-Modus an/aus · Einfahren.
   // Zufall/Wiederholen gibt es nur, wenn die Firefox-Erweiterung sie meldet.
   import { onMount } from "svelte";
+  import { cubicOut } from "svelte/easing";
   import * as api from "../api";
   import { formatTime, positionAt } from "../mediaClock";
   import { accentCss, type NowPlaying } from "../nowPlaying.svelte";
@@ -13,13 +14,22 @@
   interface Props {
     now: NowPlaying;
     musicMode: VideoSwitch;
-    lyricsOpen: boolean;
     element?: HTMLDivElement;
     onlayout: () => void;
-    ontogglelyrics: () => void;
     onclose: () => void;
   }
-  let { now, musicMode, lyricsOpen, element = $bindable(), onlayout, ontogglelyrics, onclose }: Props = $props();
+  let { now, musicMode, element = $bindable(), onlayout, onclose }: Props = $props();
+
+  /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). translateX(-50%) hält ihn mittig. */
+  function extend(_node: Element, { duration = 220 } = {}) {
+    return {
+      duration,
+      easing: cubicOut,
+      css: (t: number) =>
+        `opacity: ${Math.min(1, t * 1.6)};` +
+        `transform: translateX(-50%) translateY(${(1 - t) * 40}px) scale(${0.94 + 0.06 * t});`,
+    };
+  }
 
   const media = $derived(now.media);
   const repeatTitle = { NONE: "Wiederholen aus", ALL: "Alle wiederholen", ONE: "Titel wiederholen" };
@@ -121,7 +131,9 @@
     class="mini"
     bind:this={element}
     style:--accent={accentCss(now.accent)}
-    onanimationend={(event) => event.target === element && onlayout()}
+    in:extend|global
+    out:extend|global={{ duration: 160 }}
+    onintroend={onlayout}
   >
     <div class="controls">
       {#if media.shuffle !== null}
@@ -217,13 +229,17 @@
     </div>
 
     <div class="extras">
-      <button class="small" class:on={lyricsOpen} title="Songtext" aria-label="Songtext" onclick={ontogglelyrics}>
-        <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h16v2H4zm0 4h10v2H4zm0 4h7v2H4zm13-4h4v2h-2v4a2 2 0 1 1-2-2z" /></svg>
-      </button>
-      <button class="small on" title="Musik-Modus aus" aria-label="Musik-Modus ausschalten" onclick={musicMode.toggle}>
+      <button
+        class="small"
+        class:on={musicMode.enabled}
+        title="Musik-Modus {musicMode.enabled ? 'aus' : 'an'}"
+        aria-label="Musik-Modus {musicMode.enabled ? 'ausschalten' : 'einschalten'}"
+        aria-pressed={musicMode.enabled}
+        onclick={musicMode.toggle}
+      >
         <svg viewBox="0 0 24 24"><path d="M4 6h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 14 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6zm13 4.5 4.5-3v9l-4.5-3z" /></svg>
       </button>
-      <button class="small" title="Mini-Player ausblenden (kommt beim nächsten Lied wieder)" aria-label="Mini-Player ausblenden" onclick={onclose}>
+      <button class="small" title="Player einfahren" aria-label="Player einfahren" onclick={onclose}>
         <svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z" /></svg>
       </button>
     </div>
@@ -256,13 +272,6 @@
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     pointer-events: auto;
     transform: translateX(-50%);
-    animation: open 180ms ease-out;
-  }
-  @keyframes open {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) translateY(10px) scale(0.97);
-    }
   }
   button {
     position: relative;
