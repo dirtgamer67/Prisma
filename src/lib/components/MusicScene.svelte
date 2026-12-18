@@ -4,12 +4,13 @@
   // Leuchtrand in der Akzentfarbe, große Uhr und die gerade gesungene Songtext-Zeile.
   // An/aus mit dem Knopf im Musik-Widget (settings.json "musicVideo").
   import { onMount } from "svelte";
-  import { fade, fly } from "svelte/transition";
+  import { fade } from "svelte/transition";
   import * as api from "$lib/api";
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
   import { createVideoSwitch } from "$lib/videoSwitch.svelte";
   import MusicVideo from "./MusicVideo.svelte";
   import SceneClock from "./SceneClock.svelte";
+  import SceneLyrics from "./SceneLyrics.svelte";
   import SceneQueue from "./SceneQueue.svelte";
 
   const now = createNowPlaying();
@@ -21,7 +22,6 @@
   const active = $derived(musicMode.enabled && !gameMode && media !== null);
   const videoId = $derived(active ? (media?.musicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
-  const line = $derived(now.lineIndex >= 0 ? (now.lines[now.lineIndex]?.text ?? "") : "");
 
   // Fenster nur zeigen, solange der Musik-Modus etwas zu zeigen hat
   // (Rust legt es dabei jedes Mal wieder unter die Icons).
@@ -51,18 +51,13 @@
   <MusicVideo {media} {videoId} onshowing={(showing) => (videoShowing = showing)} />
 
   <div class="shade" class:video={videoShowing}></div>
+  <div class="top-shade"></div>
   <div class="glow"></div>
 
   <SceneClock />
   <SceneQueue playing={media?.playing ?? false} />
 
-  <div class="lyric-area">
-    {#key line}
-      {#if line}
-        <p class="lyric" in:fly={{ y: 30, duration: 450 }} out:fade={{ duration: 200 }}>{line}</p>
-      {/if}
-    {/key}
-  </div>
+  <SceneLyrics lines={now.lines} index={now.lineIndex} {media} />
 </div>
 
 <style>
@@ -96,6 +91,14 @@
     opacity: 0.45;
   }
 
+  /* Oben etwas dunkler, damit die Uhr auch auf hellen Videos lesbar bleibt. */
+  .top-shade {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 45%;
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.38), transparent);
+  }
+
   /* Leuchtrand: weicher Schein von außen nach innen in der Akzentfarbe. */
   .glow {
     position: absolute;
@@ -106,34 +109,5 @@
       inset 0 0 7vmin 2.5vmin color-mix(in srgb, var(--accent) 95%, transparent),
       inset 0 0 22vmin 6vmin color-mix(in srgb, var(--accent) 50%, transparent);
     transition: box-shadow 1.2s ease;
-  }
-
-  .lyric-area {
-    position: absolute;
-    top: 54%;
-    left: 50%;
-    width: min(72vw, 1500px);
-    transform: translate(-50%, -50%);
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-  }
-
-  /* Alte und neue Zeile liegen beim Wechsel übereinander (gleiche Rasterzelle). */
-  .lyric {
-    grid-area: 1 / 1;
-    margin: 0;
-    text-align: center;
-    text-wrap: balance;
-    font:
-      800 6.6vh / 1.15 "Segoe UI Variable Display",
-      "Segoe UI",
-      "Yu Gothic UI",
-      Meiryo,
-      sans-serif;
-    color: #fff;
-    text-shadow:
-      0 0.35vh 0 color-mix(in srgb, var(--accent) 55%, black),
-      0 0 3vh rgb(0 0 0 / 0.6);
   }
 </style>

@@ -79,7 +79,23 @@ function report() {
     paused: video.paused || video.ended,
     sentAtMs: Date.now(),
   });
-  reportQueue();
+  try {
+    reportQueue();
+  } catch (err) {
+    console.warn("Prisma-Brücke: Warteschlange nicht gelesen", err);
+  }
+}
+
+/**
+ * Daten eines Warteschlangen-Eintrags als eigene Kopie. Wichtig: Objekte der Seite
+ * (wrappedJSObject) dürfen keine Funktionen der Erweiterung aufrufen – schon
+ * `runs.map(...)` wirft in Firefox „Permission denied“. JSON macht eine saubere Kopie.
+ */
+function queueData(el) {
+  const data = el.wrappedJSObject?.data ?? el.data;
+  if (!data) return null;
+  const { videoId, title, shortBylineText, longBylineText, thumbnail } = data;
+  return JSON.parse(JSON.stringify({ videoId, title, shortBylineText, longBylineText, thumbnail }));
 }
 
 /** Warteschlange ab dem laufenden Lied – höchstens 1×/s nachsehen, nur Änderungen senden. */
@@ -90,7 +106,7 @@ function reportQueue() {
   const entries = [...document.querySelectorAll("ytmusic-player-queue-item")].map((el) => ({
     group: el.closest("ytmusic-playlist-panel-video-wrapper-renderer") || el,
     selected: el.hasAttribute("selected"),
-    data: el.wrappedJSObject?.data ?? el.data, // Daten der Seite (Firefox: über wrappedJSObject)
+    data: queueData(el),
   }));
   const items = PrismaQueue.upcoming(entries);
   const key = JSON.stringify(items);
@@ -231,7 +247,13 @@ async function musicVideoFor(videoId, next) {
 /** Sofort melden und den nächsten Takt planen. */
 function tick() {
   clearTimeout(timer);
-  report();
+  // Ein Fehler beim Melden darf nie den Takt beenden – sonst verstummt die Erweiterung
+  // und das Dock hält ihren Stand nach 3 s für veraltet (Video verschwindet).
+  try {
+    report();
+  } catch (err) {
+    console.warn("Prisma-Brücke: Melden fehlgeschlagen", err);
+  }
   if (stopped) return;
   const video = player();
   timer = setTimeout(tick, video && !video.paused ? PLAYING_INTERVAL_MS : PAUSED_INTERVAL_MS);

@@ -58,6 +58,7 @@
     color: var(--accent);
     text-shadow:
       0.5vh 0.6vh 0 rgb(0 0 0 / 0.35),
+      0 0 2.5vh rgb(0 0 0 / 0.3),
       0 0 5vh color-mix(in srgb, var(--accent) 45%, transparent);
     transition: color 1.2s ease;
   }
