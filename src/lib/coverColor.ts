@@ -44,3 +44,29 @@ export async function accentFromImage(src: string): Promise<Rgb | null> {
   context.drawImage(image, 0, 0, 24, 24);
   return accentFromPixels(context.getImageData(0, 0, 24, 24).data);
 }
+
+/** Ab dieser relativen Helligkeit (0–1) ist Text auf dem dunklen Musik-Modus gut lesbar. */
+export const MIN_TEXT_LUMINANCE = 0.4;
+
+/** Relative Helligkeit nach WCAG (0 = schwarz, 1 = weiß). */
+export function luminance({ r, g, b }: Rgb): number {
+  const linear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+/** Akzentfarbe für Text: so wenig Weiß beimischen wie nötig, bis sie gut lesbar ist. */
+export function readable(color: Rgb, minLuminance = MIN_TEXT_LUMINANCE): Rgb {
+  const mix = (amount: number): Rgb => ({
+    r: Math.round(color.r + (255 - color.r) * amount),
+    g: Math.round(color.g + (255 - color.g) * amount),
+    b: Math.round(color.b + (255 - color.b) * amount),
+  });
+  for (let amount = 0; amount < 1; amount += 0.05) {
+    const candidate = mix(amount);
+    if (luminance(candidate) >= minLuminance) return candidate;
+  }
+  return { r: 255, g: 255, b: 255 };
+}

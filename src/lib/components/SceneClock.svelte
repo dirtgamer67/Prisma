@@ -55,7 +55,7 @@
     transform: scaleX(0.62);
     margin-top: -0.5vh;
     font-variant-numeric: tabular-nums;
-    color: var(--accent);
+    color: var(--accent-text, var(--accent));
     text-shadow:
       0.5vh 0.6vh 0 rgb(0 0 0 / 0.35),
       0 0 2.5vh rgb(0 0 0 / 0.3),

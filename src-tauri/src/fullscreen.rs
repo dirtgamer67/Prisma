@@ -14,7 +14,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetForegroundWindow, GetWindowRect, WindowFromPoint, GA_ROOT, GetWindowThreadProcessId, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_DESTROY,
+    GetAncestor, GetForegroundWindow, GetWindowRect, IsZoomed, WindowFromPoint, GA_ROOT, GetWindowThreadProcessId, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_DESTROY,
     EVENT_OBJECT_LOCATIONCHANGE, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
 };
 
@@ -108,8 +108,15 @@ fn covers_primary_monitor(hwnd: HWND) -> bool {
         IsWindowVisible(hwnd).as_bool()
             && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == primary
             && GetWindowRect(hwnd, &mut rect).is_ok()
-            && covers(&rect, &monitor)
+            && is_fullscreen(&rect, &monitor, IsZoomed(hwnd).as_bool())
     }
+}
+
+/// Vollbild = deckt den Bildschirm UND ist kein maximiertes Fenster. Ohne Windows-Taskleiste
+/// ist der Arbeitsbereich der ganze Bildschirm – ein maximierter Explorer deckt ihn dann
+/// auch ab, ist aber kein Spiel. Echte Vollbild-Spiele und -Videos sind nie „maximiert“.
+fn is_fullscreen(window: &RECT, monitor: &RECT, maximized: bool) -> bool {
+    !maximized && covers(window, monitor)
 }
 
 /// Bedeckt `window` den ganzen `monitor`? (Maximierte Fenster tun das nicht,
@@ -128,6 +135,15 @@ mod tests {
     fn fullscreen_window_covers_monitor() {
         assert!(covers(&MONITOR, &MONITOR));
         assert!(covers(&RECT { left: -1, top: -1, right: 3841, bottom: 2161 }, &MONITOR));
+    }
+
+    #[test]
+    fn maximized_window_without_taskbar_is_no_game() {
+        // Ohne Taskleiste ragt ein maximiertes Fenster über den ganzen Bildschirm hinaus.
+        let maximized = RECT { left: -8, top: -8, right: 3848, bottom: 2168 };
+        assert!(covers(&maximized, &MONITOR));
+        assert!(!is_fullscreen(&maximized, &MONITOR, true));
+        assert!(is_fullscreen(&MONITOR, &MONITOR, false));
     }
 
     #[test]

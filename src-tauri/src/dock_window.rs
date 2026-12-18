@@ -61,6 +61,8 @@ pub fn setup(app: &AppHandle, replace_taskbar: bool, reserve_space: bool) -> Res
     // unsichtbare Fenster beim Start die Maus und die Icons bleiben vergrößert.
     // SAFETY: eigenes Fenster; die Region gehört danach Windows.
     unsafe { SetWindowRgn(dock_hwnd, Some(RegionShape::Empty.create()), false) };
+    // SAFETY: Dock-Fenster wurde in diesem (Haupt-)Thread erzeugt.
+    unsafe { crate::stay_visible::keep_restored(dock_hwnd, "Dock") };
     place_at_bottom(&dock)?;
     create_glass_window(app)?;
     if replace_taskbar {
@@ -132,6 +134,14 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, panels: Vec<
 /// danach nicht mehr neu), sondern bekommt über `update_layout` eine leere Region.
 pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     let glass = glass_window(app)?;
+    if visible {
+        // Sicherheitsnetz: falls das Dock in der Zwischenzeit minimiert wurde.
+        for window in [dock_window(app)?.as_ref().window(), glass.clone()] {
+            if let Ok(handle) = window.hwnd() {
+                crate::stay_visible::restore_if_minimized(HWND(handle.0));
+            }
+        }
+    }
     if !visible {
         glass.hide().map_err(|e| format!("Glas verstecken: {e}"))?;
     }
@@ -243,6 +253,7 @@ fn create_glass_window(app: &AppHandle) -> Result<(), String> {
             log::warn!("Runde Ecken nicht verfügbar: {err}");
         }
         keep_active_look(hwnd);
+        crate::stay_visible::keep_restored(hwnd, "Glas");
     }
     Ok(())
 }

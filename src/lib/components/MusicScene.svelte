@@ -7,6 +7,7 @@
   import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import * as api from "$lib/api";
+  import { readable } from "$lib/coverColor";
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
   import { playSceneIntro, playSceneOutro, type IntroLayers } from "$lib/sceneIntro";
   import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
@@ -29,6 +30,8 @@
   const videoId = $derived(visible && !gameMode ? (media?.musicVideoId ?? null) : null);
   const nextVideoId = $derived(videoId ? (media?.nextMusicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
+  // Für Text (Uhr): dunkle Cover-Farben aufhellen, sonst ist die Uhr kaum lesbar.
+  const accentText = $derived(accentCss(now.accent && readable(now.accent)));
 
   // Fenster nur zeigen, solange der Musik-Modus etwas zu zeigen hat
   // (Rust legt es dabei jedes Mal wieder unter die Icons).
@@ -87,7 +90,7 @@
 </script>
 
 <!-- Jede Ebene liegt in einem bildschirmgroßen Rahmen, den die Start-Animation bewegt. -->
-<div class="scene" style:--accent={accent} bind:this={sceneElement}>
+<div class="scene" style:--accent={accent} style:--accent-text={accentText} bind:this={sceneElement}>
   <div class="layer base" bind:this={layers.backdrop}>
     {#if media?.cover}
       {#key media.cover}

@@ -40,7 +40,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Taskleiste ersetzen: das **Dock-Fenster** (`main`) ist als AppBar angemeldet – nie das Glas, das beim Hovern ständig bewegt wird (macht es träge). Shell_TrayWnd wird versteckt und bei SHOW erneut versteckt.
 - Fensterregion nur setzen, wenn sie sich ändert (`RegionShape`): SetWindowRgn zeichnet das ganze Fenster neu.
 - Vergrößerung ohne CSS-Übergänge: `dockMotion.ts` schickt pro Bild erst die neue Leistengröße an Rust (Glas wird verschoben), wartet auf die Antwort und zeichnet erst dann. Nie mehrere `set_dock_layout` ohne Warten hintereinander – sonst staut es sich und das Glas hinkt hunderte ms hinterher.
-- Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
+- Dock und Glas dürfen nie minimiert bleiben (Win+D/Win+M/„Desktop anzeigen“ minimieren auch Werkzeugfenster → Fenster bei -32000, Dock weg): Unterklasse in `stay_visible.rs` stellt sie bei `SIZE_MINIMIZED` sofort wieder her; Ende des Spielmodus holt sie zusätzlich zurück.
+- Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread; maximierte Fenster zählen nie – ohne Taskleiste decken sie den ganzen Bildschirm); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
 - Firefox-Erweiterung: `content.js` liest das `<video>` (4×/s), `background.js` schickt es an `bridge.rs`. Nur Origin `moz-extension://` wird angenommen. Ihre Position gewinnt (`media_merge.rs`); an die Oberfläche geht nur, was sich wirklich ändert (Titel, Pause, über 300 ms Abweichung). Ist die Erweiterung die Quelle, gehen Play/Pause/Weiter über sie statt über SMTC.
 - Songtexte: Die Erweiterung fragt YT Music als Handy-App (`ANDROID_MUSIC`, `ytLyrics.js`) – dort gibt es Zeitstempel pro Zeile (meist Musixmatch), die genau zur gespielten Audiospur passen. `get_lyrics` lädt parallel lrclib.net (abschaltbar mit `"lyrics": false`) und wartet per Condvar max. 4 s auf die Erweiterung (`bridge::youtube_lyrics`). Vorrang in `lyrics::pick`: YT-Zeitstempel > lrclib-Zeitstempel > Text ohne Zeiten. Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
@@ -100,6 +101,7 @@ src-tauri/                   Rust-Kern
   src/guard.rs               Wächterprozess + Notfall-Taste (eigener Modus von prisma.exe)
   src/taskbar.rs             Windows-Taskleiste verstecken/zurückholen
   src/appbar.rs              Dock als AppBar anmelden, Spielmodus ein/aus
+  src/stay_visible.rs        Dock/Glas nach Minimieren sofort zurückholen
   src/fullscreen.rs          Vollbild-Erkennung für den Spielmodus (getestet)
   src/thumbnails.rs          DWM-Live-Miniaturen für die Fenster-Vorschau
   src/media.rs               Windows-Medienschnittstelle (SMTC) beobachten, Play/Pause/Weiter

@@ -20,6 +20,7 @@ mod media_merge;
 mod paths;
 mod queue;
 mod settings;
+mod stay_visible;
 mod state;
 mod taskbar;
 mod thumbnails;
