@@ -9,8 +9,14 @@
   const MAX_LENGTH_DIFF_MS = 15000;
   /** Ohne passenden Titel (z. B. japanischer Videotitel) nur bei fast gleicher Länge. */
   const SAME_LENGTH_MS = 3000;
-  /** Fan-Videos, Cover, Lyric-Videos von Fremden – nie nehmen. */
+  /** Von YouTube als Nutzer-Video eingestuft (Fans, Cover – aber manchmal auch das Label). */
   const UNOFFICIAL = "MUSIC_VIDEO_TYPE_UGC";
+  const PODCAST = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE";
+  /** Ein Nutzer-Video mit genau gleichem Titel gilt ab so vielen Aufrufen als das echte. */
+  const POPULAR_VIEWS = 1_000_000;
+  /** Andere Fassungen und Fan-Werke – auch in Klammern ein klares Nein. */
+  const NOT_ORIGINAL =
+    /cover|歌ってみた|踊ってみた|弾いてみた|remix|nightcore|sped ?up|slowed|karaoke|instrumental|off ?vocal|8bit|耳コピ|fanmade|reaction/i;
 
   /** Für Vergleiche: klein, Breitzeichen vereinheitlicht, ohne Leer- und Satzzeichen. */
   function normalize(text) {
@@ -20,9 +26,24 @@
       .replace(/[\s\p{P}\p{S}]+/gu, "");
   }
 
-  /** Erster Interpret aus "A und B", "A & B", "A, B", "A feat. B" … */
+  /** Alle Interpreten aus "A und B", "A & B", "A, B", "A feat. B" … */
+  function artists(artist) {
+    return String(artist || "")
+      .split(/\s*(?:,|&|\bund\b|\band\b|\bx\b|\bfeat\.?|\bft\.?)\s*/i)
+      .filter(Boolean);
+  }
+
+  /** Erster Interpret – für die Suchanfrage. */
   function mainArtist(artist) {
-    return String(artist || "").split(/\s*(?:,|&|\bund\b|\band\b|\bx\b|\bfeat\.?|\bft\.?)\s*/i)[0];
+    return artists(artist)[0] ?? "";
+  }
+
+  /** "18 Mio. Aufrufe" / "2,3 Mrd." / "1.2M views" → Anzahl, sonst 0. */
+  function parseViews(byline) {
+    const match = /(\d+(?:[.,]\d+)?)\s*(Mio|Mrd|M|B)\b/i.exec(String(byline || ""));
+    if (!match) return 0;
+    const factor = /^(mrd|b)$/i.test(match[2]) ? 1e9 : 1e6;
+    return Number(match[1].replace(",", ".")) * factor;
   }
 
   /** Titel ohne Zusätze in Klammern: "Lied (feat. X)" → "Lied". */
@@ -47,23 +68,38 @@
   }
 
   /**
-   * Das erste offizielle Video, dessen Titel das Lied und dessen Kanal den Interpreten
-   * enthält und das ungefähr gleich lang ist. Sonst eins vom selben Interpreten mit
-   * fast gleicher Länge (Titel in anderer Schrift). `null`, wenn keins passt.
+   * Welches Suchergebnis ist das Musikvideo? Der Reihe nach:
+   * 1. offiziell, Kanal = einer der Interpreten, Titel enthält das Lied, Länge ±15 s;
+   * 2. genau gleicher Titel und Länge ±3 s – auch als Nutzer-Video, wenn es vom Kanal
+   *    des Interpreten kommt oder als erstes Ergebnis sehr beliebt ist (Label-Kanäle);
+   * 3. offiziell vom Interpreten mit Länge ±3 s (Titel in anderer Schrift).
+   * `null`, wenn keins passt.
    * track: { title, artist, durationMs }; candidates: [{ id, type, title, byline, durationMs }]
    */
   function pickMusicVideo(track, candidates) {
     const titles = titleKeys(track.title);
-    const artist = normalize(mainArtist(track.artist));
-    if (titles.length === 0 || !artist) return null;
-    const official = (c) => c.id && c.type !== UNOFFICIAL && normalize(c.byline).includes(artist);
+    const names = artists(track.artist).map(normalize).filter((name) => name.length >= 2);
+    if (titles.length === 0 || names.length === 0) return null;
+    const channel = (c) => normalize(String(c.byline || "").split("•")[0]);
+    const byArtist = (c) => {
+      const ch = channel(c);
+      return ch.length >= 2 && names.some((name) => ch.includes(name) || name.includes(ch));
+    };
+    const usable = (c) => c.id && c.type !== PODCAST && !NOT_ORIGINAL.test(c.title);
+    const official = (c) => usable(c) && c.type !== UNOFFICIAL && byArtist(c);
     const lengthDiff = (c) =>
       track.durationMs == null || c.durationMs == null ? null : Math.abs(track.durationMs - c.durationMs);
     const byTitle = (c) =>
       official(c) && titles.some((key) => normalize(c.title).includes(key)) && (lengthDiff(c) ?? 0) <= MAX_LENGTH_DIFF_MS;
+    const sameTitle = (c, index) =>
+      usable(c) &&
+      titles.includes(normalize(cleanTitle(c.title))) &&
+      lengthDiff(c) !== null &&
+      lengthDiff(c) <= SAME_LENGTH_MS &&
+      (byArtist(c) || (index === 0 && parseViews(c.byline) >= POPULAR_VIEWS));
     const byLength = (c) => official(c) && lengthDiff(c) !== null && lengthDiff(c) <= SAME_LENGTH_MS;
-    return (candidates.find(byTitle) ?? candidates.find(byLength))?.id ?? null;
+    return (candidates.find(byTitle) ?? candidates.find(sameTitle) ?? candidates.find(byLength))?.id ?? null;
   }
 
-  globalThis.PrismaVideoMatch = { normalize, mainArtist, cleanTitle, parseLength, pickMusicVideo };
+  globalThis.PrismaVideoMatch = { normalize, artists, mainArtist, cleanTitle, parseLength, parseViews, pickMusicVideo };
 })();

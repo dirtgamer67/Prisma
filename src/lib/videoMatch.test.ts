@@ -11,6 +11,7 @@ interface Candidate {
 }
 interface VideoMatch {
   mainArtist(artist: string): string;
+  parseViews(byline: string): number;
   cleanTitle(title: string): string;
   parseLength(text: string): number | null;
   pickMusicVideo(track: { title: string; artist: string; durationMs: number | null }, candidates: Candidate[]): string | null;
@@ -62,9 +63,28 @@ describe("Musikvideo zum Lied finden", () => {
     expect(match.pickMusicVideo({ ...track, durationMs: 200_000 }, candidates)).toBeNull();
   });
 
+  it("findet das Video auch beim zweiten Interpreten (Kanal ohne Zusatz)", () => {
+    const candidates = [video("yamero", "INTERNET YAMERO (feat. KOTOKO)", "Aiobahn • 66 Mio. Aufrufe • 4:05", 245_000)];
+    const track = { title: "INTERNET YAMERO", artist: "NEEDY GIRL OVERDOSE, KOTOKO und Aiobahn +81", durationMs: 242_000 };
+    expect(match.pickMusicVideo(track, candidates)).toBe("yamero");
+  });
+
+  it("nimmt ein sehr beliebtes Label-Video mit genau gleichem Titel, aber keine Cover", () => {
+    const track = { title: "きゅびびびびずむ - Cubibibibism", artist: "OMGkawaiiAngel, NEEDY GIRL OVERDOSE", durationMs: 204_000 };
+    const label = video("wss", "きゅびびびびずむ", "WSS playground • 18 Mio. Aufrufe • 3:24", 204_000, UGC);
+    expect(match.pickMusicVideo(track, [label])).toBe("wss");
+    // nicht das erste Ergebnis oder zu wenig Aufrufe → kein Video
+    expect(match.pickMusicVideo(track, [video("x", "Cubism", "A • 5 Mio. Aufrufe • 2:28", 148_000, UGC), label])).toBeNull();
+    expect(match.pickMusicVideo(track, [{ ...label, byline: "Fan • 12.226 Aufrufe • 3:24" }])).toBeNull();
+    // Cover mit Zusatz im Titel → nie
+    const cover = video("cover", "きゅびびびびずむ 歌ってみた", "Fan • 3 Mio. Aufrufe • 3:24", 204_000, UGC);
+    expect(match.pickMusicVideo(track, [cover])).toBeNull();
+  });
+
   it("lehnt Fan-Videos, fremde Interpreten und stark andere Längen ab", () => {
     const track = { title: "Walk", artist: "Aruku Shika", durationMs: 277_000 };
-    expect(match.pickMusicVideo(track, [video("ugc", "Walk", "Aruku Shika", 277_000, UGC)])).toBeNull();
+    expect(match.pickMusicVideo(track, [video("ugc", "Walk (Cover)", "Fan • 2 Mio. Aufrufe", 277_000, UGC)])).toBeNull();
+    expect(match.pickMusicVideo(track, [video("own", "Walk", "Aruku Shika • 900 Aufrufe", 277_000, UGC)])).toBe("own");
     expect(match.pickMusicVideo(track, [video("other", "Walk", "Yorushika", 277_000)])).toBeNull();
     expect(match.pickMusicVideo(track, [video("long", "Walk", "Aruku Shika", 340_000)])).toBeNull();
   });
@@ -76,5 +96,8 @@ describe("Musikvideo zum Lied finden", () => {
     expect(match.mainArtist("Mikan feat. Ci flower")).toBe("Mikan");
     expect(match.mainArtist("A & B")).toBe("A");
     expect(match.cleanTitle("Lied (feat. X) [Live]")).toBe("Lied");
+    expect(match.parseViews("WSS • 18 Mio. Aufrufe • 3:24")).toBe(18_000_000);
+    expect(match.parseViews("2,3 Mrd. Aufrufe")).toBe(2_300_000_000);
+    expect(match.parseViews("12.226 Aufrufe")).toBe(0);
   });
 });
