@@ -101,11 +101,14 @@
     if (controlOpen) miniOpen = false;
   }
 
-  // Klick außerhalb des Docks schließt das Kontrollzentrum (Maus-Haken läuft nur, solange es offen ist).
+  // Klick außerhalb des Docks schließt Kontrollzentrum und Mini-Player (Maus-Haken läuft nur, solange einer offen ist).
   $effect(() => {
-    if (!showControl) return;
+    if (!showControl && !showMini) return;
     api.watchOutsideClicks(true).catch((err) => api.reportError("Klick-Wächter an", err));
-    const stop = api.onOutsideClick(() => (controlOpen = false));
+    const stop = api.onOutsideClick(() => {
+      controlOpen = false;
+      miniOpen = false;
+    });
     return () => {
       stop.then((unlisten) => unlisten()).catch((err) => api.reportError("Klick-Wächter abmelden", err));
       api.watchOutsideClicks(false).catch((err) => api.reportError("Klick-Wächter aus", err));
