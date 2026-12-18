@@ -162,11 +162,12 @@
     background:
       linear-gradient(100deg, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
       rgba(18, 18, 28, 0.9);
+    /* Kein Außenschatten: Windows zeigt nur das Rechteck des Panels (Fensterregion),
+       ein Schatten darüber hinaus würde hart abgeschnitten (eckige dunkle Ecken). */
     box-shadow:
       inset 0 0 0 1px rgba(255, 255, 255, 0.16),
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 8px 28px rgba(0, 0, 0, 0.45),
-      0 0 22px color-mix(in srgb, var(--accent) 35%, transparent);
+      inset 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     pointer-events: auto;
     transform: translateX(-50%);

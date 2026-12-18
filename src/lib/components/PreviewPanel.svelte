@@ -116,9 +116,9 @@
     padding: 8px;
     border-radius: 12px;
     background: rgba(28, 28, 38, 0.9);
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.14),
-      0 8px 24px rgba(0, 0, 0, 0.35);
+    /* Kein Außenschatten: Windows zeigt nur das Rechteck des Panels (Fensterregion),
+       ein Schatten darüber hinaus würde hart abgeschnitten (eckige dunkle Ecken). */
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     pointer-events: auto;
     color: #fff;
     font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif;
