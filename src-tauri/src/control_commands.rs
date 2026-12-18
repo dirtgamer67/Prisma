@@ -6,6 +6,8 @@ use crate::audio_sessions::AppVolume;
 use crate::audio_volume::{self, MasterVolume};
 use crate::network::{self, NetworkState};
 use crate::app_actions;
+use crate::outside_click;
+use tauri::AppHandle;
 
 #[tauri::command]
 pub async fn get_master_volume() -> Result<MasterVolume, String> {
@@ -36,6 +38,12 @@ pub async fn get_network_state() -> NetworkState {
 pub async fn set_radio(kind: String, on: bool) -> Result<NetworkState, String> {
     log::info!("Funk {kind} → {}", if on { "an" } else { "aus" });
     network::set_radio(&kind, on).inspect_err(|e| log::error!("{e}"))
+}
+
+/// Klicks außerhalb des Docks melden (Ereignis `outside-click`), solange ein Panel offen ist.
+#[tauri::command]
+pub fn watch_outside_clicks(app: AppHandle, on: bool) -> Result<(), String> {
+    outside_click::set_watching(&app, on).inspect_err(|e| log::error!("{e}"))
 }
 
 /// Nur feste Seiten der Windows-Einstellungen – keine beliebigen Adressen von der Oberfläche.

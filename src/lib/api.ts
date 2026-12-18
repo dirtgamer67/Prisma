@@ -130,3 +130,8 @@ export function onNetworkChanged(callback: (state: NetworkState) => void): Promi
   return listen<NetworkState>("network-changed", (event) => callback(event.payload));
 }
 export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth") => invoke<void>("open_settings", { page });
+/** Klicks außerhalb des Docks melden lassen (nur solange ein Panel offen ist). */
+export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
+export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {
+  return listen("outside-click", () => callback());
+}

@@ -17,6 +17,7 @@ pub mod guard;
 mod icons;
 mod logging;
 mod network;
+mod outside_click;
 mod lyrics;
 mod lyrics_offset;
 mod media;
@@ -85,6 +86,7 @@ pub fn run() {
             control_commands::get_network_state,
             control_commands::set_radio,
             control_commands::open_settings,
+            control_commands::watch_outside_clicks,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
