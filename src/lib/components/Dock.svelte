@@ -10,15 +10,14 @@
   import { createLyricsSwitch, createVideoSwitch } from "../videoSwitch.svelte";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
-  import ControlCenter from "./ControlCenter.svelte";
   import StatusIcons from "./StatusIcons.svelte";
   import TrayIcons from "./TrayIcons.svelte";
-  import TrayOverflow from "./TrayOverflow.svelte";
+  import DockPanels from "./DockPanels.svelte";
+  import { createDockPanels } from "../dockPanels.svelte";
   import { createTrayState } from "../trayState.svelte";
   import { createControlState } from "../controlState.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
-  import MiniPlayer from "./MiniPlayer.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
   import SearchButton from "./SearchButton.svelte";
@@ -93,59 +92,11 @@
   const now = createNowPlaying();
   const musicMode = createVideoSwitch();
   const lyrics = createLyricsSwitch();
-  // Kontrollzentrum (Etappe 5) – nie zusammen mit dem Mini-Player offen.
   const control = createControlState();
-  let controlOpen = $state(false);
-  let controlElement = $state<HTMLDivElement>();
-  let controlRight = $state(12);
-  const showControl = $derived(controlOpen && !previewItem);
-  function toggleControl() {
-    if (!controlOpen && bar) controlRight = Math.max(8, window.innerWidth - bar.getBoundingClientRect().right);
-    controlOpen = !controlOpen;
-    if (controlOpen) {
-      miniOpen = false;
-      trayOpen = false;
-    }
-  }
-
-  // Tray-Überlauf „^“ – immer nur ein Panel über dem Balken.
   const tray = createTrayState();
   onMount(() => () => tray.destroy());
-  let trayOpen = $state(false);
-  let trayElement = $state<HTMLDivElement>();
-  let trayCenter = $state(0);
-  const showTray = $derived(trayOpen && !previewItem);
-  function toggleTray(centerX: number) {
-    trayCenter = centerX;
-    trayOpen = !trayOpen;
-    if (trayOpen) {
-      controlOpen = false;
-      miniOpen = false;
-    }
-  }
-
-  // Klick außerhalb des Docks schließt Kontrollzentrum und Mini-Player (Maus-Haken läuft nur, solange einer offen ist).
-  $effect(() => {
-    if (!showControl && !showMini && !showTray) return;
-    api.watchOutsideClicks(true).catch((err) => api.reportError("Klick-Wächter an", err));
-    const stop = api.onOutsideClick(() => {
-      controlOpen = false;
-      miniOpen = false;
-      trayOpen = false;
-    });
-    return () => {
-      stop.then((unlisten) => unlisten()).catch((err) => api.reportError("Klick-Wächter abmelden", err));
-      api.watchOutsideClicks(false).catch((err) => api.reportError("Klick-Wächter aus", err));
-    };
-  });
-
-  let miniOpen = $state(false);
-  let miniElement = $state<HTMLDivElement>();
-  const showMini = $derived(now.media !== null && miniOpen && !previewItem);
-  // Musik ganz aus → eingefahren lassen, bis wieder jemand klickt.
-  $effect(() => {
-    if (!now.media) miniOpen = false;
-  });
+  // Kontrollzentrum, Mini-Player, Tray-Überlauf – immer höchstens eins offen.
+  const panels = createDockPanels({ blocked: () => previewItem !== null, hasMedia: () => now.media !== null });
 
   // Fehlende Icons nachladen (jedes nur einmal).
   const requested = new Set<string>();
@@ -170,23 +121,13 @@
       .catch((err) => api.reportError("Dock-Layout", err));
   }
 
-  /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Mini-Player). */
+  /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Mini-Player, …). */
   function panelRects(): BarRect[] {
-    const open = [
-      previewItem ? previewElement : undefined,
-      // Mini-Player zählt, solange er im DOM ist – auch beim Einfahren, sonst würde er abgeschnitten.
-      miniElement,
-    ];
-    const rects = open
-      // bind:this setzt beim Ausblenden null – solche Panels gibt es nicht mehr.
-      .filter((el): el is HTMLDivElement => el != null)
-      .map((el) => el.getBoundingClientRect())
-      .map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
-    // Kontrollzentrum: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert transform) –
-    // sonst bekommt Rust beim Öffnen das kleinere, verschobene Rechteck und schneidet den Rand ab.
-    // Kontrollzentrum und Tray-Überlauf: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert transform).
-    for (const el of [controlElement, trayElement]) {
-      if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+    const rects = panels.rects();
+    // bind:this setzt beim Ausblenden null – dann gibt es die Vorschau nicht mehr.
+    if (previewItem && previewElement) {
+      const r = previewElement.getBoundingClientRect();
+      rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
     }
     return rects;
   }
@@ -333,24 +274,7 @@
   />
 {/if}
 
-{#if showControl}
-  <ControlCenter {control} right={controlRight} bind:element={controlElement} onlayout={sendLayout} />
-{/if}
-
-{#if showTray}
-  <TrayOverflow {tray} centerX={trayCenter} bind:element={trayElement} onlayout={sendLayout} onclose={() => (trayOpen = false)} />
-{/if}
-
-{#if showMini}
-  <MiniPlayer
-    {now}
-    {musicMode}
-    {lyrics}
-    bind:element={miniElement}
-    onlayout={sendLayout}
-    onclose={() => (miniOpen = false)}
-  />
-{/if}
+<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} onlayout={sendLayout} />
 
 <div class="dock">
   <div
@@ -388,15 +312,9 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget {now} {miniOpen} showLyrics={lyrics.enabled} ontoggleplayer={() => {
-          miniOpen = !miniOpen;
-          if (miniOpen) {
-            controlOpen = false;
-            trayOpen = false;
-          }
-        }} />
-      <TrayIcons {tray} open={trayOpen} ontoggle={toggleTray} />
-      <StatusIcons {control} open={controlOpen} ontoggle={toggleControl} />
+      <MediaWidget {now} miniOpen={panels.open === "mini"} showLyrics={lyrics.enabled} ontoggleplayer={() => panels.toggle("mini")} />
+      <TrayIcons {tray} open={panels.open === "tray"} ontoggle={panels.toggleTray} />
+      <StatusIcons {control} open={panels.open === "control"} ontoggle={() => panels.toggleControl(bar.getBoundingClientRect().right)} />
       <Clock />
     </span>
   </div>

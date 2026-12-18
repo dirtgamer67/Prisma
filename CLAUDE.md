@@ -92,10 +92,11 @@ src/                         Oberfläche (Svelte + TypeScript)
   routes/start/+page.svelte  Seite des Startmenüs (StartMenu)
   lib/startMenu.ts           alle Apps nach Anfangsbuchstaben (getestet)
   lib/throttle.ts            Regler drosseln, letzter Wert kommt immer an (getestet)
+  lib/dockPanels.svelte.ts   welches Panel über dem Balken offen ist (immer höchstens eins), Klick außerhalb, klickbare Rechtecke
   lib/trayState.svelte.ts    gemeinsamer Stand der Tray-Icons (Dock-Leiste + Überlauf)
   lib/sceneIntro.ts          Start- und Schluss-Animation des Musik-Modus (Web-Animations-API, getestet)
   lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget,
-                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, StartMenu, PowerMenu, TrayIcons, TrayButton, TrayOverflow, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
+                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, DockPanels, StartMenu, PowerMenu, TrayIcons, TrayButton, TrayOverflow, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
   routes/video/+page.svelte  Seite des Video-Fensters hinter den Desktop-Icons
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
