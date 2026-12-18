@@ -143,7 +143,15 @@ export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {
 // --- Schnellsuche (Etappe 5, Teil B) ---
 export const searchEntries = () => invoke<SearchEntry[]>("search_entries");
 export const toggleSearch = () => invoke<void>("toggle_search");
-export const hideSearch = () => invoke<void>("hide_search");
+/** Suche und Startmenü schließen. */
+export const hidePopups = () => invoke<void>("hide_popups");
+/** Startmenü über dem Balken öffnen/schließen; Punkt = linke obere Ecke des Balkens (CSS-Pixel). */
+export const toggleStartMenu = (anchor: { x: number; y: number }) => invoke<void>("toggle_start_menu", { anchor });
+export type PowerAction = "lock" | "signout" | "restart" | "shutdown";
+export const powerAction = (action: PowerAction) => invoke<void>("power_action", { action });
+export function onStartOpened(callback: () => void): Promise<UnlistenFn> {
+  return listen("start-opened", () => callback());
+}
 export const openSearchResult = (path: string) => invoke<void>("open_search_result", { path });
 export const searchWeb = (query: string) => invoke<void>("search_web", { query });
 export function onSearchOpened(callback: () => void): Promise<UnlistenFn> {

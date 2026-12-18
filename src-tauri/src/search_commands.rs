@@ -17,22 +17,17 @@ pub fn toggle_search(app: AppHandle) -> Result<(), String> {
     search_window::toggle(&app).inspect_err(|e| log::error!("{e}"))
 }
 
-#[tauri::command]
-pub fn hide_search(app: AppHandle) -> Result<(), String> {
-    search_window::hide(&app).inspect_err(|e| log::error!("{e}"))
-}
-
-/// Ergebnis öffnen (App, Datei) und die Suche schließen.
+/// Ergebnis öffnen (App, Datei) und Suche/Startmenü schließen.
 #[tauri::command]
 pub fn open_search_result(app: AppHandle, path: String) -> Result<(), String> {
-    search_window::hide(&app).inspect_err(|e| log::error!("{e}"))?;
+    crate::start_commands::hide_popups(app)?;
     app_actions::launch(&path).inspect_err(|e| log::error!("{e}"))
 }
 
 /// Im Standard-Browser suchen – nur auf ausdrücklichen Wunsch (Enter/Klick).
 #[tauri::command]
 pub fn search_web(app: AppHandle, query: String) -> Result<(), String> {
-    search_window::hide(&app).inspect_err(|e| log::error!("{e}"))?;
+    crate::start_commands::hide_popups(app)?;
     let uri = format!("https://www.google.com/search?q={}", percent_encode(query.trim()));
     app_actions::open_uri(&uri).inspect_err(|e| log::error!("{e}"))
 }

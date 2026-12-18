@@ -19,6 +19,10 @@ mod logging;
 mod bluetooth;
 mod network;
 mod outside_click;
+mod popup_window;
+mod power;
+mod shortcut;
+mod start_commands;
 mod wifi;
 mod search_commands;
 mod search_index;
@@ -99,7 +103,9 @@ pub fn run() {
             control_commands::bluetooth_pair,
             search_commands::search_entries,
             search_commands::toggle_search,
-            search_commands::hide_search,
+            start_commands::hide_popups,
+            start_commands::toggle_start_menu,
+            start_commands::power_action,
             search_commands::open_search_result,
             search_commands::search_web,
         ])
@@ -132,6 +138,9 @@ pub fn run() {
             }
             if let Err(err) = search_window::create(app.handle()) {
                 log::error!("Schnellsuche: {err}");
+            }
+            if let Err(err) = popup_window::create(app.handle(), &start_commands::START) {
+                log::error!("Startmenü: {err}");
             }
             Ok(())
         })

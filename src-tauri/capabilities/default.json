@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "video",
-    "search"
+    "search",
+    "start"
   ],
   "permissions": [
     "core:default",

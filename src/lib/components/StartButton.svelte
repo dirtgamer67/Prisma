@@ -1,13 +1,20 @@
 <script lang="ts">
-  import { openStartMenu, reportError } from "../api";
+  // Start-Knopf: öffnet/schließt das Glas-Startmenü über dem Dock (die Windows-Taste
+  // öffnet weiter das Windows-Startmenü).
+  import { reportError, toggleStartMenu } from "../api";
+
+  let button: HTMLButtonElement;
 
   function open() {
-    openStartMenu().catch((err) => reportError("Startmenü öffnen", err));
+    // Linke obere Ecke des Balkens, an der das Menü ausgerichtet wird.
+    const bar = button.closest(".bar") ?? button;
+    const rect = bar.getBoundingClientRect();
+    toggleStartMenu({ x: rect.left, y: rect.top }).catch((err) => reportError("Startmenü öffnen", err));
   }
 </script>
 
 <!-- Eigenes Symbol: ein Prisma, das einen Lichtstrahl in Farben zerlegt. -->
-<button class="start" aria-label="Start" title="Start" onclick={open}>
+<button class="start" bind:this={button} aria-label="Start" title="Start" onclick={open}>
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <defs>
       <linearGradient id="prism-face" x1="0" y1="0" x2="1" y2="1">

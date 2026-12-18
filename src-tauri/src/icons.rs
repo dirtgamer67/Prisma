@@ -20,6 +20,8 @@ pub const ICON_SIZE: u32 = 128;
 
 /// Icon der Datei als `data:image/png;base64,...`
 pub fn icon_data_url(path: &str) -> Result<String, String> {
+    // Verknüpfungen (.lnk) löst die Shell über COM auf – ohne Anmeldung des Threads schlägt das oft fehl.
+    crate::audio_volume::ensure_com();
     let hicon = extract(path)?;
     let pixels = icon_to_rgba(hicon);
     // SAFETY: Icon stammt von uns und wird genau einmal freigegeben.
@@ -35,14 +37,18 @@ pub fn icon_data_url(path: &str) -> Result<String, String> {
 }
 
 fn extract(path: &str) -> Result<HICON, String> {
-    let wide = to_wide(path);
-    let mut icon = HICON::default();
-    // SAFETY: `wide` ist nullterminiert, `icon` ist ein gültiger Ausgabeplatz.
-    let hr = unsafe { SHDefExtractIconW(PCWSTR(wide.as_ptr()), 0, 0, Some(&mut icon), None, ICON_SIZE) };
-    if hr == S_OK && !icon.0.is_null() {
+    // Verknüpfung: Icon aus der eingetragenen Icon-Datei bzw. dem Ziel holen.
+    if path.to_lowercase().ends_with(".lnk")
+        && let Some((source, index)) = crate::shortcut::icon_source(path)
+        && let Some(icon) = extract_at(&source, index)
+    {
+        return Ok(icon);
+    }
+    if let Some(icon) = extract_at(path, 0) {
         return Ok(icon);
     }
     // Plan B: das Icon, das der Explorer anzeigen würde.
+    let wide = to_wide(path);
     let mut info = SHFILEINFOW::default();
     // SAFETY: `info` ist groß genug, Größe wird mitgegeben.
     let result = unsafe {
@@ -57,8 +63,16 @@ fn extract(path: &str) -> Result<HICON, String> {
     if result != 0 && !info.hIcon.0.is_null() {
         Ok(info.hIcon)
     } else {
-        Err(format!("Kein Icon in {path} gefunden ({hr:?})"))
+        Err(format!("Kein Icon in {path} gefunden"))
     }
+}
+
+fn extract_at(path: &str, index: i32) -> Option<HICON> {
+    let wide = to_wide(path);
+    let mut icon = HICON::default();
+    // SAFETY: `wide` ist nullterminiert, `icon` ist ein gültiger Ausgabeplatz.
+    let hr = unsafe { SHDefExtractIconW(PCWSTR(wide.as_ptr()), index, 0, Some(&mut icon), None, ICON_SIZE) };
+    (hr == S_OK && !icon.0.is_null()).then_some(icon)
 }
 
 /// Icon → (Breite, Höhe, RGBA-Pixel).
