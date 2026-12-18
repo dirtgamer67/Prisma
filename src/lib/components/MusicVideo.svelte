@@ -101,6 +101,7 @@
         aligned = true;
         seek(target + seekLead);
       }
+      hideCaptions();
       revealSoon();
     });
   });
@@ -160,11 +161,19 @@
     setVisible(false);
   }
 
-  /** Untertitel aus – manche Videos schalten sie von sich aus ein. */
+  /** Untertitel aus – manche Videos schalten sie von sich aus ein. YouTube lädt sie bei
+   *  jedem neuen Video erst kurz NACH dem Start; darum mehrmals (sofort, 1,5 s, 4 s). */
+  let captionTimers: ReturnType<typeof setTimeout>[] = [];
   function hideCaptions() {
-    if (!frame) return;
-    sendCommand(frame, "unloadModule", ["captions"]);
-    sendCommand(frame, "unloadModule", ["cc"]);
+    captionTimers.forEach(clearTimeout);
+    const off = () => {
+      if (!frame) return;
+      sendCommand(frame, "setOption", ["captions", "track", {}]);
+      sendCommand(frame, "unloadModule", ["captions"]);
+      sendCommand(frame, "unloadModule", ["cc"]);
+    };
+    off();
+    captionTimers = [1500, 4000].map((ms) => setTimeout(off, ms));
   }
 
   function applyPlayState() {
@@ -215,11 +224,13 @@
   function onReport() {
     if (!isCurrent()) return;
     if (report.state !== PLAYING) playingSince = 0;
-    else if (!playingSince) playingSince = Date.now();
+    else if (!playingSince) {
+      playingSince = Date.now();
+      hideCaptions(); // bei jedem (Wieder-)Start
+    }
     if (report.state === PLAYING) {
       if (!started) {
         started = true;
-        hideCaptions();
         api.logInfo(`Musikvideo ${loadedId} läuft nach ${Date.now() - requestedAt} ms`);
       }
       revealSoon();
@@ -268,6 +279,7 @@
     return () => {
       window.removeEventListener("message", onMessage);
       clearTimeout(revealTimer);
+      captionTimers.forEach(clearTimeout);
     };
   });
 </script>
