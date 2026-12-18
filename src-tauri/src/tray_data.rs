@@ -122,6 +122,8 @@ pub struct TrayItem {
     pub id: String,
     pub tip: String,
     pub icon: String,
+    /// In Windows angeheftet → direkt im Dock, sonst im Überlauf „^“.
+    pub promoted: bool,
 }
 
 fn text(chars: &[u16]) -> String {
@@ -178,11 +180,11 @@ fn update(entry: &mut TrayIcon, data: &NotifyIconData, icon: Option<String>) {
 }
 
 /// Sichtbare Icons mit Bild, in der Reihenfolge des Hinzufügens.
-pub fn visible(icons: &[TrayIcon]) -> Vec<TrayItem> {
+pub fn visible(icons: &[TrayIcon], promoted: impl Fn(&TrayIcon) -> bool) -> Vec<TrayItem> {
     icons
         .iter()
         .filter(|i| !i.hidden)
-        .filter_map(|i| Some(TrayItem { id: i.key.id(), tip: i.tip.clone(), icon: i.icon.clone()? }))
+        .filter_map(|i| Some(TrayItem { id: i.key.id(), tip: i.tip.clone(), icon: i.icon.clone()?, promoted: promoted(i) }))
         .collect()
 }
 
@@ -215,21 +217,21 @@ mod tests {
     fn hinzufuegen_aendern_verstecken_loeschen() {
         let mut icons = Vec::new();
         assert!(apply(&mut icons, NIM_ADD, &data(1, 7, NIF_TIP | NIF_ICON | NIF_MESSAGE, "Discord"), Some("png1".into())));
-        assert_eq!(visible(&icons), [TrayItem { id: "1-7".into(), tip: "Discord".into(), icon: "png1".into() }]);
+        assert_eq!(visible(&icons, |_| true), [TrayItem { id: "1-7".into(), tip: "Discord".into(), icon: "png1".into(), promoted: true }]);
         // Erneut anmelden = aktualisieren, kein zweiter Eintrag.
         assert!(apply(&mut icons, NIM_ADD, &data(1, 7, NIF_TIP, "Discord"), None));
         assert_eq!(icons.len(), 1);
 
         // Nur der Tooltip ändert sich – das Icon bleibt.
         assert!(apply(&mut icons, NIM_MODIFY, &data(1, 7, NIF_TIP, "Discord – 3 neue"), None));
-        assert_eq!(visible(&icons)[0].tip, "Discord – 3 neue");
-        assert_eq!(visible(&icons)[0].icon, "png1");
+        assert_eq!(visible(&icons, |_| false)[0].tip, "Discord – 3 neue");
+        assert_eq!(visible(&icons, |_| false)[0].icon, "png1");
 
         let mut hide = data(1, 7, NIF_STATE, "");
         hide.state = NIS_HIDDEN;
         hide.state_mask = NIS_HIDDEN;
         assert!(apply(&mut icons, NIM_MODIFY, &hide, None));
-        assert!(visible(&icons).is_empty());
+        assert!(visible(&icons, |_| false).is_empty());
 
         assert!(apply(&mut icons, NIM_DELETE, &data(1, 7, 0, ""), None));
         assert!(icons.is_empty());

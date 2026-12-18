@@ -1,39 +1,37 @@
 <script lang="ts">
-  // Tray-Icons (Infobereich) im Dock, links neben Netz/Lautstärke. Klicks gehen an das
-  // jeweilige Programm – wie bei der Windows-Taskleiste (Links-, Rechts-, Doppelklick).
-  import { onMount } from "svelte";
-  import * as api from "../api";
-  import type { TrayItem } from "../types";
+  // Tray-Icons im Dock, links neben Netz/Lautstärke: in Windows angeheftete direkt,
+  // alle anderen hinter dem Pfeil „^“ (Überlauf-Panel, siehe TrayOverflow).
+  import type { TrayState } from "../trayState.svelte";
+  import TrayButton from "./TrayButton.svelte";
 
-  let items = $state<TrayItem[]>([]);
+  let { tray, open, ontoggle }: { tray: TrayState; open: boolean; ontoggle: (centerX: number) => void } = $props();
 
-  onMount(() => {
-    api.trayIcons().then((list) => (items = list)).catch((err) => api.reportError("Tray-Icons laden", err));
-    const off = api.onTrayChanged((list) => (items = list));
-    return () => void off.then((unlisten) => unlisten());
-  });
-
-  function click(item: TrayItem, button: "left" | "right" | "double") {
-    api.trayClick(item.id, button).catch((err) => api.reportError("Tray-Klick", err));
-  }
+  const pinned = $derived(tray.items.filter((item) => item.promoted));
+  const hidden = $derived(tray.items.length - pinned.length);
 </script>
 
-{#if items.length > 0}
+{#if tray.items.length > 0}
   <div class="tray">
-    {#each items as item (item.id)}
+    {#if hidden > 0}
       <button
         type="button"
-        title={item.tip}
-        aria-label={item.tip || "Tray-Symbol"}
-        onclick={() => click(item, "left")}
-        ondblclick={() => click(item, "double")}
-        oncontextmenu={(event) => {
-          event.preventDefault();
-          click(item, "right");
+        class="more"
+        class:open
+        title="Weitere Symbole ({hidden})"
+        aria-label="Weitere Symbole anzeigen"
+        aria-expanded={open}
+        onclick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          ontoggle(rect.left + rect.width / 2);
         }}
       >
-        <img src={item.icon} alt="" draggable="false" />
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path d="M3.5 10 8 5.5 12.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
       </button>
+    {/if}
+    {#each pinned as item (item.id)}
+      <TrayButton {tray} {item} />
     {/each}
   </div>
 {/if}
@@ -45,22 +43,26 @@
     gap: 2px;
     margin-right: 4px;
   }
-  button {
+  .more {
     display: grid;
     place-items: center;
-    width: 26px;
+    width: 22px;
     height: 26px;
     padding: 0;
     border: none;
     border-radius: 6px;
+    color: rgba(255, 255, 255, 0.85);
     background: transparent;
     cursor: default;
   }
-  button:hover {
+  .more:hover,
+  .more.open {
     background: rgba(255, 255, 255, 0.12);
   }
-  img {
-    width: 16px;
-    height: 16px;
+  .more svg {
+    transition: transform 0.18s ease;
+  }
+  .more.open svg {
+    transform: rotate(180deg);
   }
 </style>

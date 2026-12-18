@@ -166,4 +166,6 @@ export interface TrayItem {
   id: string;
   tip: string;
   icon: string;
+  /** In Windows angeheftet → direkt im Dock, sonst im Überlauf „^“. */
+  promoted: boolean;
 }

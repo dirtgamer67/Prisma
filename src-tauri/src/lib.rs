@@ -42,6 +42,7 @@ mod thumbnails;
 mod tray_click;
 mod tray_data;
 mod tray_host;
+mod tray_promotion;
 mod wallpaper;
 mod win32;
 mod window_filter;

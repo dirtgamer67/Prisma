@@ -15,7 +15,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GetMessageW, IsWindow, RegisterClassW,
+    CreateWindowExW, DefWindowProcW, GetWindowThreadProcessId, DispatchMessageW, FindWindowW, GetMessageW, IsWindow, RegisterClassW,
     RegisterWindowMessageW, SendMessageTimeoutW, SendNotifyMessageW, SetWindowPos, HICON, HWND_BROADCAST,
     HWND_TOPMOST, MSG, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WM_COMMAND, WM_COPYDATA, WM_USER,
     WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
@@ -64,7 +64,19 @@ pub fn items() -> Vec<TrayItem> {
     let Ok(mut icons) = ICONS.lock() else { return Vec::new() };
     // SAFETY: IsWindow prüft nur, ob das Handle noch zu einem Fenster gehört.
     icons.retain(|i| unsafe { IsWindow(Some(owner_of(i))) }.as_bool());
-    tray_data::visible(&icons)
+    // Bei jeder Änderung frisch gelesen (kein Polling): ändert der Nutzer die Auswahl in Windows,
+    // gilt sie beim nächsten Tray-Ereignis bzw. beim nächsten Start.
+    let entries = crate::tray_promotion::read();
+    tray_data::visible(&icons, |icon| {
+        exe_of(icon).is_some_and(|exe| crate::tray_promotion::is_promoted(&entries, &exe))
+    })
+}
+
+fn exe_of(icon: &TrayIcon) -> Option<String> {
+    let mut pid = 0u32;
+    // SAFETY: Ausgabeplatz ist gültig; das Fenster gibt es (oben geprüft).
+    unsafe { GetWindowThreadProcessId(owner_of(icon), Some(&mut pid)) };
+    crate::win32::process_path(pid)
 }
 
 pub fn owner_of(icon: &TrayIcon) -> HWND {

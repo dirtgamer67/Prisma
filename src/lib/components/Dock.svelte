@@ -13,6 +13,8 @@
   import ControlCenter from "./ControlCenter.svelte";
   import StatusIcons from "./StatusIcons.svelte";
   import TrayIcons from "./TrayIcons.svelte";
+  import TrayOverflow from "./TrayOverflow.svelte";
+  import { createTrayState } from "../trayState.svelte";
   import { createControlState } from "../controlState.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
@@ -100,16 +102,36 @@
   function toggleControl() {
     if (!controlOpen && bar) controlRight = Math.max(8, window.innerWidth - bar.getBoundingClientRect().right);
     controlOpen = !controlOpen;
-    if (controlOpen) miniOpen = false;
+    if (controlOpen) {
+      miniOpen = false;
+      trayOpen = false;
+    }
+  }
+
+  // Tray-Überlauf „^“ – immer nur ein Panel über dem Balken.
+  const tray = createTrayState();
+  onMount(() => () => tray.destroy());
+  let trayOpen = $state(false);
+  let trayElement = $state<HTMLDivElement>();
+  let trayCenter = $state(0);
+  const showTray = $derived(trayOpen && !previewItem);
+  function toggleTray(centerX: number) {
+    trayCenter = centerX;
+    trayOpen = !trayOpen;
+    if (trayOpen) {
+      controlOpen = false;
+      miniOpen = false;
+    }
   }
 
   // Klick außerhalb des Docks schließt Kontrollzentrum und Mini-Player (Maus-Haken läuft nur, solange einer offen ist).
   $effect(() => {
-    if (!showControl && !showMini) return;
+    if (!showControl && !showMini && !showTray) return;
     api.watchOutsideClicks(true).catch((err) => api.reportError("Klick-Wächter an", err));
     const stop = api.onOutsideClick(() => {
       controlOpen = false;
       miniOpen = false;
+      trayOpen = false;
     });
     return () => {
       stop.then((unlisten) => unlisten()).catch((err) => api.reportError("Klick-Wächter abmelden", err));
@@ -162,9 +184,9 @@
       .map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
     // Kontrollzentrum: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert transform) –
     // sonst bekommt Rust beim Öffnen das kleinere, verschobene Rechteck und schneidet den Rand ab.
-    if (controlElement) {
-      const el = controlElement;
-      rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+    // Kontrollzentrum und Tray-Überlauf: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert transform).
+    for (const el of [controlElement, trayElement]) {
+      if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
     }
     return rects;
   }
@@ -315,6 +337,10 @@
   <ControlCenter {control} right={controlRight} bind:element={controlElement} onlayout={sendLayout} />
 {/if}
 
+{#if showTray}
+  <TrayOverflow {tray} centerX={trayCenter} bind:element={trayElement} onlayout={sendLayout} onclose={() => (trayOpen = false)} />
+{/if}
+
 {#if showMini}
   <MiniPlayer
     {now}
@@ -364,9 +390,12 @@
       <span class="divider"></span>
       <MediaWidget {now} {miniOpen} showLyrics={lyrics.enabled} ontoggleplayer={() => {
           miniOpen = !miniOpen;
-          if (miniOpen) controlOpen = false;
+          if (miniOpen) {
+            controlOpen = false;
+            trayOpen = false;
+          }
         }} />
-      <TrayIcons />
+      <TrayIcons {tray} open={trayOpen} ontoggle={toggleTray} />
       <StatusIcons {control} open={controlOpen} ontoggle={toggleControl} />
       <Clock />
     </span>
