@@ -134,6 +134,15 @@
 
     <div class="footer">
       <span class="brand">Prisma</span>
+      <button
+        type="button"
+        class="gear"
+        title="Prisma-Einstellungen"
+        aria-label="Prisma-Einstellungen"
+        onclick={() => api.openSettingsWindow().catch((err) => api.reportError("Einstellungen öffnen", err))}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="m19.4 13.5.1-1.5-.1-1.5 2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6-.1 1.5.1 1.5-2 1.6 2 3.4 2.4-.9c.8.7 1.6 1.1 2.6 1.5l.4 2.5h4l.4-2.5c1-.4 1.8-.8 2.6-1.5l2.4.9 2-3.4-2-1.6Z"/></svg>
+      </button>
       <PowerMenu />
     </div>
   </div>
@@ -272,6 +281,20 @@
     width: 34px;
     height: 34px;
     font-size: 16px;
+  }
+  .gear {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    color: inherit;
+    background: transparent;
+  }
+  .gear:hover {
+    background: rgba(255, 255, 255, 0.12);
   }
   .footer {
     display: flex;

@@ -9,7 +9,10 @@ use std::sync::Mutex;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
+    DWM_WINDOW_CORNER_PREFERENCE,
+};
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 
 use crate::{appbar, taskbar, thumbnails};
@@ -33,8 +36,6 @@ const RESERVED_HEIGHT: f64 = 76.0;
 static LAST_LAYOUT: Mutex<Option<(BarRect, bool, Vec<BarRect>)>> = Mutex::new(None);
 /// Zuletzt gesetzte Fensterregion.
 static LAST_REGION: Mutex<Option<RegionShape>> = Mutex::new(None);
-/// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
-const GLASS_TINT: (u8, u8, u8, u8) = (24, 24, 32, 90);
 
 /// Position des Balkens im Dock-Fenster, in CSS-Pixeln (kommt von der Oberfläche).
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -238,24 +239,48 @@ fn create_glass_window(app: &AppHandle) -> Result<(), String> {
     // Klicks gehen durch das Glas hindurch (das Dock-Fenster liegt ja davor).
     glass.set_ignore_cursor_events(true).map_err(|e| format!("Glas klickdurchlässig: {e}"))?;
 
-    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(GLASS_TINT)) {
+    let theme = crate::state::lock(&app.state::<crate::state::AppState>().settings, "Einstellungen").theme.clone();
+    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(theme.acrylic_rgba())) {
         log::error!("Acrylic nicht verfügbar: {err}");
     }
+    set_corners(hwnd, theme.corners);
     // SAFETY: Fenster wurde gerade in diesem Thread erzeugt.
     unsafe {
-        let corner = DWMWCP_ROUND;
-        if let Err(err) = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            &corner as *const _ as *const _,
-            std::mem::size_of_val(&corner) as u32,
-        ) {
-            log::warn!("Runde Ecken nicht verfügbar: {err}");
-        }
         keep_active_look(hwnd);
         crate::stay_visible::keep_restored(hwnd, "Glas");
     }
     Ok(())
+}
+
+/// Theme sofort am Glas-Fenster anwenden (Tönung des Acrylics, Ecken).
+pub fn apply_theme(app: &AppHandle, theme: &crate::theme::Theme) {
+    let Some(glass) = app.get_window(GLASS_LABEL) else {
+        log::error!("Theme: Glas-Fenster fehlt");
+        return;
+    };
+    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(theme.acrylic_rgba())) {
+        log::error!("Theme: Acrylic: {err}");
+    }
+    match glass.hwnd() {
+        Ok(handle) => set_corners(HWND(handle.0), theme.corners),
+        Err(err) => log::error!("Theme: Glas-Handle: {err}"),
+    }
+}
+
+fn set_corners(hwnd: HWND, corners: crate::theme::Corners) {
+    use crate::theme::Corners;
+    let corner: DWM_WINDOW_CORNER_PREFERENCE = match corners {
+        Corners::Round => DWMWCP_ROUND,
+        Corners::Small => DWMWCP_ROUNDSMALL,
+        Corners::Square => DWMWCP_DONOTROUND,
+    };
+    // SAFETY: Zeiger auf eine lokale Variable mit passender Größe.
+    let result = unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as *const _, std::mem::size_of_val(&corner) as u32)
+    };
+    if let Err(err) = result {
+        log::warn!("Ecken des Glases: {err}");
+    }
 }
 
 /// Leitet Windows' AppBar-Nachrichten an `appbar.rs` weiter.

@@ -1,8 +1,19 @@
 <script lang="ts">
   import "$lib/styles/glass.css";
-  import { reportError } from "$lib/api";
+  import { getTheme, onThemeChanged, reportError } from "$lib/api";
+  import { themeVars, type Theme } from "$lib/theme";
 
   let { children } = $props();
+
+  // Theme gilt in jedem Fenster (Dock, Suche, Startmenü, Einstellungen …) und ändert sich live.
+  function applyTheme(theme: Theme) {
+    for (const [name, value] of Object.entries(themeVars(theme))) document.documentElement.style.setProperty(name, value);
+  }
+  $effect(() => {
+    getTheme().then(applyTheme).catch((err) => reportError("Theme laden", err));
+    const off = onThemeChanged(applyTheme);
+    return () => void off.then((unlisten) => unlisten()).catch((err) => reportError("Theme abmelden", err));
+  });
 
   // Unerwartete Fehler der Oberfläche landen ebenfalls in der Log-Datei.
   $effect(() => {

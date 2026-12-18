@@ -6,10 +6,12 @@
     "main",
     "video",
     "search",
-    "start"
+    "start",
+    "settings"
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
     "log:default"
   ]
 }

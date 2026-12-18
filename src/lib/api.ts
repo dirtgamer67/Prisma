@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
+import type { Theme } from "./theme";
 import type {
   TrayItem,
   AppVolume,
@@ -137,6 +138,24 @@ export function onNetworkChanged(callback: (state: NetworkState) => void): Promi
   return listen<NetworkState>("network-changed", (event) => callback(event.payload));
 }
 export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth" | "location" | "networks") => invoke<void>("open_settings", { page });
+/** Einstellungsfenster (settings_window.rs). */
+export interface AppSettings {
+  lyrics: boolean;
+  visualizer: boolean;
+  replaceTaskbar: boolean;
+  reserveDockSpace: boolean;
+  trayIcons: boolean;
+}
+export const openSettingsWindow = () => invoke<void>("open_settings_window");
+export const closeSettingsWindow = () => invoke<void>("close_settings_window");
+export const getAppSettings = () => invoke<AppSettings>("get_app_settings");
+export const setAppSetting = (key: keyof AppSettings, value: boolean) => invoke<void>("set_app_setting", { key, value });
+/** Theme (Optik des Docks), siehe theme.ts / theme.rs. */
+export const getTheme = () => invoke<Theme>("get_theme");
+export const setTheme = (theme: Theme) => invoke<Theme>("set_theme", { theme });
+export function onThemeChanged(callback: (theme: Theme) => void): Promise<UnlistenFn> {
+  return listen<Theme>("theme-changed", (event) => callback(event.payload));
+}
 /** Tray-Icons (Infobereich) der Programme. */
 export const trayIcons = () => invoke<TrayItem[]>("tray_icons");
 export const trayClick = (id: string, button: "left" | "right" | "double") => invoke<void>("tray_click", { id, button });

@@ -36,9 +36,11 @@ mod menu_commands;
 mod paths;
 mod queue;
 mod settings;
+mod settings_window;
 mod stay_visible;
 mod state;
 mod taskbar;
+mod theme;
 mod thumbnails;
 mod tray_click;
 mod tray_data;
@@ -74,6 +76,12 @@ pub fn run() {
             commands::activate_app,
             commands::quit_app,
             menu_commands::launch_new,
+            theme::get_theme,
+            settings_window::open_settings_window,
+            settings_window::close_settings_window,
+            settings_window::get_app_settings,
+            settings_window::set_app_setting,
+            theme::set_theme,
             menu_commands::show_in_folder,
             commands::pin_app,
             commands::unpin_app,
