@@ -26,6 +26,8 @@ pub struct Lyrics {
     /// Text ohne Zeiten (falls es keinen synchronisierten gibt).
     pub plain: Option<String>,
     pub instrumental: bool,
+    /// Woher der Text stammt (wird im Songtext-Fenster genannt).
+    pub source: String,
 }
 
 /// Ein Eintrag, wie lrclib ihn liefert.
@@ -129,8 +131,23 @@ fn to_lyrics(record: Record) -> Option<Lyrics> {
         synced: non_empty(record.synced_lyrics),
         plain: non_empty(record.plain_lyrics),
         instrumental: record.instrumental,
+        source: "lrclib.net".into(),
     };
     (lyrics.synced.is_some() || lyrics.plain.is_some() || lyrics.instrumental).then_some(lyrics)
+}
+
+/// lrclib-Ergebnis mit dem Text von YT Music ergänzen: Zeitstempel gewinnen,
+/// sonst lieber irgendein Text als keiner.
+pub fn with_fallback(lrclib: Option<Lyrics>, youtube: Option<String>) -> Option<Lyrics> {
+    let youtube = youtube.filter(|text| !text.trim().is_empty()).map(|text| Lyrics {
+        plain: Some(text),
+        source: "YouTube Music".into(),
+        ..Default::default()
+    });
+    match lrclib {
+        Some(found) if found.synced.is_some() || found.plain.is_some() => Some(found),
+        other => youtube.or(other),
+    }
 }
 
 /// Zusätze wie "(Official Video)" oder "[Lyrics]" aus Video-Titeln entfernen.
@@ -180,11 +197,22 @@ mod tests {
 
     #[test]
     fn synced_lyrics_win_over_plain_ones() {
-        let plain = Lyrics { synced: None, plain: Some("a".into()), instrumental: false };
-        let synced = Lyrics { synced: Some("[00:01.00]a".into()), plain: None, instrumental: false };
+        let plain = Lyrics { plain: Some("a".into()), ..Default::default() };
+        let synced = Lyrics { synced: Some("[00:01.00]a".into()), ..Default::default() };
         assert_eq!(prefer_synced(Some(plain.clone()), Some(synced.clone())), Some(synced.clone()));
         assert_eq!(prefer_synced(Some(plain.clone()), None), Some(plain));
         assert_eq!(prefer_synced(None, Some(synced.clone())), Some(synced));
+    }
+
+    #[test]
+    fn youtube_text_fills_gaps_but_never_beats_timestamps() {
+        let synced = Lyrics { synced: Some("[00:01.00]a".into()), ..Default::default() };
+        let yt = Some("Zeile".to_string());
+        assert_eq!(with_fallback(Some(synced.clone()), yt.clone()), Some(synced));
+        assert_eq!(with_fallback(None, yt.clone()).unwrap().source, "YouTube Music");
+        let instrumental = Lyrics { instrumental: true, ..Default::default() };
+        assert_eq!(with_fallback(Some(instrumental), yt).unwrap().plain.as_deref(), Some("Zeile"));
+        assert_eq!(with_fallback(None, Some("  ".into())), None);
     }
 
     #[test]

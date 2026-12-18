@@ -1,85 +1,22 @@
 <script lang="ts">
-  // Musik-Widget im Dock: Cover, Titel, Interpret, Steuerung und Fortschritt.
+  // Musik-Widget im Dock: Cover (Play/Pause), Titel, Songtext-Zeile, Steuerung, Fortschritt.
+  // Den Stand liefert nowPlaying.svelte.ts; ein Klick auf den Text öffnet das Songtext-Fenster.
   // Der Fortschrittsbalken läuft als CSS-Animation bis zum Liedende – kein Timer nötig.
-  import { onMount } from "svelte";
   import * as api from "../api";
-  import { accentFromImage, type Rgb } from "../coverColor";
-  import { lineAt, msUntilNext, parseLrc, type LyricLine } from "../lyrics";
   import { positionAt } from "../mediaClock";
-  import type { MediaAction, MediaInfo } from "../types";
+  import { accentCss, type NowPlaying } from "../nowPlaying.svelte";
+  import type { MediaAction } from "../types";
 
-  let media = $state<MediaInfo | null>(null);
-  let accent = $state<Rgb | null>(null);
+  interface Props {
+    now: NowPlaying;
+    lyricsOpen: boolean;
+    element?: HTMLElement;
+    ontogglelyrics: () => void;
+  }
+  let { now, lyricsOpen, element = $bindable(), ontogglelyrics }: Props = $props();
 
-  onMount(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    const apply = (next: MediaInfo | null) => (media = next);
-    api
-      .onMediaChanged(apply)
-      .then((fn) => (disposed ? fn() : (unlisten = fn)))
-      .catch((err) => api.reportError("Medien-Ereignis abonnieren", err));
-    api
-      .getMedia()
-      .then((current) => media === null && apply(current))
-      .catch((err) => api.reportError("Medien-Stand laden", err));
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  });
-
-  // Akzentfarbe nur neu berechnen, wenn sich das Cover ändert.
-  let lastCover: string | null = null;
-  $effect(() => {
-    const cover = media?.cover ?? null;
-    if (cover === lastCover) return;
-    lastCover = cover;
-    if (!cover) {
-      accent = null;
-      return;
-    }
-    accentFromImage(cover)
-      .then((color) => cover === lastCover && (accent = color))
-      .catch((err) => api.reportError("Cover-Farbe", err));
-  });
-
-  // Songtext laden, sobald ein neuer Titel läuft.
-  let lyricLines = $state<LyricLine[]>([]);
-  let lyricIndex = $state(-1);
-  let trackKey: string | null = null;
-  $effect(() => {
-    const current = media;
-    const key = current ? `${current.artist}\u001f${current.title}` : null;
-    if (key === trackKey) return;
-    trackKey = key;
-    lyricLines = [];
-    if (!current) return;
-    api
-      .getLyrics(current)
-      .then((lyrics) => trackKey === key && (lyricLines = lyrics?.synced ? parseLrc(lyrics.synced) : []))
-      .catch((err) => api.reportError("Songtext laden", err));
-  });
-
-  // Zeile weiterschalten: ein Timer genau bis zum nächsten Zeitstempel, kein Polling.
-  $effect(() => {
-    const current = media;
-    const lines = lyricLines;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = () => {
-      const position = current ? positionAt(current, Date.now()) : null;
-      if (!current || position === null || lines.length === 0) {
-        lyricIndex = -1;
-        return;
-      }
-      lyricIndex = lineAt(lines, position);
-      const wait = current.playing ? msUntilNext(lines, position) : null;
-      if (wait !== null) timer = setTimeout(tick, wait + 20);
-    };
-    tick();
-    return () => clearTimeout(timer);
-  });
-  const lyric = $derived(lyricIndex >= 0 ? lyricLines[lyricIndex]?.text || "♪" : null);
+  const media = $derived(now.media);
+  const lyric = $derived(now.lineIndex >= 0 ? now.lines[now.lineIndex]?.text || "♪" : null);
 
   // Fortschritt: Startpunkt und Restzeit für die CSS-Animation.
   const progress = $derived.by(() => {
@@ -97,12 +34,10 @@
   function control(action: MediaAction) {
     api.mediaControl(action).catch((err) => api.reportError(`Medien-Aktion ${action}`, err));
   }
-
-  const accentCss = $derived(accent ? `rgb(${accent.r} ${accent.g} ${accent.b})` : "rgba(255, 255, 255, 0.85)");
 </script>
 
 {#if media}
-  <div class="media" style:--accent={accentCss} title="{media.title} – {media.artist}">
+  <div class="media" style:--accent={accentCss(now.accent)} bind:this={element}>
     <button class="cover" aria-label={media.playing ? "Pause" : "Abspielen"} onclick={() => control("toggle")}>
       {#if media.cover}
         <img src={media.cover} alt="" draggable="false" />
@@ -117,7 +52,12 @@
         {/if}
       </span>
     </button>
-    <div class="text">
+    <button
+      class="text"
+      class:open={lyricsOpen}
+      title="Songtext {lyricsOpen ? 'schließen' : 'anzeigen'} – {media.title} · {media.artist}"
+      onclick={ontogglelyrics}
+    >
       <span class="title">{media.title}</span>
       {#key lyric ?? ""}
         <span class="subtitle" class:lyric={lyric !== null}>{lyric ?? media.artist}</span>
@@ -135,7 +75,7 @@
           {/key}
         </span>
       {/if}
-    </div>
+    </button>
     <div class="controls">
       <button aria-label="Zurück" disabled={!media.canPrevious} onclick={() => control("previous")}>
         <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z" /></svg>
@@ -213,7 +153,18 @@
     gap: 1px;
     width: 132px;
     min-width: 0;
+    padding: 4px 6px;
+    margin: 0 -6px;
+    border-radius: 6px;
     line-height: 1.2;
+    text-align: left;
+    font: inherit;
+    text-shadow: inherit;
+    transition: background 120ms ease;
+  }
+  .text:hover,
+  .text.open {
+    background: rgba(255, 255, 255, 0.12);
   }
   .title,
   .subtitle {

@@ -10,6 +10,7 @@ const MEDIA_EVENTS = ["play", "pause", "seeked", "ratechange", "loadedmetadata",
 let port = null;
 let timer = null;
 let reportedGone = false;
+let lyricsVideoId = null;
 let stopped = false;
 
 function connect() {
@@ -56,16 +57,73 @@ function report() {
     return;
   }
   reportedGone = false;
+  const videoId = new URLSearchParams(location.search).get("v");
+  if (videoId && videoId !== lyricsVideoId) {
+    lyricsVideoId = videoId;
+    lookUpLyrics(videoId);
+  }
   send({
     type: "state",
     ...meta,
-    videoId: new URLSearchParams(location.search).get("v"),
+    videoId,
     // Position und Uhrzeit im selben Moment messen – das Dock rechnet damit weiter.
     positionMs: video.currentTime * 1000,
     durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
     paused: video.paused || video.ended,
     sentAtMs: Date.now(),
   });
+}
+
+// --- Plan B für Songtexte: YT Music selbst fragen, genau wie der Reiter „Songtext“ ---
+const MAX_LYRICS_CHARS = 15000; // bleibt sicher unter der 64-KB-Grenze des Docks
+
+/** Alle Werte zu einem Schlüssel irgendwo in einer verschachtelten Antwort. */
+function findAll(value, key, out = []) {
+  if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === key) out.push(v);
+      findAll(v, key, out);
+    }
+  }
+  return out;
+}
+
+async function youtubeApi(endpoint, body) {
+  const ytcfg = window.wrappedJSObject.ytcfg; // Einstellungen der Seite (Client-Version)
+  const client = {
+    clientName: ytcfg.get("INNERTUBE_CLIENT_NAME"),
+    clientVersion: ytcfg.get("INNERTUBE_CLIENT_VERSION"),
+    hl: ytcfg.get("HL"),
+    gl: ytcfg.get("GL"),
+  };
+  // content.fetch = Anfrage wie von der Seite selbst (gleiche Herkunft).
+  const response = await content.fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ context: { client }, ...body }),
+  });
+  if (!response.ok) throw new Error(`${endpoint}: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function lookUpLyrics(videoId) {
+  let text = null;
+  try {
+    const next = await youtubeApi("next", { videoId, isAudioOnly: true });
+    const tab = findAll(next, "tabRenderer").find(
+      (t) => !t.unselectable && t.endpoint?.browseEndpoint?.browseId?.startsWith("MPLYt"),
+    );
+    if (tab) {
+      const page = await youtubeApi("browse", { browseId: tab.endpoint.browseEndpoint.browseId });
+      const runs = findAll(page, "description").map((d) => (d.runs || []).map((r) => r.text).join(""));
+      text = runs.find((t) => t.trim()) || null;
+    }
+  } catch (err) {
+    console.warn("Prisma-Brücke: Songtext von YT Music nicht geladen", err);
+  }
+  if (lyricsVideoId === videoId) {
+    send({ type: "lyrics", videoId, text: text && text.slice(0, MAX_LYRICS_CHARS) });
+  }
 }
 
 /** Sofort melden und den nächsten Takt planen. */

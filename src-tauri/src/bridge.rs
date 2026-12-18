@@ -9,7 +9,7 @@
 
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -37,6 +37,10 @@ struct Latest {
 static LATEST: Mutex<Option<Latest>> = Mutex::new(None);
 /// Schreib-Seite jeder Verbindung (für Befehle ans YT-Music-Tab).
 static WRITERS: Mutex<Vec<(u64, WebSocket<TcpStream>)>> = Mutex::new(Vec::new());
+/// Songtexte, die die Erweiterung von YT Music geholt hat: Video-ID → Text (None = YT hat keinen).
+static YT_LYRICS: Mutex<Vec<(String, Option<String>)>> = Mutex::new(Vec::new());
+static YT_LYRICS_ARRIVED: Condvar = Condvar::new();
+const YT_LYRICS_KEEP: usize = 20;
 static CLIENTS: AtomicUsize = AtomicUsize::new(0);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -47,6 +51,12 @@ enum Incoming {
     State(ExtensionTrack),
     /// Tab zu oder nichts mehr geladen.
     Gone,
+    /// Songtext, den die Erweiterung bei YT Music nachgeschlagen hat.
+    Lyrics {
+        #[serde(rename = "videoId")]
+        video_id: String,
+        text: Option<String>,
+    },
 }
 
 /// Server starten. `notify` wird nach jeder Änderung aufgerufen.
@@ -85,6 +95,33 @@ pub fn time_until_stale() -> Option<Duration> {
     let latest = LATEST.lock().ok()?;
     let age = latest.as_ref()?.received.elapsed();
     STALE_AFTER.checked_sub(age).filter(|left| !left.is_zero())
+}
+
+/// Songtext von YT Music für ein Video. Wartet höchstens `timeout`, falls die
+/// Erweiterung ihn gerade noch holt (ohne Erweiterung: sofort `None`).
+pub fn youtube_lyrics(video_id: &str, timeout: Duration) -> Option<String> {
+    let list = YT_LYRICS.lock().ok()?;
+    let known = |list: &Vec<(String, Option<String>)>| list.iter().any(|(id, _)| id == video_id);
+    let list = if known(&list) || CLIENTS.load(Ordering::SeqCst) == 0 {
+        list
+    } else {
+        // Condvar: schläft, bis ein neuer Songtext ankommt – kein Polling.
+        YT_LYRICS_ARRIVED.wait_timeout_while(list, timeout, |list| !known(list)).ok()?.0
+    };
+    list.iter().find(|(id, _)| id == video_id).and_then(|(_, text)| text.clone())
+}
+
+fn store_youtube_lyrics(video_id: String, text: Option<String>) {
+    let Ok(mut list) = YT_LYRICS.lock() else {
+        log::error!("Songtext-Liste gesperrt");
+        return;
+    };
+    list.retain(|(id, _)| *id != video_id);
+    list.push((video_id, text));
+    if list.len() > YT_LYRICS_KEEP {
+        list.remove(0);
+    }
+    YT_LYRICS_ARRIVED.notify_all();
 }
 
 /// Befehl an das YT-Music-Tab schicken ("toggle", "next", "previous").
@@ -178,14 +215,16 @@ fn handle_text(text: &str, notify: &Notify) {
             return;
         }
     };
+    let next = match incoming {
+        Incoming::State(track) => Some(Latest { track, received: Instant::now() }),
+        Incoming::Gone => None,
+        Incoming::Lyrics { video_id, text } => return store_youtube_lyrics(video_id, text),
+    };
     let Ok(mut latest) = LATEST.lock() else {
         log::error!("Erweiterungs-Stand gesperrt");
         return;
     };
-    *latest = match incoming {
-        Incoming::State(track) => Some(Latest { track, received: Instant::now() }),
-        Incoming::Gone => None,
-    };
+    *latest = next;
     drop(latest);
     notify();
 }
@@ -212,9 +251,11 @@ mod tests {
                 assert_eq!(track.duration_ms, None);
                 assert_eq!(track.video_id.as_deref(), Some("abc"));
             }
-            Incoming::Gone => panic!("falscher Typ"),
+            _ => panic!("falscher Typ"),
         }
         assert!(matches!(serde_json::from_str::<Incoming>(r#"{"type":"gone"}"#).unwrap(), Incoming::Gone));
         assert!(serde_json::from_str::<Incoming>(r#"{"type":"hack"}"#).is_err());
+        let lyrics = r#"{"type":"lyrics","videoId":"abc","text":null}"#;
+        assert!(matches!(serde_json::from_str::<Incoming>(lyrics).unwrap(), Incoming::Lyrics { text: None, .. }));
     }
 }

@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { showItemMenu } from "../contextMenu";
   import { buildDockItems, normalizePath } from "../dockItems";
   import { createDockMotion, type MotionFrame } from "../dockMotion";
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
+  import { createNowPlaying } from "../nowPlaying.svelte";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
+  import LyricsPanel from "./LyricsPanel.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
 
@@ -77,6 +79,28 @@
     return el && bar ? bar.getBoundingClientRect().left + el.offsetLeft + el.offsetWidth / 2 : 0;
   });
 
+  // --- Musik + Songtext-Fenster ---
+  const now = createNowPlaying();
+  let lyricsOpen = $state(false);
+  let lyricsAnchor = $state(0);
+  let lyricsElement = $state<HTMLDivElement>();
+  let mediaElement = $state<HTMLElement>();
+
+  function toggleLyrics() {
+    if (lyricsOpen) return closeLyrics();
+    const rect = mediaElement?.getBoundingClientRect();
+    lyricsAnchor = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    lyricsOpen = true; // das Panel meldet sich nach dem Zeichnen selbst (onlayout)
+  }
+  function closeLyrics() {
+    lyricsOpen = false;
+    tick().then(sendLayout); // erst wenn es weg ist, den klickbaren Bereich verkleinern
+  }
+  // Nichts spielt mehr → Fenster zu.
+  $effect(() => {
+    if (!now.media && lyricsOpen) closeLyrics();
+  });
+
   // Fehlende Icons nachladen (jedes nur einmal).
   const requested = new Set<string>();
   $effect(() => {
@@ -96,13 +120,17 @@
     if (!bar) return;
     const rect = bar.getBoundingClientRect();
     api
-      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, previewRect())
+      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, panelRects())
       .catch((err) => api.reportError("Dock-Layout", err));
   }
 
-  function previewRect(): BarRect | null {
-    const panel = previewItem && previewElement ? previewElement.getBoundingClientRect() : null;
-    return panel ? { x: panel.left, y: panel.top, width: panel.width, height: panel.height } : null;
+  /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Songtext). */
+  function panelRects(): BarRect[] {
+    const open = [previewItem ? previewElement : undefined, lyricsOpen ? lyricsElement : undefined];
+    return open
+      .filter((el): el is HTMLDivElement => el !== undefined)
+      .map((el) => el.getBoundingClientRect())
+      .map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
   }
 
   let shrinkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -135,7 +163,7 @@
       const r = bar.getBoundingClientRect();
       const predicted = { x: r.left - (next - spread), y: r.top, width: r.width + 2 * (next - spread), height: r.height };
       return api
-        .setDockLayout(predicted, expanded, previewRect())
+        .setDockLayout(predicted, expanded, panelRects())
         .catch((err) => api.reportError("Dock-Layout", err));
     },
     apply: (frame) => (motionFrame = frame),
@@ -247,6 +275,10 @@
   />
 {/if}
 
+{#if lyricsOpen}
+  <LyricsPanel {now} anchorX={lyricsAnchor} bind:element={lyricsElement} onlayout={sendLayout} onclose={closeLyrics} />
+{/if}
+
 <div class="dock">
   <div
     class="bar"
@@ -282,7 +314,7 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget />
+      <MediaWidget {now} {lyricsOpen} bind:element={mediaElement} ontogglelyrics={toggleLyrics} />
       <Clock />
     </span>
   </div>

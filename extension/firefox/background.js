@@ -3,18 +3,25 @@
 "use strict";
 
 const DOCK_URL = "ws://127.0.0.1:47813"; // gleicher Port wie src-tauri/src/bridge.rs
-const MAX_RETRY_MS = 30_000;
+const MAX_RETRY_MS = 10_000;
 
 const tabs = new Set();
 let leader = null; // das Tab, dessen Musik gerade zählt
 let socket = null;
 let retryMs = 1000;
 let retryTimer = null;
+// Zuletzt gemeldeter Stand und Songtext: nach einem Neustart des Docks sofort nachliefern.
+let lastState = null;
+let lastLyrics = null;
 
 function ensureSocket() {
   if (socket || tabs.size === 0) return;
   socket = new WebSocket(DOCK_URL);
-  socket.onopen = () => (retryMs = 1000);
+  socket.onopen = () => {
+    retryMs = 1000;
+    if (lastLyrics) sendToDock(lastLyrics);
+    if (lastState) sendToDock(lastState);
+  };
   socket.onmessage = (event) => {
     let message;
     try {
@@ -45,12 +52,16 @@ browser.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     // Das zuletzt spielende Tab führt; andere Tabs werden ignoriert.
     if (!leader || (message.type === "state" && !message.paused)) leader = port;
-    if (port === leader) sendToDock(message);
+    if (port !== leader) return;
+    if (message.type === "lyrics") lastLyrics = message;
+    else lastState = message.type === "state" ? message : null;
+    sendToDock(message);
   });
   port.onDisconnect.addListener(() => {
     tabs.delete(port);
     if (leader === port) {
       leader = null;
+      lastState = null;
       sendToDock({ type: "gone" });
     }
     if (tabs.size === 0 && socket) socket.close();

@@ -30,7 +30,7 @@ const MAGNIFY_ZONE: f64 = 190.0;
 const RESERVED_HEIGHT: f64 = 76.0;
 
 /// Zuletzt gemeldetes Layout – um es nach dem Spielmodus wiederherzustellen.
-static LAST_LAYOUT: Mutex<Option<(BarRect, bool, Option<BarRect>)>> = Mutex::new(None);
+static LAST_LAYOUT: Mutex<Option<(BarRect, bool, Vec<BarRect>)>> = Mutex::new(None);
 /// Zuletzt gesetzte Fensterregion.
 static LAST_REGION: Mutex<Option<RegionShape>> = Mutex::new(None);
 /// Glas-Tönung (R, G, B, Deckkraft) – nur für ältere Windows-Versionen.
@@ -77,9 +77,10 @@ pub fn setup(app: &AppHandle, replace_taskbar: bool, reserve_space: bool) -> Res
 }
 
 /// Wird von der Oberfläche aufgerufen, wenn sich der Balken ändert oder gehovert wird.
-pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, preview: Option<BarRect>) -> Result<(), String> {
+/// `panels`: offene Panels über dem Balken (Fenster-Vorschau, Songtext), die klickbar sein müssen.
+pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, panels: Vec<BarRect>) -> Result<(), String> {
     if let Ok(mut last) = LAST_LAYOUT.lock() {
-        *last = Some((bar, expanded, preview));
+        *last = Some((bar, expanded, panels.clone()));
     }
     let hidden = appbar::is_fullscreen();
     let dock = dock_window(app)?;
@@ -92,6 +93,10 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, preview: Opt
 
     let px = |v: f64| (v * scale).round() as i32;
     let (x, y, w, h) = (px(bar.x), px(bar.y), px(bar.width), px(bar.height));
+    let mut panel_rects = [None; MAX_PANELS];
+    for (slot, p) in panel_rects.iter_mut().zip(&panels) {
+        *slot = Some((px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height)));
+    }
 
     // Region nur setzen, wenn sie sich ändert: SetWindowRgn zeichnet das ganze
     // Fenster neu – bei jedem Bild der Hover-Animation wäre das viel zu teuer.
@@ -102,10 +107,10 @@ pub fn update_layout(app: &AppHandle, bar: BarRect, expanded: bool, preview: Opt
             zone_top: size.height as i32 - px(MAGNIFY_ZONE),
             width: size.width as i32,
             height: size.height as i32,
-            panel: preview.map(|p| (px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height))),
+            panels: panel_rects,
         }
     } else {
-        RegionShape::Bar(x - 2, y - 2, x + w + 2, y + h + 2)
+        RegionShape::Bar { rect: (x - 2, y - 2, x + w + 2, y + h + 2), panels: panel_rects }
     };
     let changed = LAST_REGION.lock().map(|mut last| last.replace(shape) != Some(shape)).unwrap_or(true);
 
@@ -132,7 +137,7 @@ pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     }
     let last = LAST_LAYOUT.lock().map_err(|_| "Layout gesperrt".to_string())?.to_owned();
     match last {
-        Some((bar, expanded, preview)) => update_layout(app, bar, expanded, preview),
+        Some((bar, expanded, panels)) => update_layout(app, bar, expanded, panels),
         None => Ok(()), // Oberfläche hat noch kein Layout gemeldet
     }
 }
@@ -148,15 +153,20 @@ pub fn show_thumbnails(app: &AppHandle, rects: &[thumbnails::ThumbRect]) -> Resu
     thumbnails::show(hwnd, scale, rects)
 }
 
+/// Höchstens so viele Panels gleichzeitig (Fenster-Vorschau + Songtext).
+const MAX_PANELS: usize = 2;
+/// Rechteck in echten Pixeln: links, oben, rechts, unten.
+type Rect = (i32, i32, i32, i32);
+
 /// Form des klickbaren Bereichs des Dock-Fensters (echte Pixel).
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum RegionShape {
     /// Spielmodus: nichts sichtbar, Klicks gehen durch.
     Empty,
-    /// Nur der Balken (links, oben, rechts, unten).
-    Bar(i32, i32, i32, i32),
-    /// Beim Hovern: Vergrößerungszone über die ganze Breite + ggf. Vorschau-Panel.
-    Expanded { zone_top: i32, width: i32, height: i32, panel: Option<(i32, i32, i32, i32)> },
+    /// Nur der Balken + offene Panels.
+    Bar { rect: Rect, panels: [Option<Rect>; MAX_PANELS] },
+    /// Beim Hovern: Vergrößerungszone über die ganze Breite + offene Panels.
+    Expanded { zone_top: i32, width: i32, height: i32, panels: [Option<Rect>; MAX_PANELS] },
 }
 
 impl RegionShape {
@@ -164,19 +174,17 @@ impl RegionShape {
     unsafe fn create(self) -> HRGN {
         // SAFETY: nur Regionen erzeugen/verknüpfen; das Hilfs-Rechteck wird freigegeben.
         unsafe {
-            match self {
-                Self::Empty => CreateRectRgn(0, 0, 0, 0),
-                Self::Bar(l, t, r, b) => CreateRectRgn(l, t, r, b),
-                Self::Expanded { zone_top, width, height, panel } => {
-                    let zone = CreateRectRgn(0, zone_top, width, height);
-                    if let Some((l, t, r, b)) = panel {
-                        let extra = CreateRectRgn(l, t, r, b);
-                        CombineRgn(Some(zone), Some(zone), Some(extra), RGN_OR);
-                        let _ = DeleteObject(extra.into());
-                    }
-                    zone
-                }
+            let (base, panels) = match self {
+                Self::Empty => return CreateRectRgn(0, 0, 0, 0),
+                Self::Bar { rect: (l, t, r, b), panels } => (CreateRectRgn(l, t, r, b), panels),
+                Self::Expanded { zone_top, width, height, panels } => (CreateRectRgn(0, zone_top, width, height), panels),
+            };
+            for (l, t, r, b) in panels.into_iter().flatten() {
+                let extra = CreateRectRgn(l, t, r, b);
+                CombineRgn(Some(base), Some(base), Some(extra), RGN_OR);
+                let _ = DeleteObject(extra.into());
             }
+            base
         }
     }
 }

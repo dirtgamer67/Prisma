@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Prisma – YT-Music-Brücke",
   "version": "0.1.0",
-  "description": "Meldet Titel und genaue Position von YouTube Music an das Prisma-Dock. Nur lokal (127.0.0.1), keine Daten ins Internet.",
+  "description": "Meldet Titel, genaue Position und Songtext von YouTube Music an das Prisma-Dock. Verbindet sich nur mit 127.0.0.1; keine Daten an Dritte.",
   "icons": { "48": "icon.svg", "96": "icon.svg" },
   "browser_specific_settings": {
     "gecko": {

@@ -23,8 +23,8 @@ export const quitApp = (path: string) => invoke<void>("quit_app", { path });
 export const pinApp = (path: string) => invoke<PinnedApp[]>("pin_app", { path });
 export const unpinApp = (path: string) => invoke<PinnedApp[]>("unpin_app", { path });
 export const openStartMenu = () => invoke<void>("open_start_menu");
-export const setDockLayout = (bar: BarRect, expanded: boolean, preview: BarRect | null) =>
-  invoke<void>("set_dock_layout", { bar, expanded, preview });
+export const setDockLayout = (bar: BarRect, expanded: boolean, panels: BarRect[]) =>
+  invoke<void>("set_dock_layout", { bar, expanded, panels });
 export const describeWindows = (windows: number[]) => invoke<WindowPreview[]>("describe_windows", { windows });
 export const showThumbnails = (rects: ThumbRect[]) => invoke<void>("show_thumbnails", { rects });
 export const focusWindow = (hwnd: number) => invoke<void>("focus_window", { hwnd });
@@ -37,6 +37,7 @@ export const getLyrics = (media: MediaInfo) =>
     title: media.title,
     album: media.album,
     durationMs: media.durationMs,
+    videoId: media.videoId,
   });
 
 /** Wird aufgerufen, wenn sich Titel, Status oder Position der Wiedergabe ändern. */

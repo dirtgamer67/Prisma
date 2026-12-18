@@ -91,8 +91,8 @@ pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedA
 }
 
 #[tauri::command]
-pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool, preview: Option<BarRect>) -> Result<(), String> {
-    logged(dock_window::update_layout(&app, bar, expanded, preview))
+pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool, panels: Vec<BarRect>) -> Result<(), String> {
+    logged(dock_window::update_layout(&app, bar, expanded, panels))
 }
 
 /// Titel und Größen der Fenster für die Vorschau.
@@ -148,14 +148,23 @@ pub async fn get_lyrics(
     title: String,
     album: String,
     duration_ms: Option<u64>,
+    video_id: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Option<crate::lyrics::Lyrics>, String> {
     if !lock(&state.settings, "Einstellungen").lyrics {
         return Ok(None);
     }
-    // Netzwerk blockiert: in einem eigenen Thread, damit andere Befehle weiterlaufen.
-    let result = tauri::async_runtime::spawn_blocking(move || crate::lyrics::fetch(&artist, &title, &album, duration_ms))
-        .await
-        .map_err(|e| format!("Songtext-Thread: {e}"))?;
+    // Netzwerk und Warten blockieren: in einem eigenen Thread, damit andere Befehle weiterlaufen.
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let lrclib = crate::lyrics::fetch(&artist, &title, &album, duration_ms)?;
+        if lrclib.as_ref().is_some_and(|l| l.synced.is_some()) {
+            return Ok(lrclib);
+        }
+        // Plan B: Text, den die Firefox-Erweiterung bei YT Music gefunden hat.
+        let youtube = video_id.and_then(|id| crate::bridge::youtube_lyrics(&id, std::time::Duration::from_secs(4)));
+        Ok(crate::lyrics::with_fallback(lrclib, youtube))
+    })
+    .await
+    .map_err(|e| format!("Songtext-Thread: {e}"))?;
     logged(result)
 }

@@ -38,7 +38,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
 - Firefox-Erweiterung: `content.js` liest das `<video>` (4×/s), `background.js` schickt es an `bridge.rs`. Nur Origin `moz-extension://` wird angenommen. Ihre Position gewinnt (`media_merge.rs`); an die Oberfläche geht nur, was sich wirklich ändert (Titel, Pause, über 300 ms Abweichung). Ist die Erweiterung die Quelle, gehen Play/Pause/Weiter über sie statt über SMTC.
-- Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
+- Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Ohne Zeitstempel bei lrclib: Plan B = Text, den die Erweiterung bei YT Music nachschlägt (`bridge::youtube_lyrics`, wartet per Condvar max. 4 s). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
+- Songtext-Fenster: Klick auf den Text im Widget. Liegt im `main`-Fenster (wie die Vorschau); `set_dock_layout` bekommt eine Liste offener Panels, die auch ohne Hovern klickbar bleiben.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -65,7 +66,8 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/mediaClock.ts          Wiedergabe-Position zwischen zwei Meldungen weiterrechnen (getestet)
   lib/coverColor.ts          Akzentfarbe aus dem Albumcover (getestet)
   lib/lyrics.ts              LRC-Songtexte zerlegen, aktuelle Zeile finden (getestet)
-  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget
+  lib/nowPlaying.svelte.ts   gemeinsamer Musik-Stand: Wiedergabe, Cover-Farbe, Songtext, aktuelle Zeile
+  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget, LyricsPanel
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
   src/main.rs                nur der Startpunkt

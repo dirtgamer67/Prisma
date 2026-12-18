@@ -82,4 +82,6 @@ export interface Lyrics {
   synced: string | null;
   plain: string | null;
   instrumental: boolean;
+  /** Woher der Text stammt, z. B. "lrclib.net" oder "YouTube Music". */
+  source: string;
 }
