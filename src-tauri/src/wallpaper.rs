@@ -10,7 +10,7 @@ use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetWindowLongPtrW, SendMessageTimeoutW, SetParent, SetWindowLongPtrW,
+    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongPtrW, SendMessageTimeoutW, SetParent, SetWindowLongPtrW,
     SetWindowPos, GWL_EXSTYLE, GWL_STYLE, HWND_TOP, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     WS_CAPTION, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
@@ -99,6 +99,18 @@ fn attach_behind_icons(hwnd: HWND) -> Result<(), String> {
             worker
         };
         cover_primary_monitor(hwnd, parent)
+    }
+}
+
+/// Nach einem Bildschirmwechsel: Video-Ebene wieder genau über den Hauptbildschirm legen.
+pub fn refit(app: &AppHandle) {
+    let Ok(window) = video_window(app) else { return };
+    let Ok(handle) = window.hwnd() else { return };
+    let hwnd = HWND(handle.0); // Tauri nutzt eine ältere windows-Crate
+    // SAFETY: eigenes Kind-Fenster; Eltern-Fenster nur abfragen.
+    let result = unsafe { GetParent(hwnd).map_err(|e| format!("Eltern-Fenster: {e}")).and_then(|parent| cover_primary_monitor(hwnd, parent)) };
+    if let Err(err) = result {
+        log::warn!("Musikvideo-Ebene anpassen: {err}");
     }
 }
 

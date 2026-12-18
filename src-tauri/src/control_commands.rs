@@ -88,8 +88,8 @@ pub fn tray_click(id: String, button: String) -> Result<(), String> {
 
 /// Klicks außerhalb des Docks melden (Ereignis `outside-click`), solange ein Panel offen ist.
 #[tauri::command]
-pub fn watch_outside_clicks(app: AppHandle, on: bool) -> Result<(), String> {
-    outside_click::set_watching(&app, on).inspect_err(|e| log::error!("{e}"))
+pub fn watch_outside_clicks(app: AppHandle, window: tauri::WebviewWindow, on: bool) -> Result<(), String> {
+    outside_click::set_watching(&app, window.label(), on).inspect_err(|e| log::error!("{e}"))
 }
 
 /// Nur feste Seiten der Windows-Einstellungen – keine beliebigen Adressen von der Oberfläche.

@@ -1,28 +1,29 @@
-//! Spielmodus: Erkennt, ob eine App den Hauptbildschirm komplett bedeckt.
+//! Spielmodus: Erkennt, welche Bildschirme eine App komplett bedeckt (Spiel, Video).
+//! Das Dock auf so einem Bildschirm wird versteckt, die anderen bleiben.
 //!
 //! Entschieden wird IMMER hier, im Tracker-Thread – nie direkt durch Windows.
 //! Geprüft wird:
 //! - wenn Windows über die AppBar "Vollbild" meldet (nur ein Anstoß, siehe appbar.rs),
 //! - bei jedem Vordergrund-Wechsel (vom Fenster-Tracker gerufen) und
-//! - solange eine Vollbild-App läuft, wenn ihr Fenster sich ändert: Größe (z. B.
+//! - solange Vollbild-Apps laufen, wenn ihr Fenster sich ändert: Größe (z. B.
 //!   Video im Browser verlässt das Vollbild mit Esc), versteckt oder geschlossen.
-//!   Dieser Zusatz-Hook lauscht nur auf das eine Programm und nur im Spielmodus.
+//!   Diese Zusatz-Hooks lauschen nur auf diese Programme und nur im Spielmodus.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 
 use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetForegroundWindow, GetWindowRect, IsZoomed, WindowFromPoint, GA_ROOT, GetWindowThreadProcessId, IsWindowVisible, CHILDID_SELF, EVENT_OBJECT_DESTROY,
     EVENT_OBJECT_LOCATIONCHANGE, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
 };
 
-use crate::{appbar, taskbar, win32};
+use crate::{appbar, monitors, win32};
 
 thread_local! {
-    /// Aktiver Zusatz-Hook und das Fenster, das wir beobachten.
-    static WATCH: Cell<Option<(HWINEVENTHOOK, isize)>> = const { Cell::new(None) };
+    /// Aktive Zusatz-Hooks und die Fenster, die wir beobachten.
+    static WATCH: RefCell<Vec<(HWINEVENTHOOK, isize)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Prüft das aktuelle Vordergrundfenster (Tracker-Thread).
@@ -32,83 +33,100 @@ pub fn check_now(own_pid: u32) {
 }
 
 /// Vom Fenster-Tracker bei jedem Vordergrund-Wechsel gerufen (Tracker-Thread).
-/// Kandidaten: das Vordergrundfenster und – für "immer oben"-Fenster ohne Fokus –
-/// das Fenster in der Bildschirmmitte.
+/// Kandidaten: das Vordergrundfenster und – für Vollbild-Videos auf einem Bildschirm, während
+/// man auf einem anderen arbeitet – das oberste Fenster in der Mitte jedes Bildschirms.
 pub fn on_foreground(foreground: HWND, own_pid: u32) {
     if !appbar::is_registered() {
         return;
     }
-    let found = [foreground, window_at_primary_center()].into_iter().find(|&hwnd| is_fullscreen_app(hwnd, own_pid));
-    appbar::set_fullscreen(found.is_some());
-    watch(found);
+    let mut candidates = vec![foreground];
+    candidates.extend(monitors::all().iter().map(|m| window_at_center(&m.rect)));
+    let mut found: Vec<(isize, isize)> = Vec::new(); // (Fenster, Bildschirm)
+    for hwnd in candidates {
+        let raw = win32::to_raw(hwnd);
+        if found.iter().all(|(w, _)| *w != raw)
+            && let Some(monitor) = fullscreen_monitor(hwnd, own_pid)
+        {
+            found.push((raw, monitor));
+        }
+    }
+    let mut covered: Vec<isize> = found.iter().map(|(_, m)| *m).collect();
+    covered.sort_unstable();
+    covered.dedup();
+    appbar::set_fullscreen_monitors(covered);
+    watch(found.iter().map(|(w, _)| *w).collect());
 }
 
-fn is_fullscreen_app(hwnd: HWND, own_pid: u32) -> bool {
+/// Bildschirm, den `hwnd` als Vollbild-App bedeckt.
+fn fullscreen_monitor(hwnd: HWND, own_pid: u32) -> Option<isize> {
     if hwnd.0.is_null() {
-        return false;
+        return None;
     }
     let info = win32::window_info(hwnd);
-    // Eigene Fenster, Desktop und Taskleiste sind nie eine Vollbild-App.
-    let ignored = info.pid == own_pid || matches!(info.class_name.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd");
-    !ignored && covers_primary_monitor(hwnd)
+    // Eigene Fenster, Desktop und Taskleisten sind nie eine Vollbild-App.
+    let ignored = info.pid == own_pid || matches!(info.class_name.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd");
+    if ignored { None } else { covered_monitor(hwnd) }
 }
 
-/// Oberstes Hauptfenster in der Mitte des Hauptbildschirms.
-fn window_at_primary_center() -> HWND {
-    let Ok((m, _)) = taskbar::primary_monitor() else { return HWND::default() };
+/// Oberstes Hauptfenster in der Mitte eines Bildschirms.
+fn window_at_center(m: &RECT) -> HWND {
     let center = POINT { x: (m.left + m.right) / 2, y: (m.top + m.bottom) / 2 };
     // SAFETY: liest nur, welches Fenster an einem Punkt liegt.
     unsafe { GetAncestor(WindowFromPoint(center), GA_ROOT) }
 }
 
-/// Beobachtet Größenänderungen von `target` (oder hört damit auf bei `None`).
-fn watch(target: Option<HWND>) {
-    let current = WATCH.get();
-    if current.map(|(_, raw)| raw) == target.map(win32::to_raw) {
+/// Beobachtet Größenänderungen dieser Fenster (leere Liste = aufhören).
+fn watch(targets: Vec<isize>) {
+    let current: Vec<isize> = WATCH.with_borrow(|list| list.iter().map(|(_, raw)| *raw).collect());
+    if current == targets {
         return;
     }
-    if let Some((hook, _)) = current {
-        // SAFETY: Hook wurde in diesem Thread angelegt.
-        unsafe {
-            let _ = UnhookWinEvent(hook);
+    WATCH.with_borrow_mut(|list| {
+        for (hook, _) in list.drain(..) {
+            // SAFETY: Hook wurde in diesem Thread angelegt.
+            unsafe {
+                let _ = UnhookWinEvent(hook);
+            }
         }
-        WATCH.set(None);
-    }
-    let Some(hwnd) = target else { return };
-    let mut pid = 0;
-    // SAFETY: liest nur die Prozess-ID; Hook lauscht nur auf diesen Prozess.
-    let hook = unsafe {
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        // Bereich DESTROY … LOCATIONCHANGE: geschlossen, versteckt, verschoben/vergrößert.
-        SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, None, Some(on_window_change), pid, 0, WINEVENT_OUTOFCONTEXT)
-    };
-    if hook.0.is_null() {
-        log::warn!("Spielmodus: Größenänderungen nicht beobachtbar");
-        return;
-    }
-    WATCH.set(Some((hook, win32::to_raw(hwnd))));
+        for raw in targets {
+            let mut pid = 0;
+            // SAFETY: liest nur die Prozess-ID; Hook lauscht nur auf diesen Prozess.
+            let hook = unsafe {
+                GetWindowThreadProcessId(win32::from_raw(raw), Some(&mut pid));
+                // Bereich DESTROY … LOCATIONCHANGE: geschlossen, versteckt, verschoben/vergrößert.
+                SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, None, Some(on_window_change), pid, 0, WINEVENT_OUTOFCONTEXT)
+            };
+            if hook.0.is_null() {
+                log::warn!("Spielmodus: Größenänderungen nicht beobachtbar");
+            } else {
+                list.push((hook, raw));
+            }
+        }
+    });
 }
 
 unsafe extern "system" fn on_window_change(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, id_object: i32, id_child: i32, _thread: u32, _time: u32) {
-    let watched = WATCH.get().map(|(_, raw)| raw);
-    if id_object != OBJID_WINDOW.0 || id_child != CHILDID_SELF as i32 || watched != Some(win32::to_raw(hwnd)) {
+    let watched = WATCH.with_borrow(|list| list.iter().any(|(_, raw)| *raw == win32::to_raw(hwnd)));
+    if id_object != OBJID_WINDOW.0 || id_child != CHILDID_SELF as i32 || !watched {
         return;
     }
-    if !covers_primary_monitor(hwnd) {
+    if covered_monitor(hwnd).is_none() {
         check_now(std::process::id()); // vielleicht ist ja ein anderes Fenster im Vollbild
     }
 }
 
-fn covers_primary_monitor(hwnd: HWND) -> bool {
-    let Ok((monitor, _)) = taskbar::primary_monitor() else { return false };
+/// Bildschirm (HMONITOR), den das Fenster komplett bedeckt – oder `None`.
+fn covered_monitor(hwnd: HWND) -> Option<isize> {
     let mut rect = RECT::default();
-    // SAFETY: liest nur Position und Bildschirm eines Fensters.
+    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: liest nur Position und Bildschirm eines Fensters; `info` hat die richtige Größe.
     unsafe {
-        let primary = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
-        IsWindowVisible(hwnd).as_bool()
-            && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == primary
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let covers = IsWindowVisible(hwnd).as_bool()
+            && GetMonitorInfoW(monitor, &mut info).as_bool()
             && GetWindowRect(hwnd, &mut rect).is_ok()
-            && is_fullscreen(&rect, &monitor, IsZoomed(hwnd).as_bool())
+            && is_fullscreen(&rect, &info.rcMonitor, IsZoomed(hwnd).as_bool());
+        covers.then_some(monitor.0 as isize)
     }
 }
 

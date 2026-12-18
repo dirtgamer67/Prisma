@@ -4,6 +4,7 @@
   "description": "Rechte der Dock-Oberfläche",
   "windows": [
     "main",
+    "dock-*",
     "video",
     "search",
     "start",

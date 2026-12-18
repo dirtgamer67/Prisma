@@ -14,15 +14,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::theme::{Corners, Theme};
 
-/// Nach einer Änderung in den Einstellungen.
+/// Nach einer Änderung in den Einstellungen: an den Gläsern aller Docks.
 pub fn apply(app: &AppHandle, theme: &Theme) {
-    let Some(glass) = app.get_window(crate::dock_window::GLASS_LABEL) else {
-        log::error!("Theme: Glas-Fenster fehlt");
-        return;
-    };
-    match glass.hwnd() {
-        Ok(handle) => apply_to(&glass, HWND(handle.0), theme),
-        Err(err) => log::error!("Theme: Glas-Handle: {err}"),
+    for dock in crate::docks::labels() {
+        let label = crate::docks::glass_label(&dock);
+        let Some(glass) = app.get_window(&label) else {
+            log::error!("Theme: Glas-Fenster {label} fehlt");
+            continue;
+        };
+        match glass.hwnd() {
+            Ok(handle) => apply_to(&glass, HWND(handle.0), theme),
+            Err(err) => log::error!("Theme: Glas-Handle {label}: {err}"),
+        }
     }
 }
 

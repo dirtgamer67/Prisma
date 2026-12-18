@@ -12,6 +12,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Etappe 4 (Musikvideo) ist fertig (wartet auf Bestätigung im Alltag): Musik-Modus auf dem Desktop im Stil von Glass Dock (Video oder verschwommenes Cover, Leuchtrand, große Uhr, Songtext-Zeile, „Läuft gerade“-Liste), Sync gemessen Ø ~23 ms, Start < 1 s, Knopf im Widget, Mini-Player über dem Dock (Klick aufs Widget, Zufall/Wiederholen über die Erweiterung, Spulen, Songtext an/aus), Start-Animation des Musik-Modus, Rand/Balken zur Musik, nächstes Video vorladen. Nicht machbar: Leuchtfarbe live aus dem Video (iframe). 
 - Etappe 5 (Kontrollzentrum) ist fertig: Kontrollzentrum + Lautstärke pro App, Schnellsuche, Glas-Startmenü, Tray-Icons mit Überlauf „^“.
 - Etappe 6 (Liquid Glass) ist fertig: A Glas-Kontextmenü, B Visualizer, C Themes + Einstellungsfenster mit Reitern, D Liquid-Glass-Effekte.
+- Etappe 7 (Extras) läuft: mehrere Bildschirme (gebaut, wartet auf Bestätigung) – ein Dock pro Bildschirm, alle Windows-Taskleisten versteckt, Bildschirmwechsel live. Danach: Extra-Aufgaben des Nutzers.
 - Vorbild fürs Design ist das alte „Glass Dock“ des Nutzers (Musik-Pille links, Dock mit Infobereich, Musik-Modus, Glas-Startmenü, Einstellungen mit Reitern).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
@@ -21,8 +22,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 - Store-Apps (z. B. WhatsApp, Rechner): Icon fehlt (steckt im App-Paket, nicht in der .exe) → Platzhalter-Buchstabe. Anheften startet sie nicht zuverlässig (bräuchten ihre App-ID).
 - Minimierte Store-Apps können als `ApplicationFrameHost.exe` erscheinen.
-- Dock nur auf dem Hauptbildschirm; Bildschirmwechsel/Auflösungsänderung erst nach Neustart.
-- Nur die Taskleiste des Hauptbildschirms wird ersetzt; Win+A / Win+N gehen weiter. Tray: welche Icons direkt im Dock stehen, entscheidet die Windows-Auswahl (Einstellungen › Taskleiste › Andere Taskleistensymbole); Änderungen dort gelten ab dem nächsten Tray-Ereignis.
+- Ein Dock pro Bildschirm kostet je ~110 MB (eigene WebView-Seite) + mehr Grafikspeicher; der Visualizer pulsiert in jedem Dock.
+- Alle Taskleisten werden ersetzt (auch `Shell_SecondaryTrayWnd`); Win+A / Win+N gehen weiter. Tray: welche Icons direkt im Dock stehen, entscheidet die Windows-Auswahl (Einstellungen › Taskleiste › Andere Taskleistensymbole); Änderungen dort gelten ab dem nächsten Tray-Ereignis.
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
 - Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
 - Musik-Modus: Leuchtfarbe kommt vom Cover, nicht live aus dem Video (iframe lässt sich nicht auslesen). Warteschlange und YT-Music-Zeitstempel nur mit der Firefox-Erweiterung. Beim Abspielen der Video-Fassung können die Zeitstempel um das Video-Intro verschoben sein. Karaoke innerhalb einer Zeile ist geschätzt (Zeitstempel gibt es nur pro Zeile). Für Musikvideo-Fassungen hat YT Music oft keine Zeitstempel → lrclib-Text, der verschoben sein kann (im Mini-Player feinjustieren). Die Erweiterung holt die Video-ID vom YT-Music-Player (`playingId.js`), nicht aus der Adresszeile – die hat beim Stöbern keine.
@@ -58,6 +59,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Themes (`theme.rs`, `theme.ts`, getestet): settings.json `theme` = Tönung (#rrggbb), Farbe deckt (CSS `--glass-tint` am Balken, bis ganz deckend), Unschärfe (0 = Acrylic aus; sonst Acrylic + Durchsichtigkeit des ganzen Glas-Fensters per `WS_EX_LAYERED` – Windows kann die Stärke des Weichzeichners selbst nicht ändern), Glanz, Ecken (rund/klein/eckig = DWM-Eckenstufen, nichts anderes, sonst passen Glas und CSS nicht zusammen). `set_theme` prüft (`sanitize`), `glass_theme.rs` setzt Acrylic/Durchsichtigkeit/Ecken am Glas-Fenster, dann Ereignis `theme-changed`; `routes/+layout.svelte` setzt daraus CSS-Variablen in JEDEM Fenster. Vorlagen in `theme.ts`.
 - Liquid-Glass-Effekte (`styles/liquid.css`): nur mit Klasse `liquid` an <html> (Theme `light`, Schalter „Lichteffekte“). Lichtfleck folgt der Maus (`--light-x` direkt am Balken in `onPointerMove`), Glas-Dicke per Innenschatten, Icons federn beim Klick (CSS-Übergang auf dem Bild, nicht auf `.visual` – dessen transform gehört dockMotion). Reines CSS, keine Timer.
 - Einstellungsfenster (`settings_window.rs`, Route `/settings`, `SettingsWindow.svelte` mit Reitern Darstellung/Musik/Dock/Info): Zahnrad im Startmenü. Wird beim Öffnen erzeugt und beim Schließen zerstört (kein RAM, solange zu). Fenster mit WebView NUR in `async`-Befehlen erzeugen – synchron blockiert es unter Windows (weißes Fenster). Schalter über `set_app_setting` mit fester Namensliste; Taskleiste/Platz/Tray gelten nach Neustart.
+- Mehrere Bildschirme (`docks.rs`, `monitors.rs` getestet): Hauptbildschirm = `main` + `glass`, jeder weitere = `dock-N` + `glass-N` (Nummern nie wiederverwenden – ein geschlossenes Fenster belegt seinen Namen noch kurz), gleiche Oberfläche. Befehle der Oberfläche (`set_dock_layout`, `show_thumbnails`, `toggle_start_menu`, `watch_outside_clicks`) wirken auf das aufrufende Dock (`WebviewWindow`-Parameter). Nur `main` ist AppBar. WM_DISPLAYCHANGE/WM_DPICHANGED (Unterklasse an jedem Dock) → Thread `display-watch` sammelt 800 ms → `rearrange`: gleiche Anzahl = nur neu platzieren, sonst Neben-Docks neu bauen; Taskleisten/Arbeitsbereiche, Video-Ebene, Spielmodus nachziehen. Unterklassen nur im Haupt-Thread (`dock_glass::on_main_thread`). Spielmodus pro Bildschirm (`fullscreen.rs` prüft Vordergrund + Fenster in der Mitte jedes Bildschirms → `appbar::set_fullscreen_monitors`); Musikvideo/Mithören hängen nur am Hauptbildschirm. WICHTIG: `listen` in der Oberfläche hört auf JEDES Ziel – `emit_to` an mehrere Docks käme mehrfach an. Deshalb `emit` an alle; der Außenklick trägt den Namen des angeklickten Docks (api.ts filtert). Suche öffnet auf dem Bildschirm mit dem Mauszeiger.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -117,7 +119,10 @@ src-tauri/                   Rust-Kern
   src/window_filter.rs       Regeln: welches Fenster ist eine "App"? (getestet)
   src/app_info.rs            Anzeigename aus der .exe
   src/settings.rs            Einstellungen laden/speichern
-  src/dock_window.rs         Fenster-Stil, Position, Acrylic
+  src/dock_window.rs         ein Dock: Position, Region, Glas unter den Balken, Spielmodus
+  src/dock_glass.rs          Glas-Fenster anlegen, Werkzeugfenster-Stil, Aufgaben im Haupt-Thread
+  src/docks.rs               ein Dock pro Bildschirm, Bildschirmwechsel live
+  src/monitors.rs            Bildschirme auflisten, Arbeitsbereich-Rechnungen (getestet)
   src/icons.rs               Icon aus einer .exe lesen
   src/window_tracker.rs      laufende Apps über SetWinEventHook verfolgen
   src/app_actions.rs         starten, fokussieren, minimieren, beenden, Startmenü

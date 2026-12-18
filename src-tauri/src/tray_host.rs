@@ -21,7 +21,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-use crate::dock_window::DOCK_LABEL;
 use crate::tray_data::{self, TrayIcon, TrayItem, NIF_ICON};
 
 pub const TRAY_EVENT: &str = "tray-changed";
@@ -44,7 +43,7 @@ pub fn start(app: AppHandle) {
         while rx.recv().is_ok() {
             std::thread::sleep(Duration::from_millis(80));
             while rx.try_recv().is_ok() {}
-            if let Err(err) = app.emit_to(DOCK_LABEL, TRAY_EVENT, items()) {
+            if let Err(err) = app.emit(TRAY_EVENT, items()) {
                 log::error!("Tray-Icons melden: {err}");
             }
         }

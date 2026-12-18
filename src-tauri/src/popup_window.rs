@@ -19,7 +19,7 @@ pub struct Popup {
 
 /// Wohin das Fenster beim Öffnen kommt.
 pub enum Placement {
-    /// Waagerecht mittig, im oberen Drittel des Hauptbildschirms.
+    /// Waagerecht mittig, im oberen Drittel des Bildschirms mit dem Mauszeiger.
     Center,
     /// Linke untere Ecke an diesem Bildschirmpunkt (physische Pixel).
     AboveAt { left: i32, bottom: i32 },
@@ -59,23 +59,37 @@ pub fn toggle(app: &AppHandle, popup: &Popup, placement: Placement) -> Result<()
     if just_hidden(popup.label) {
         return Ok(()); // zweiter Klick auf den Knopf = zu lassen
     }
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let position = match placement {
-        Placement::Center => window.primary_monitor().ok().flatten().map(|monitor| {
-            let (size, pos) = (monitor.size(), monitor.position());
-            PhysicalPosition::new(
-                pos.x + ((size.width as f64 - popup.width * scale) / 2.0) as i32,
-                pos.y + (size.height as f64 * 0.22) as i32,
-            )
-        }),
-        Placement::AboveAt { left, bottom } => Some(PhysicalPosition::new(left, bottom - (popup.height * scale) as i32)),
-    };
-    if let Some(position) = position {
-        window.set_position(position).map_err(|e| format!("{} setzen: {e}", popup.title))?;
+    // Zweimal: Landet das Fenster auf einem Bildschirm mit anderer Skalierung, ändert Windows
+    // seine Größe – die Position muss dann mit der neuen Skalierung nachgerechnet werden.
+    for _ in 0..2 {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        if let Some(position) = position_for(app, &window, popup, &placement, scale) {
+            window.set_position(position).map_err(|e| format!("{} setzen: {e}", popup.title))?;
+        }
+        if window.scale_factor().unwrap_or(1.0) == scale {
+            break;
+        }
     }
     window.show().map_err(|e| format!("{} zeigen: {e}", popup.title))?;
     window.set_focus().map_err(|e| format!("{} Fokus: {e}", popup.title))?;
     app.emit_to(popup.label, popup.opened_event, ()).map_err(|e| format!("{} geöffnet melden: {e}", popup.title))
+}
+
+fn position_for(app: &AppHandle, window: &WebviewWindow, popup: &Popup, placement: &Placement, scale: f64) -> Option<PhysicalPosition<i32>> {
+    match *placement {
+        Placement::Center => {
+            let cursor = app.cursor_position().ok();
+            let monitor = cursor
+                .and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten())
+                .or_else(|| window.primary_monitor().ok().flatten())?;
+            let (size, pos) = (monitor.size(), monitor.position());
+            Some(PhysicalPosition::new(
+                pos.x + ((size.width as f64 - popup.width * scale) / 2.0) as i32,
+                pos.y + (size.height as f64 * 0.22) as i32,
+            ))
+        }
+        Placement::AboveAt { left, bottom } => Some(PhysicalPosition::new(left, bottom - (popup.height * scale) as i32)),
+    }
 }
 
 fn just_hidden(label: &str) -> bool {

@@ -4,16 +4,20 @@
 //! wird nur unsichtbar gemacht und der Arbeitsbereich (die Fläche für
 //! maximierte Fenster) vorübergehend angepasst. Nach Neustart/Abmelden ist
 //! alles wieder wie vorher. Dieses Modul nutzen Dock UND Wächter.
+//! Betroffen sind ALLE Taskleisten: die des Hauptbildschirms ("Shell_TrayWnd") und die
+//! der weiteren Bildschirme ("Shell_SecondaryTrayWnd") – dort liegt ja auch ein Dock.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 
 use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetWindowTextW, IsWindowVisible, ShowWindow, SystemParametersInfoW, SPIF_SENDCHANGE, SPI_SETWORKAREA, SW_HIDE, SW_SHOWNA,
+    FindWindowExW, GetWindowRect, GetWindowTextW, IsWindowVisible, ShowWindow, SystemParametersInfoW, SPIF_SENDCHANGE, SPI_SETWORKAREA, SW_HIDE, SW_SHOWNA,
 };
 use windows::core::{w, PCWSTR};
+
+use crate::monitors;
 
 /// Ersetzt Prisma gerade die Taskleiste?
 static REPLACING: AtomicBool = AtomicBool::new(false);
@@ -34,9 +38,25 @@ pub fn is_replacing() -> bool {
 /// Titel unseres eigenen „Shell_TrayWnd“ (tray_host.rs) – daran erkennen wir es.
 pub const OWN_TRAY_TITLE: &str = "Prisma Tray";
 
-/// Taskleiste des Hauptbildschirms (die Nebenbildschirme behalten ihre).
+/// Taskleiste des Hauptbildschirms.
 fn tray_window() -> Option<HWND> {
     explorer_tray()
+}
+
+/// Taskleisten der weiteren Bildschirme.
+fn secondary_trays() -> Vec<HWND> {
+    let mut found = Vec::new();
+    let mut after: Option<HWND> = None;
+    for _ in 0..16 {
+        // SAFETY: sucht nur nach Fenstern.
+        let Ok(hwnd) = (unsafe { FindWindowExW(None, after, w!("Shell_SecondaryTrayWnd"), PCWSTR::null()) }) else { break };
+        if hwnd.0.is_null() {
+            break;
+        }
+        found.push(hwnd);
+        after = Some(hwnd);
+    }
+    found
 }
 
 /// Das „Shell_TrayWnd“ des Explorers – nicht unser gleichnamiges Tray-Fenster.
@@ -96,10 +116,29 @@ pub fn apply() -> Result<bool, String> {
             }
         }
     }
+    for tray in secondary_trays() {
+        // SAFETY: Fenster der Taskleiste nur verstecken.
+        unsafe {
+            if IsWindowVisible(tray).as_bool() {
+                was_visible = true;
+                let _ = ShowWindow(tray, SW_HIDE);
+            }
+        }
+    }
+    let reserve = RESERVED_PX.load(Ordering::SeqCst);
     let (monitor, work) = primary_monitor()?;
-    let target = RECT { bottom: monitor.bottom - RESERVED_PX.load(Ordering::SeqCst), ..monitor };
+    let target = monitors::reserved_area(&monitor, reserve);
     if work != target {
         set_work_area(&target)?;
+    }
+    // Weitere Bildschirme: ganzer Bildschirm (bzw. Platz fürs Dock, skaliert wie dort üblich).
+    let list = monitors::all();
+    let primary_scale = list.first().map_or(1.0, |m| m.scale);
+    for m in list.iter().filter(|m| !m.primary) {
+        let target = monitors::reserved_area(&m.rect, (reserve as f64 * m.scale / primary_scale).round() as i32);
+        if m.work != target {
+            set_work_area(&target)?;
+        }
     }
     Ok(was_visible)
 }
@@ -114,6 +153,7 @@ pub fn restore() -> Result<(), String> {
             let _ = ShowWindow(tray, SW_SHOWNA);
         }
     }
+    restore_secondary();
     // Nur ändern, wenn nötig: jede Änderung lässt Windows Fenster neu anordnen.
     let (_, work) = primary_monitor()?;
     let default = default_work_area()?;
@@ -123,9 +163,36 @@ pub fn restore() -> Result<(), String> {
     Ok(())
 }
 
+/// Taskleisten der weiteren Bildschirme zeigen und dort den Arbeitsbereich zurücksetzen.
+/// Fehler nur loggen: die anderen Bildschirme sollen trotzdem drankommen.
+fn restore_secondary() {
+    let autohide = is_autohide();
+    let list = monitors::all();
+    for tray in secondary_trays() {
+        let mut bar = RECT::default();
+        // SAFETY: Taskleiste zeigen (ohne Aktivieren), Position und Bildschirm lesen.
+        let (monitor, rect_ok) = unsafe {
+            let _ = ShowWindow(tray, SW_SHOWNA);
+            (MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST).0 as isize, GetWindowRect(tray, &mut bar).is_ok())
+        };
+        let Some(m) = list.iter().find(|m| m.handle == monitor) else { continue };
+        let default = if autohide || !rect_ok { m.rect } else { monitors::work_without_bar(&m.rect, &bar) };
+        if m.work != default && let Err(err) = set_work_area(&default) {
+            log::error!("Arbeitsbereich Bildschirm x={}: {err}", m.rect.left);
+        }
+    }
+}
+
+/// Blendet sich die Taskleiste selbst aus („automatisch ausblenden“)? Gilt für alle Bildschirme.
+fn is_autohide() -> bool {
+    let mut data = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, ..Default::default() };
+    // SAFETY: `data` hat die richtige Größe eingetragen.
+    unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data) as u32 & ABS_AUTOHIDE != 0 }
+}
+
 /// Wird vom Fenster-Tracker gerufen, wenn irgendein Fenster sichtbar wird.
 pub fn on_window_shown(hwnd: HWND) {
-    if is_replacing() && tray_window() == Some(hwnd) {
+    if is_replacing() && (tray_window() == Some(hwnd) || secondary_trays().contains(&hwnd)) {
         match apply() {
             Ok(true) => {
                 // Bei "automatisch ausblenden" zeigt Windows sie regelmäßig wieder –
@@ -146,12 +213,12 @@ pub fn on_window_shown(hwnd: HWND) {
 /// Arbeitsbereich, wie Windows ihn mit sichtbarer Taskleiste hätte.
 fn default_work_area() -> Result<RECT, String> {
     let (monitor, _) = primary_monitor()?;
+    if is_autohide() {
+        return Ok(monitor); // Taskleiste blendet sich selbst aus → ganzer Bildschirm
+    }
     let mut data = APPBARDATA { cbSize: std::mem::size_of::<APPBARDATA>() as u32, ..Default::default() };
     // SAFETY: `data` hat die richtige Größe eingetragen.
     unsafe {
-        if SHAppBarMessage(ABM_GETSTATE, &mut data) as u32 & ABS_AUTOHIDE != 0 {
-            return Ok(monitor); // Taskleiste blendet sich selbst aus → ganzer Bildschirm
-        }
         if SHAppBarMessage(ABM_GETTASKBARPOS, &mut data) == 0 {
             return Err("Position der Taskleiste unbekannt".into());
         }

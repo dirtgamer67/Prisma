@@ -3,6 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type { Theme } from "./theme";
 import type {
@@ -164,8 +165,13 @@ export function onTrayChanged(callback: (items: TrayItem[]) => void): Promise<Un
 }
 /** Klicks außerhalb des Docks melden lassen (nur solange ein Panel offen ist). */
 export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
+/** Klick neben dieses Dock. Das Ereignis geht an alle Docks (eins pro Bildschirm), mit dem
+ *  Namen des Docks, auf das geklickt wurde – Klicks auf das eigene Dock zählen nicht. */
 export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {
-  return listen("outside-click", () => callback());
+  const own = getCurrentWebviewWindow().label;
+  return listen<string | null>("outside-click", (event) => {
+    if (event.payload !== own) callback();
+  });
 }
 
 // --- Schnellsuche (Etappe 5, Teil B) ---

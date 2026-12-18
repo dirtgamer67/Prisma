@@ -2,7 +2,7 @@
 //! Jeder Fehler wird geloggt UND an die Oberfläche zurückgegeben.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::thumbnails::{self, ThumbRect, WindowPreview};
 use crate::dock_window::{self, BarRect};
@@ -91,8 +91,8 @@ pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedA
 }
 
 #[tauri::command]
-pub fn set_dock_layout(app: AppHandle, bar: BarRect, expanded: bool, panels: Vec<BarRect>) -> Result<(), String> {
-    logged(dock_window::update_layout(&app, bar, expanded, panels))
+pub fn set_dock_layout(app: AppHandle, window: WebviewWindow, bar: BarRect, expanded: bool, panels: Vec<BarRect>) -> Result<(), String> {
+    logged(dock_window::update_layout(&app, &window, bar, expanded, panels))
 }
 
 /// Titel und Größen der Fenster für die Vorschau.
@@ -103,12 +103,12 @@ pub fn describe_windows(windows: Vec<isize>) -> Vec<WindowPreview> {
 
 /// Live-Miniaturen an diese Stellen legen (leere Liste = alle weg).
 #[tauri::command]
-pub fn show_thumbnails(app: AppHandle, rects: Vec<ThumbRect>) -> Result<(), String> {
+pub fn show_thumbnails(window: WebviewWindow, rects: Vec<ThumbRect>) -> Result<(), String> {
     if rects.is_empty() {
         thumbnails::hide_all();
         return Ok(());
     }
-    logged(dock_window::show_thumbnails(&app, &rects))
+    logged(dock_window::show_thumbnails(&window, &rects))
 }
 
 /// Ein einzelnes Fenster nach vorne holen (Klick auf eine Miniatur).

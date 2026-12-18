@@ -94,14 +94,12 @@ fn run(app: &AppHandle, sender: SyncSender<Message>, receiver: Receiver<Message>
     for message in receiver {
         match message {
             Message::Levels(levels) => {
-                let targets = [
-                    (SCENE.load(Ordering::SeqCst), crate::wallpaper::VIDEO_LABEL),
-                    (dock_wants(), crate::dock_window::DOCK_LABEL),
-                ];
-                for (_, label) in targets.into_iter().filter(|(wanted, _)| *wanted) {
-                    if let Err(err) = app.emit_to(label, LEVELS_EVENT, levels) {
-                        log::warn!("Musik-Pegel senden: {err}");
-                    }
+                // Ein Ereignis an alle: `listen` in der Oberfläche hört ohnehin auf jedes Ziel
+                // (emit_to an mehrere Fenster käme in jedem Fenster mehrfach an).
+                if (SCENE.load(Ordering::SeqCst) || dock_wants())
+                    && let Err(err) = app.emit(LEVELS_EVENT, levels)
+                {
+                    log::warn!("Musik-Pegel senden: {err}");
                 }
             }
             Message::Stop => break,

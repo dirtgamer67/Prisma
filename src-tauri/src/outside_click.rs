@@ -1,9 +1,11 @@
 //! Klick außerhalb des Docks erkennen (Kontrollzentrum soll dann zugehen).
 //! Klicks auf andere Fenster bekommt das Dock nicht mit – deshalb ein Maus-Haken
-//! (`WH_MOUSE_LL`). Er läuft NUR, solange ein Panel offen ist, in einem eigenen Thread
-//! mit Nachrichtenschleife (Windows ruft uns bei jedem Mausereignis auf, kein Polling).
+//! (`WH_MOUSE_LL`). Er läuft NUR, solange in einem Dock ein Panel offen ist, in einem eigenen
+//! Thread mit Nachrichtenschleife (Windows ruft uns bei jedem Mausereignis auf, kein Polling).
+//!
+//! Das Ereignis geht an alle Docks, mit dem Namen des Docks, auf das geklickt wurde
+//! (oder `null`). Jedes Dock schließt seine Panels, wenn der Klick nicht ihm galt.
 
-use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{mpsc, Mutex, OnceLock};
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -15,25 +17,30 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_QUIT, WM_RBUTTONDOWN,
 };
 
-use crate::dock_window::DOCK_LABEL;
-
 pub const OUTSIDE_CLICK_EVENT: &str = "outside-click";
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
-static DOCK_HWND: AtomicIsize = AtomicIsize::new(0);
+/// Alle Dock-Fenster: (Handle, Name).
+static DOCK_WINDOWS: Mutex<Vec<(isize, String)>> = Mutex::new(Vec::new());
+/// Docks, in denen gerade ein Panel offen ist.
+static WATCHING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Thread-ID des laufenden Hakens (None = aus).
 static WATCHER: Mutex<Option<u32>> = Mutex::new(None);
 
-/// Haken ein- oder ausschalten. Mehrfaches Einschalten ist harmlos.
-pub fn set_watching(app: &AppHandle, on: bool) -> Result<(), String> {
-    let mut watcher = WATCHER.lock().map_err(|_| "Klick-Wächter: Sperre kaputt".to_string())?;
+/// Dock `label` braucht den Haken (Panel offen) oder nicht mehr. Er läuft, solange
+/// mindestens ein Dock ihn braucht. Mehrfaches Einschalten ist harmlos.
+pub fn set_watching(app: &AppHandle, label: &str, on: bool) -> Result<(), String> {
+    let mut watching = WATCHING.lock().map_err(|_| "Klick-Wächter: Sperre kaputt".to_string())?;
+    watching.retain(|l| l != label);
     if on {
+        watching.push(label.to_string());
+        remember_docks(app);
+    }
+    let mut watcher = WATCHER.lock().map_err(|_| "Klick-Wächter: Sperre kaputt".to_string())?;
+    if !watching.is_empty() {
         if watcher.is_some() {
             return Ok(());
         }
-        let dock = app.get_webview_window(DOCK_LABEL).ok_or("Dock-Fenster fehlt")?;
-        let hwnd = dock.hwnd().map_err(|e| format!("Dock-Fenster: {e}"))?;
-        DOCK_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
         let _ = APP.set(app.clone());
         let (tx, rx) = mpsc::channel();
         std::thread::Builder::new()
@@ -75,21 +82,36 @@ fn run(started: mpsc::Sender<Result<u32, String>>) {
 
 unsafe extern "system" fn on_mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let button = matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN);
-    // SAFETY: Bei WH_MOUSE_LL zeigt lparam auf ein MSLLHOOKSTRUCT (gültig während des Aufrufs).
-    let outside = code >= 0 && button && !hits_dock(unsafe { (*(lparam.0 as *const MSLLHOOKSTRUCT)).pt });
-    if let (true, Some(app)) = (outside, APP.get())
-        && let Err(err) = app.emit_to(DOCK_LABEL, OUTSIDE_CLICK_EVENT, ())
-    {
-        log::error!("Klick außerhalb nicht gemeldet: {err}");
+    if code >= 0 && button && let Some(app) = APP.get() {
+        // SAFETY: Bei WH_MOUSE_LL zeigt lparam auf ein MSLLHOOKSTRUCT (gültig während des Aufrufs).
+        let clicked = dock_at(unsafe { (*(lparam.0 as *const MSLLHOOKSTRUCT)).pt });
+        if let Err(err) = app.emit(OUTSIDE_CLICK_EVENT, clicked) {
+            log::error!("Klick außerhalb nicht gemeldet: {err}");
+        }
     }
     // SAFETY: Ereignis immer weiterreichen – der Klick soll ganz normal ankommen.
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
-/// Liegt der Punkt auf dem sichtbaren Dock? Außerhalb der Fensterregion liefert
+/// Alle Dock-Fenster merken (es können Bildschirme dazugekommen sein).
+fn remember_docks(app: &AppHandle) {
+    let docks: Vec<(isize, String)> = crate::docks::labels()
+        .into_iter()
+        .filter_map(|label| {
+            let hwnd = app.get_webview_window(&label)?.hwnd().ok()?;
+            Some((hwnd.0 as isize, label))
+        })
+        .collect();
+    if let Ok(mut list) = DOCK_WINDOWS.lock() {
+        *list = docks;
+    }
+}
+
+/// Auf welchem sichtbaren Dock liegt der Punkt? Außerhalb der Fensterregion liefert
 /// WindowFromPoint das Fenster dahinter – durchsichtige Stellen zählen also nicht.
-fn hits_dock(point: POINT) -> bool {
+fn dock_at(point: POINT) -> Option<String> {
     // SAFETY: reine Abfragen ohne Zeiger.
     let root = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
-    root == HWND(DOCK_HWND.load(Ordering::Relaxed) as *mut _)
+    let list = DOCK_WINDOWS.lock().ok()?;
+    list.iter().find(|(hwnd, _)| HWND(*hwnd as *mut _) == root).map(|(_, label)| label.clone())
 }

@@ -9,7 +9,7 @@
 //! Angemeldet wird das Dock-Fenster (es bewegt sich nie, nur seine Region ändert sich).
 //! Platz wird nur reserviert, wenn "reserveDockSpace" an ist.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
 use tauri::{AppHandle, Emitter};
@@ -30,13 +30,16 @@ use crate::{taskbar, win32};
 static APPBAR_HWND: AtomicIsize = AtomicIsize::new(0);
 /// Nachrichtennummer, unter der Windows uns AppBar-Neuigkeiten schickt.
 static CALLBACK_MSG: AtomicU32 = AtomicU32::new(0);
-/// Läuft gerade eine Vollbild-App?
+/// Läuft auf dem Hauptbildschirm gerade eine Vollbild-App? (Musikvideo, Visualizer)
 static FULLSCREEN: AtomicBool = AtomicBool::new(false);
+/// Bildschirme (HMONITOR) mit Vollbild-App – deren Docks sind versteckt.
+static HIDDEN_MONITORS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 /// Zugriff auf die Tauri-Fenster, um sie im Spielmodus zu verstecken.
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
-pub fn is_fullscreen() -> bool {
-    FULLSCREEN.load(Ordering::SeqCst)
+/// Ist das Dock auf diesem Bildschirm wegen einer Vollbild-App versteckt?
+pub fn is_monitor_hidden(monitor: isize) -> bool {
+    HIDDEN_MONITORS.lock().map(|list| list.contains(&monitor)).unwrap_or(false)
 }
 
 /// Meldet `hwnd` als AppBar am unteren Rand an und reserviert `height_px` Pixel.
@@ -108,25 +111,32 @@ pub fn handle_message(msg: u32, wparam: WPARAM, _lparam: LPARAM) -> bool {
     true
 }
 
-/// Spielmodus: Dock verstecken, solange eine Vollbild-App läuft.
-pub fn set_fullscreen(active: bool) {
-    if FULLSCREEN.swap(active, Ordering::SeqCst) == active {
-        return;
-    }
-    if active {
+/// Spielmodus pro Bildschirm: Docks auf `monitors` (sortiert) verstecken, die anderen zeigen.
+pub fn set_fullscreen_monitors(monitors: Vec<isize>) {
+    let previous = match HIDDEN_MONITORS.lock() {
+        Ok(mut list) if *list != monitors => std::mem::replace(&mut *list, monitors.clone()),
+        _ => return, // unverändert (oder Sperre kaputt)
+    };
+    if monitors.iter().any(|m| !previous.contains(m)) {
         crate::thumbnails::hide_all();
     }
-    log::info!("{}", if active { "Vollbild-App erkannt – Dock versteckt" } else { "Vollbild beendet – Dock wieder da" });
+    log::info!("Spielmodus: Vollbild-App auf {} Bildschirm(en)", monitors.len());
+    let Some(app) = APP.get() else { return };
     // Über Tauri verstecken/zeigen – an Tauri vorbei (ShowWindow) merkt es sich den
     // Zustand nicht und lässt die Fenster danach nicht wieder erscheinen.
-    if let Some(app) = APP.get() {
-        if let Err(err) = crate::dock_window::set_visible(app, !active) {
-            log::error!("Spielmodus: {err}");
+    for label in crate::docks::labels() {
+        if let Err(err) = crate::dock_window::set_visible(app, &label, !crate::docks::is_hidden(&label)) {
+            log::error!("Spielmodus ({label}): {err}");
         }
-        // Oberfläche soll Hover/Vergrößerung zurücksetzen (die Maus ist inzwischen woanders).
-        if let Err(err) = app.emit(DOCK_RESET_EVENT, ()) {
-            log::warn!("Dock-Zurücksetzen nicht gesendet: {err}");
-        }
+    }
+    // Oberfläche soll Hover/Vergrößerung zurücksetzen (die Maus ist inzwischen woanders).
+    if let Err(err) = app.emit(DOCK_RESET_EVENT, ()) {
+        log::warn!("Dock-Zurücksetzen nicht gesendet: {err}");
+    }
+    // Musikvideo und Mithören hängen nur am Hauptbildschirm.
+    let primary = crate::monitors::all().first().map(|m| m.handle);
+    let active = primary.is_some_and(|p| monitors.contains(&p));
+    if FULLSCREEN.swap(active, Ordering::SeqCst) != active {
         crate::audio_capture::set_game_mode(app, active);
         if let Err(err) = app.emit(GAME_MODE_EVENT, active) {
             log::warn!("Spielmodus-Ereignis nicht gesendet: {err}");

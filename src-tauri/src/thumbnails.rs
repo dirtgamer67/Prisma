@@ -6,6 +6,7 @@
 //! den Rahmen drumherum und meldet, wohin die Miniaturen gehören.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,8 @@ pub struct ThumbRect {
 
 /// Angemeldete Miniaturen: Quellfenster → DWM-Handle.
 static THUMBS: Mutex<Option<HashMap<isize, isize>>> = Mutex::new(None);
+/// Dock-Fenster, in dem die Miniaturen gerade liegen.
+static DEST: AtomicIsize = AtomicIsize::new(0);
 
 /// Titel und Größe der Fenster (minimierte: Größe vor dem Minimieren).
 pub fn describe(windows: &[isize]) -> Vec<WindowPreview> {
@@ -56,6 +59,12 @@ pub fn describe(windows: &[isize]) -> Vec<WindowPreview> {
 pub fn show(dock: HWND, scale: f64, rects: &[ThumbRect]) -> Result<(), String> {
     let mut guard = THUMBS.lock().map_err(|_| "Miniaturen gesperrt".to_string())?;
     let thumbs = guard.get_or_insert_with(HashMap::new);
+    // Miniaturen gehören zu einem Dock-Fenster: Vorschau jetzt in einem anderen Dock → alte weg.
+    if DEST.swap(win32::to_raw(dock), Ordering::Relaxed) != win32::to_raw(dock) {
+        for (_, thumb) in thumbs.drain() {
+            unregister(thumb);
+        }
+    }
 
     let wanted: Vec<isize> = rects.iter().map(|r| r.hwnd).collect();
     thumbs.retain(|source, thumb| {

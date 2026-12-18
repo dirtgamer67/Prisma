@@ -1,9 +1,8 @@
 //! Glas-Startmenü (Etappe 5, Teil C): eigenes Fenster (Route `/start`) über dem Start-Knopf.
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, WebviewWindow};
 
-use crate::dock_window::DOCK_LABEL;
 use crate::popup_window::{self, Placement, Popup};
 
 pub const START: Popup = Popup {
@@ -25,13 +24,13 @@ pub struct Anchor {
 }
 
 #[tauri::command]
-pub fn toggle_start_menu(app: AppHandle, anchor: Anchor) -> Result<(), String> {
-    let placement = placement(&app, &anchor)?;
+pub fn toggle_start_menu(app: AppHandle, window: WebviewWindow, anchor: Anchor) -> Result<(), String> {
+    let placement = placement(&window, &anchor)?;
     popup_window::toggle(&app, &START, placement).inspect_err(|e| log::error!("{e}"))
 }
 
-fn placement(app: &AppHandle, anchor: &Anchor) -> Result<Placement, String> {
-    let dock = app.get_webview_window(DOCK_LABEL).ok_or("Dock-Fenster fehlt")?;
+/// Über dem Balken des Docks, in dem geklickt wurde (jeder Bildschirm hat eins).
+fn placement(dock: &WebviewWindow, anchor: &Anchor) -> Result<Placement, String> {
     let origin = dock.inner_position().map_err(|e| format!("Dock-Position: {e}"))?;
     let scale = dock.scale_factor().unwrap_or(1.0);
     Ok(Placement::AboveAt {

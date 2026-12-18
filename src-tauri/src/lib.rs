@@ -11,7 +11,9 @@ mod audio_volume;
 mod audio_watch;
 mod commands;
 mod control_commands;
+mod dock_glass;
 mod dock_window;
+mod docks;
 mod fullscreen;
 mod glass_theme;
 pub mod guard;
@@ -31,6 +33,7 @@ mod search_window;
 mod lyrics;
 mod lyrics_offset;
 mod media;
+mod monitors;
 mod media_info;
 mod media_merge;
 mod menu_commands;
@@ -144,7 +147,7 @@ pub fn run() {
                 // Erst das Sicherheitsnetz, dann die Taskleiste verstecken.
                 guard::start();
             }
-            dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
+            docks::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             // Tray-Icons nur, wenn wir die Taskleiste ersetzen (sonst zeigt Windows sie ja selbst).
             crate::audio_capture::set_dock_enabled(app.handle(), visualizer);
