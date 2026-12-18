@@ -26,6 +26,12 @@ pub struct ExtensionTrack {
     /// Passendes Musikvideo (die Erweiterung sucht es bei YT Music), sonst None.
     #[serde(default)]
     pub music_video_id: Option<String>,
+    /// Zufallsmix an (Attribut `shuffle-on` der YT-Music-Leiste).
+    #[serde(default)]
+    pub shuffle: Option<bool>,
+    /// Wiederholen-Modus der YT-Music-Leiste: "NONE", "ALL" oder "ONE".
+    #[serde(default)]
+    pub repeat: Option<String>,
     /// Position in ms zum Zeitpunkt `sent_at_ms`.
     pub position_ms: f64,
     pub duration_ms: Option<f64>,
@@ -60,6 +66,8 @@ pub fn merge(windows: Option<MediaInfo>, extension: Option<&ExtensionTrack>) -> 
         cover,
         video_id: ext.video_id.clone(),
         music_video_id: ext.music_video_id.clone(),
+        shuffle: ext.shuffle,
+        repeat: ext.repeat.clone().filter(|mode| matches!(mode.as_str(), "NONE" | "ALL" | "ONE")),
     })
 }
 
@@ -83,7 +91,9 @@ pub fn is_significant(previous: Option<&MediaInfo>, next: Option<&MediaInfo>) ->
         && a.can_previous == b.can_previous
         && a.cover == b.cover
         && a.video_id == b.video_id
-        && a.music_video_id == b.music_video_id;
+        && a.music_video_id == b.music_video_id
+        && a.shuffle == b.shuffle
+        && a.repeat == b.repeat;
     if !same_details {
         return true;
     }
@@ -122,6 +132,8 @@ mod tests {
             album: String::new(),
             video_id: Some("abc".into()),
             music_video_id: Some("mv1".into()),
+            shuffle: Some(true),
+            repeat: Some("ALL".into()),
             position_ms: 12_345.6,
             duration_ms: Some(200_000.0),
             paused,
@@ -138,6 +150,20 @@ mod tests {
         assert_eq!(merged.video_id.as_deref(), Some("abc"));
         assert_eq!(merged.music_video_id.as_deref(), Some("mv1"));
         assert!(merged.cover.is_some());
+    }
+
+    #[test]
+    fn shuffle_and_repeat_come_from_the_extension() {
+        let merged = merge(None, Some(&ext("Lied", false))).unwrap();
+        assert_eq!(merged.shuffle, Some(true));
+        assert_eq!(merged.repeat.as_deref(), Some("ALL"));
+        let mut odd = ext("Lied", false);
+        odd.repeat = Some("<script>".into());
+        assert_eq!(merge(None, Some(&odd)).unwrap().repeat, None);
+        // Umschalten muss bei der Oberfläche ankommen.
+        let mut toggled = merged.clone();
+        toggled.shuffle = Some(false);
+        assert!(is_significant(Some(&merged), Some(&toggled)));
     }
 
     #[test]

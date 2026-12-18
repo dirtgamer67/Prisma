@@ -68,9 +68,13 @@ function report() {
     extrasVideoId = videoId;
     lookUpExtras(videoId);
   }
+  const bar = document.querySelector("ytmusic-player-bar");
   send({
     type: "state",
     ...meta,
+    // Zufallsmix/Wiederholen stehen als Attribute an der Player-Leiste.
+    shuffle: bar ? bar.hasAttribute("shuffle-on") : null,
+    repeat: bar?.getAttribute("repeat-mode") ?? null,
     videoId,
     musicVideoId: musicVideos.get(videoId) ?? null,
     // Position und Uhrzeit im selben Moment messen – das Dock rechnet damit weiter.
@@ -259,7 +263,7 @@ function tick() {
   timer = setTimeout(tick, video && !video.paused ? PLAYING_INTERVAL_MS : PAUSED_INTERVAL_MS);
 }
 
-/** Befehle vom Dock: Play/Pause, weiter, zurück – über die Knöpfe von YT Music. */
+/** Befehle vom Dock: Play/Pause, weiter, zurück, Zufall, Wiederholen – über die Knöpfe von YT Music. */
 function onCommand(message) {
   if (!message || message.type !== "control") return;
   const button = (name) => document.querySelector(`ytmusic-player-bar .${name}, ytmusic-player-bar #${name}`);
@@ -277,7 +281,14 @@ function onCommand(message) {
     case "previous":
       button("previous-button")?.click();
       break;
+    case "shuffle":
+      button("shuffle")?.click();
+      break;
+    case "repeat":
+      button("repeat")?.click(); // schaltet weiter: aus → alle → eins → aus
+      break;
   }
+  setTimeout(tick, 150); // neuen Zustand (z. B. Wiederholen) gleich melden
 }
 
 // Medien-Ereignisse steigen nicht auf – deshalb in der Capture-Phase am Dokument lauschen.

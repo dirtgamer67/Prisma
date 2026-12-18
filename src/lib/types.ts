@@ -72,11 +72,16 @@ export interface MediaInfo {
   cover: string | null;
   /** YouTube-Video-ID (nur über die Firefox-Erweiterung). */
   videoId: string | null;
+  /** Zufallsmix an? null = unbekannt (nicht schaltbar). */
+  shuffle: boolean | null;
+  /** Wiederholen-Modus; null = unbekannt (nicht schaltbar). */
+  repeat: "NONE" | "ALL" | "ONE" | null;
   /** Passendes Musikvideo, falls die Erweiterung eins gefunden hat. */
   musicVideoId: string | null;
 }
 
-export type MediaAction = "toggle" | "next" | "previous";
+/** "shuffle"/"repeat" gehen nur über die Firefox-Erweiterung (siehe MediaInfo.shuffle). */
+export type MediaAction = "toggle" | "next" | "previous" | "shuffle" | "repeat";
 
 /** Ein Lied der YT-Music-Warteschlange (siehe src-tauri/src/queue.rs). */
 export interface QueueItem {

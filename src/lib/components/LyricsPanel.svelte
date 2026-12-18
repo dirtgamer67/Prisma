@@ -8,11 +8,13 @@
     now: NowPlaying;
     /** Mitte des Widgets (Fenster-Koordinaten) – darüber steht das Fenster. */
     anchorX: number;
+    /** Abstand zum unteren Fensterrand (px) – höher, wenn der Mini-Player darunter liegt. */
+    bottom?: number;
     element?: HTMLDivElement;
     onlayout: () => void;
     onclose: () => void;
   }
-  let { now, anchorX, element = $bindable(), onlayout, onclose }: Props = $props();
+  let { now, anchorX, bottom = 80, element = $bindable(), onlayout, onclose }: Props = $props();
 
   const WIDTH = 340;
   const MARGIN = 8;
@@ -53,6 +55,8 @@
   onanimationend={(event) => event.target === element && onlayout()}
   style:left="{left}px"
   style:width="{WIDTH}px"
+  style:bottom="{bottom}px"
+  style:max-height="min(320px, calc(100vh - {bottom + 8}px))"
   style:--accent={accentCss(now.accent)}
 >
   <header>
@@ -103,10 +107,8 @@
 <style>
   .lyrics-panel {
     position: fixed;
-    bottom: 80px;
     display: flex;
     flex-direction: column;
-    max-height: 320px;
     border-radius: 14px;
     overflow: hidden;
     color: #fff;

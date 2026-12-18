@@ -36,6 +36,10 @@ pub struct MediaInfo {
     pub video_id: Option<String>,
     /// Musikvideo zum Lied (YouTube-ID), falls die Erweiterung eins gefunden hat.
     pub music_video_id: Option<String>,
+    /// Zufallsmix an? None = unbekannt (nur die Erweiterung kann das melden und schalten).
+    pub shuffle: Option<bool>,
+    /// Wiederholen: "NONE", "ALL" oder "ONE"; None = unbekannt.
+    pub repeat: Option<String>,
 }
 
 /// Titel, Status und Zeitleiste lesen (ohne Cover – das ist teurer und ändert sich selten).
@@ -63,6 +67,8 @@ pub fn read(session: &Session) -> windows::core::Result<MediaInfo> {
         cover: None,
         video_id: None,
         music_video_id: None,
+        shuffle: None,
+        repeat: None,
     })
 }
 

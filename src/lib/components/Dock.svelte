@@ -7,11 +7,13 @@
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
   import { createNowPlaying } from "../nowPlaying.svelte";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
+  import { createVideoSwitch } from "../videoSwitch.svelte";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
   import LyricsPanel from "./LyricsPanel.svelte";
+  import MiniPlayer from "./MiniPlayer.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
 
@@ -86,9 +88,21 @@
   let lyricsElement = $state<HTMLDivElement>();
   let mediaElement = $state<HTMLElement>();
 
-  function toggleLyrics() {
+  // Mini-Player über dem Dock: nur im Musik-Modus; „ד blendet ihn bis zum nächsten Lied aus.
+  const musicMode = createVideoSwitch();
+  let miniClosed = $state(false);
+  let miniElement = $state<HTMLDivElement>();
+  const showMini = $derived(now.media !== null && musicMode.enabled && !miniClosed && !previewItem);
+  let miniSong: string | undefined;
+  $effect(() => {
+    const song = now.media?.title;
+    if (song !== miniSong) miniClosed = false;
+    miniSong = song;
+  });
+
+  function toggleLyrics(fromMini = false) {
     if (lyricsOpen) return closeLyrics();
-    const rect = mediaElement?.getBoundingClientRect();
+    const rect = (fromMini ? miniElement : mediaElement)?.getBoundingClientRect();
     lyricsAnchor = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     lyricsOpen = true; // das Panel meldet sich nach dem Zeichnen selbst (onlayout)
   }
@@ -126,7 +140,11 @@
 
   /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Songtext). */
   function panelRects(): BarRect[] {
-    const open = [previewItem ? previewElement : undefined, lyricsOpen ? lyricsElement : undefined];
+    const open = [
+      previewItem ? previewElement : undefined,
+      lyricsOpen ? lyricsElement : undefined,
+      showMini ? miniElement : undefined,
+    ];
     return open
       .filter((el): el is HTMLDivElement => el !== undefined)
       .map((el) => el.getBoundingClientRect())
@@ -276,7 +294,26 @@
 {/if}
 
 {#if lyricsOpen}
-  <LyricsPanel {now} anchorX={lyricsAnchor} bind:element={lyricsElement} onlayout={sendLayout} onclose={closeLyrics} />
+  <LyricsPanel
+    {now}
+    anchorX={lyricsAnchor}
+    bottom={showMini ? 156 : 80}
+    bind:element={lyricsElement}
+    onlayout={sendLayout}
+    onclose={closeLyrics}
+  />
+{/if}
+
+{#if showMini}
+  <MiniPlayer
+    {now}
+    {musicMode}
+    {lyricsOpen}
+    bind:element={miniElement}
+    onlayout={sendLayout}
+    ontogglelyrics={() => toggleLyrics(true)}
+    onclose={() => (miniClosed = true)}
+  />
 {/if}
 
 <div class="dock">
@@ -314,7 +351,7 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget {now} {lyricsOpen} bind:element={mediaElement} ontogglelyrics={toggleLyrics} />
+      <MediaWidget {now} {lyricsOpen} bind:element={mediaElement} ontogglelyrics={() => toggleLyrics()} />
       <Clock />
     </span>
   </div>
