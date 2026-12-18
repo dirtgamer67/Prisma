@@ -105,3 +105,32 @@ export interface Lyrics {
   /** Woher der Text stammt, z. B. "lrclib.net" oder "YouTube Music". */
   source: string;
 }
+
+/** Gesamtlautstärke des Standard-Ausgabegeräts (Kontrollzentrum). */
+export interface MasterVolume {
+  /** 0 bis 1 */
+  volume: number;
+  muted: boolean;
+}
+
+/** Lautstärke einer App (alle ihre Ton-Sitzungen zusammen). */
+export interface AppVolume {
+  id: string;
+  name: string;
+  /** Pfad der .exe für das Icon; null bei Systemklängen. */
+  path: string | null;
+  volume: number;
+  muted: boolean;
+}
+
+export interface NetworkState {
+  kind: "wlan" | "ethernet" | "mobile" | "none";
+  /** WLAN-Name */
+  name: string | null;
+  /** Signalbalken 0–5 */
+  signal: number | null;
+  internet: boolean;
+  /** WLAN-Funk an? null = kein Adapter */
+  wifiOn: boolean | null;
+  bluetoothOn: boolean | null;
+}

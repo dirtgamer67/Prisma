@@ -6,12 +6,17 @@ mod bridge;
 mod appbar;
 mod audio_capture;
 mod audio_meter;
+mod audio_sessions;
+mod audio_volume;
+mod audio_watch;
 mod commands;
+mod control_commands;
 mod dock_window;
 mod fullscreen;
 pub mod guard;
 mod icons;
 mod logging;
+mod network;
 mod lyrics;
 mod lyrics_offset;
 mod media;
@@ -73,6 +78,13 @@ pub fn run() {
             commands::get_lyrics_offsets,
             commands::set_lyrics_offset,
             commands::get_queue,
+            control_commands::get_master_volume,
+            control_commands::set_master_volume,
+            control_commands::get_app_volumes,
+            control_commands::set_app_volume,
+            control_commands::get_network_state,
+            control_commands::set_radio,
+            control_commands::open_settings,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -93,6 +105,8 @@ pub fn run() {
             window_tracker::start(app.handle().clone(), running.clone());
             queue::init(app.handle().clone()); // vor der Brücke (startet mit media)
             media::start(app.handle().clone());
+            audio_watch::start(app.handle().clone());
+            network::start(app.handle().clone());
             // Immer anlegen (unsichtbar, kostet kaum etwas): der Knopf im Widget
             // schaltet das Video dann ohne Neustart ein und aus.
             // Ohne Video-Ebene läuft das Dock trotzdem – nur loggen.

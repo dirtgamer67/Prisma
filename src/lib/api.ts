@@ -5,7 +5,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type {
+  AppVolume,
   BarRect,
+  MasterVolume,
+  NetworkState,
   DockState,
   MediaAction,
   Lyrics,
@@ -110,3 +113,20 @@ export function reportError(context: string, err: unknown): void {
   console.error(message);
   logError(`[Oberfläche] ${message}`).catch((logErr) => console.error("Log fehlgeschlagen", logErr));
 }
+
+// --- Kontrollzentrum (Etappe 5) ---
+export const getMasterVolume = () => invoke<MasterVolume>("get_master_volume");
+export const setMasterVolume = (change: { volume?: number; muted?: boolean }) =>
+  invoke<MasterVolume>("set_master_volume", { volume: change.volume ?? null, muted: change.muted ?? null });
+export function onMasterVolume(callback: (master: MasterVolume) => void): Promise<UnlistenFn> {
+  return listen<MasterVolume>("master-volume", (event) => callback(event.payload));
+}
+export const getAppVolumes = () => invoke<AppVolume[]>("get_app_volumes");
+export const setAppVolume = (id: string, change: { volume?: number; muted?: boolean }) =>
+  invoke<AppVolume[]>("set_app_volume", { id, volume: change.volume ?? null, muted: change.muted ?? null });
+export const getNetworkState = () => invoke<NetworkState>("get_network_state");
+export const setRadio = (kind: "wifi" | "bluetooth", on: boolean) => invoke<NetworkState>("set_radio", { kind, on });
+export function onNetworkChanged(callback: (state: NetworkState) => void): Promise<UnlistenFn> {
+  return listen<NetworkState>("network-changed", (event) => callback(event.payload));
+}
+export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth") => invoke<void>("open_settings", { page });

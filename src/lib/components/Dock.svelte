@@ -10,6 +10,9 @@
   import { createLyricsSwitch, createVideoSwitch } from "../videoSwitch.svelte";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
+  import ControlCenter from "./ControlCenter.svelte";
+  import StatusIcons from "./StatusIcons.svelte";
+  import { createControlState } from "../controlState.svelte";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
   import MiniPlayer from "./MiniPlayer.svelte";
@@ -86,6 +89,18 @@
   const now = createNowPlaying();
   const musicMode = createVideoSwitch();
   const lyrics = createLyricsSwitch();
+  // Kontrollzentrum (Etappe 5) – nie zusammen mit dem Mini-Player offen.
+  const control = createControlState();
+  let controlOpen = $state(false);
+  let controlElement = $state<HTMLDivElement>();
+  let controlRight = $state(12);
+  const showControl = $derived(controlOpen && !previewItem);
+  function toggleControl() {
+    if (!controlOpen && bar) controlRight = Math.max(8, window.innerWidth - bar.getBoundingClientRect().right);
+    controlOpen = !controlOpen;
+    if (controlOpen) miniOpen = false;
+  }
+
   let miniOpen = $state(false);
   let miniElement = $state<HTMLDivElement>();
   const showMini = $derived(now.media !== null && miniOpen && !previewItem);
@@ -123,6 +138,7 @@
       previewItem ? previewElement : undefined,
       // Mini-Player zählt, solange er im DOM ist – auch beim Einfahren, sonst würde er abgeschnitten.
       miniElement,
+      controlElement,
     ];
     return open
       // bind:this setzt beim Ausblenden null – solche Panels gibt es nicht mehr.
@@ -273,6 +289,10 @@
   />
 {/if}
 
+{#if showControl}
+  <ControlCenter {control} right={controlRight} bind:element={controlElement} onlayout={sendLayout} />
+{/if}
+
 {#if showMini}
   <MiniPlayer
     {now}
@@ -319,7 +339,11 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget {now} {miniOpen} showLyrics={lyrics.enabled} ontoggleplayer={() => (miniOpen = !miniOpen)} />
+      <MediaWidget {now} {miniOpen} showLyrics={lyrics.enabled} ontoggleplayer={() => {
+          miniOpen = !miniOpen;
+          if (miniOpen) controlOpen = false;
+        }} />
+      <StatusIcons {control} open={controlOpen} ontoggle={toggleControl} />
       <Clock />
     </span>
   </div>

@@ -55,6 +55,17 @@ pub fn launch(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Eine Windows-Adresse öffnen (z. B. „ms-settings:sound“), ohne Arbeitsordner.
+pub fn open_uri(uri: &str) -> Result<(), String> {
+    let file = to_wide(uri);
+    // SAFETY: Text ist nullterminiert und lebt bis nach dem Aufruf.
+    let result = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(file.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    if result.0 as isize <= 32 {
+        return Err(format!("{uri} ließ sich nicht öffnen (Fehlercode {})", result.0 as isize));
+    }
+    Ok(())
+}
+
 pub fn bring_to_front(raw: isize) -> Result<(), String> {
     let hwnd = from_raw(raw);
     // SAFETY: Fenster-Aufrufe vertragen ungültige Handles (liefern dann false).
