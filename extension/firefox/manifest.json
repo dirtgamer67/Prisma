@@ -15,7 +15,7 @@
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["videoMatch.js", "ytLyrics.js", "queue.js", "content.js"],
+      "js": ["videoMatch.js", "ytLyrics.js", "queue.js", "playingId.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

@@ -200,6 +200,12 @@ fn read_windows(session: Option<&Session>, cover: &Option<String>) -> Option<Med
     info.filter(|i| !i.title.is_empty())
 }
 
+/// Sehr lange Namen fürs Log kürzen.
+fn short(text: &str) -> String {
+    const MAX: usize = 60;
+    if text.chars().count() <= MAX { text.to_string() } else { format!("{}…", text.chars().take(MAX).collect::<String>()) }
+}
+
 /// Neuen Stand nur melden, wenn er sich von dem unterscheidet, was die Oberfläche
 /// ohnehin selbst weiterrechnet (sonst kämen 4 Meldungen pro Sekunde an).
 fn publish(app: &AppHandle, info: Option<MediaInfo>) {
@@ -212,9 +218,13 @@ fn publish(app: &AppHandle, info: Option<MediaInfo>) {
     }
     if last.as_ref().map(|l| (&l.title, &l.artist)) != info.as_ref().map(|i| (&i.title, &i.artist)) {
         match &info {
-            Some(i) => log::info!("Wiedergabe: {} – {}", i.artist, i.title),
+            Some(i) => log::info!("Wiedergabe: {} – {} [{}]", short(&i.artist), i.title, i.source),
             None => log::info!("Wiedergabe: nichts"),
         }
+    }
+    let source_changed = last.as_ref().map(|l| &l.source) != info.as_ref().map(|i| &i.source);
+    if source_changed && let Some(i) = &info {
+        log::info!("Medien-Quelle jetzt: {} ({}, Video-ID {})", i.source, if i.playing { "spielt" } else { "pausiert" }, i.video_id.as_deref().unwrap_or("–"));
     }
     *last = info.clone();
     drop(last);

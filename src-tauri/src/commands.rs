@@ -160,6 +160,8 @@ pub async fn get_lyrics(
     if !lock(&state.settings, "Einstellungen").lyrics {
         return Ok(None);
     }
+    // Für die Fehlersuche (Text zu früh/zu spät?): welche Quelle hat gewonnen.
+    let label = format!("{artist} – {title} ({})", video_id.as_deref().unwrap_or("ohne Video-ID"));
     // Netzwerk und Warten blockieren: in einem eigenen Thread, damit andere Befehle weiterlaufen.
     let result = tauri::async_runtime::spawn_blocking(move || {
         // lrclib gleichzeitig laden, während die Erweiterung bei YT Music nachschlägt.
@@ -174,6 +176,15 @@ pub async fn get_lyrics(
     })
     .await
     .map_err(|e| format!("Songtext-Thread: {e}"))?;
+    if let Ok(found) = &result {
+        match found {
+            Some(lyrics) => {
+                let first = lyrics.synced.as_deref().and_then(|s| s.lines().find(|l| l.starts_with('['))).unwrap_or("ohne Zeiten");
+                log::info!("Songtext für {label}: {} – erste Zeile {first}", lyrics.source);
+            }
+            None => log::info!("Kein Songtext für {label}"),
+        }
+    }
     logged(result)
 }
 

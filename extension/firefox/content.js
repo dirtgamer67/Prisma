@@ -63,7 +63,7 @@ function report() {
     return;
   }
   reportedGone = false;
-  const videoId = new URLSearchParams(location.search).get("v");
+  const videoId = playingVideoId();
   if (videoId && videoId !== extrasVideoId) {
     extrasVideoId = videoId;
     lookUpExtras(videoId);
@@ -88,6 +88,32 @@ function report() {
   } catch (err) {
     console.warn("Prisma-Brücke: Warteschlange nicht gelesen", err);
   }
+}
+
+/** ID des laufenden Videos – auch wenn die Adresszeile keine mehr hat (siehe playingId.js). */
+function playingVideoId() {
+  let fromPlayer = null;
+  // Während Werbung meldet der Player die ID der Werbung – dann nur Warteschlange/Adresse.
+  const ad = document.querySelector("ytmusic-player-bar")?.hasAttribute("is-advertisement");
+  if (!ad) try {
+    // Player-Funktion der Seite aufrufen ist erlaubt; nur einen String herauslesen.
+    const data = document.getElementById("movie_player")?.wrappedJSObject?.getVideoData?.();
+    fromPlayer = typeof data?.video_id === "string" ? data.video_id : null;
+  } catch (err) {
+    console.warn("Prisma-Brücke: Video-ID vom Player nicht gelesen", err);
+  }
+  let fromQueue = null;
+  try {
+    const selected = document.querySelector("ytmusic-player-queue-item[selected]");
+    fromQueue = selected ? (queueData(selected)?.videoId ?? null) : null;
+  } catch (err) {
+    console.warn("Prisma-Brücke: Video-ID aus der Warteschlange nicht gelesen", err);
+  }
+  return globalThis.PrismaPlayingId.pick({
+    player: fromPlayer,
+    queue: fromQueue,
+    url: new URLSearchParams(location.search).get("v"),
+  });
 }
 
 /**
