@@ -34,6 +34,7 @@ export function embedUrl(videoId: string, startS: number, origin: string): strin
     playsinline: "1",
     rel: "0",
     iv_load_policy: "3",
+    cc_load_policy: "0", // keine Untertitel
     start: String(Math.max(0, Math.floor(startS))),
     origin,
     widget_referrer: origin,

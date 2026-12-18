@@ -13,7 +13,7 @@ interface Entry {
   selected: boolean;
   data: unknown;
 }
-let upcoming: (entries: Entry[], max?: number) => Item[];
+let upcoming: (entries: Entry[], max?: number, playingId?: string | null) => Item[];
 
 beforeAll(async () => {
   // @ts-expect-error – normales Browser-Skript ohne export, es legt PrismaQueue auf globalThis ab.
@@ -36,6 +36,23 @@ const data = (id: string, title = id) => ({
 const entry = (id: string, selected = false, group: unknown = id): Entry => ({ group, selected, data: data(id) });
 
 describe("Warteschlange", () => {
+  it("rückt nach dem gespielten Lied nach, auch wenn `selected` noch am alten hängt", () => {
+    const list = upcoming([entry("a", true), entry("b"), entry("c")], 8, "b");
+    expect(list.map((item) => item.videoId)).toEqual(["b", "c"]);
+    expect(list.filter((item) => item.current).map((item) => item.videoId)).toEqual(["b"]);
+  });
+
+  it("nimmt `selected`, wenn das gespielte Lied nicht in der Liste steht", () => {
+    const list = upcoming([entry("a"), entry("b", true), entry("c")], 8, "fremd");
+    expect(list.map((item) => item.videoId)).toEqual(["b", "c"]);
+  });
+
+  it("findet das gespielte Lied auch als Video-Fassung in einer Gruppe", () => {
+    const group = {};
+    const list = upcoming([entry("a", true), entry("song", false, group), entry("video", false, group)], 8, "video");
+    expect(list.map((item) => item.videoId)).toEqual(["video"]);
+  });
+
   it("beginnt beim laufenden Lied und nimmt das 120er-Cover", () => {
     const list = upcoming([entry("a"), entry("b", true), entry("c"), entry("d")], 2);
     expect(list.map((item) => item.videoId)).toEqual(["b", "c"]);

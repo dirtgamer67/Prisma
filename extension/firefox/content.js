@@ -138,7 +138,7 @@ function reportQueue() {
     selected: el.hasAttribute("selected"),
     data: queueData(el),
   }));
-  const items = PrismaQueue.upcoming(entries);
+  const items = PrismaQueue.upcoming(entries, undefined, playingVideoId());
   const key = JSON.stringify(items);
   if (key === lastQueueKey) return;
   lastQueueKey = key;

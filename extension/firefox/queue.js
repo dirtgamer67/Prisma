@@ -26,9 +26,14 @@
   /**
    * entries: [{ group, selected, data }] in der Reihenfolge der Seite. `group` fasst
    * Song- und Video-Fassung desselben Lieds zusammen (es zählt die gewählte).
+   * `playingId`: Video-ID, die der Player wirklich spielt. Sie gewinnt über das
+   * `selected`-Attribut der Seite – das bleibt beim Weiterschalten manchmal am alten Eintrag hängen.
    * → Lieder ab dem laufenden, höchstens `max`.
    */
-  function upcoming(entries, max = SHOWN) {
+  function upcoming(entries, max = SHOWN, playingId = null) {
+    if (playingId && entries.some((entry) => entry.data?.videoId === playingId)) {
+      entries = entries.map((entry) => ({ ...entry, selected: entry.data?.videoId === playingId }));
+    }
     const groups = new Map();
     for (const entry of entries) {
       const known = groups.get(entry.group);

@@ -88,6 +88,7 @@
     requestedAt = Date.now();
     started = false;
     aligned = false;
+    hideNow(); // neues Video: erst zeigen, wenn YouTubes Einblendung vorbei ist
     const startS = (targetSeconds(requestedAt) ?? 0) + seekLead;
     if (ready && frame) {
       // Player ist schon geladen: nur das Video tauschen (schneller als neu laden).
@@ -103,7 +104,7 @@
     heard = false;
     src = null; // iframe weg = kein Speicher, keine Rechenzeit
     report = { ...EMPTY_REPORT };
-    setVisible(false);
+    hideNow();
   }
 
   function setVisible(show: boolean) {
@@ -112,10 +113,36 @@
     onshowing(show);
   }
 
+  // Nach jedem (Wieder-)Start blendet YouTube ~3 s Titel und Knöpfe ein (lässt sich nicht
+  // abschalten). So lange bleibt das Cover stehen; erst danach wird das Video eingeblendet.
+  const REVEAL_AFTER_MS = 3200;
+  let revealTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function revealSoon() {
+    if (visible || revealTimer) return;
+    revealTimer = setTimeout(() => {
+      revealTimer = undefined;
+      if (report.state === PLAYING && isCurrent() && playing) setVisible(true);
+    }, REVEAL_AFTER_MS);
+  }
+
+  function hideNow() {
+    clearTimeout(revealTimer);
+    revealTimer = undefined;
+    setVisible(false);
+  }
+
+  /** Untertitel aus – manche Videos schalten sie von sich aus ein. */
+  function hideCaptions() {
+    if (!frame) return;
+    sendCommand(frame, "unloadModule", ["captions"]);
+    sendCommand(frame, "unloadModule", ["cc"]);
+  }
+
   function applyPlayState() {
     // Pausiert zeigt YouTube Titel und Play-Knopf (lässt sich nicht abschalten) –
-    // dann lieber das Cover. Wieder sichtbar, sobald das Video läuft.
-    if (!playing) setVisible(false);
+    // dann lieber das Cover. Wieder sichtbar, wenn das Video eine Weile läuft.
+    if (!playing) hideNow();
     if (ready && frame) sendCommand(frame, playing ? "playVideo" : "pauseVideo");
   }
 
@@ -161,11 +188,12 @@
     if (report.state === PLAYING) {
       if (!started) {
         started = true;
+        hideCaptions();
         api.logInfo(`Musikvideo ${loadedId} läuft nach ${Date.now() - requestedAt} ms`);
       }
-      setVisible(true);
+      revealSoon();
     } else if (report.state === ENDED || report.state === PAUSED) {
-      setVisible(false); // sonst zeigt YouTube Titel, Play-Knopf oder Vorschläge
+      hideNow(); // sonst zeigt YouTube Titel, Play-Knopf oder Vorschläge
     }
   }
 
@@ -216,7 +244,10 @@
 
   onMount(() => {
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      clearTimeout(revealTimer);
+    };
   });
 </script>
 
