@@ -138,13 +138,19 @@
       previewItem ? previewElement : undefined,
       // Mini-Player zählt, solange er im DOM ist – auch beim Einfahren, sonst würde er abgeschnitten.
       miniElement,
-      controlElement,
     ];
-    return open
+    const rects = open
       // bind:this setzt beim Ausblenden null – solche Panels gibt es nicht mehr.
       .filter((el): el is HTMLDivElement => el != null)
       .map((el) => el.getBoundingClientRect())
       .map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
+    // Kontrollzentrum: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert transform) –
+    // sonst bekommt Rust beim Öffnen das kleinere, verschobene Rechteck und schneidet den Rand ab.
+    if (controlElement) {
+      const el = controlElement;
+      rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+    }
+    return rects;
   }
 
   let shrinkTimer: ReturnType<typeof setTimeout> | undefined;
