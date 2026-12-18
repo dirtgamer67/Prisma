@@ -18,6 +18,7 @@
   import MiniPlayer from "./MiniPlayer.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
+  import SearchButton from "./SearchButton.svelte";
 
   /** So lange bleibt der klickbare Bereich nach dem Verlassen groß (Icons schrumpfen noch). */
   const SHRINK_DELAY_MS = 220;
@@ -338,6 +339,7 @@
   >
     <span class="leading" style:transform="translateX({-spread}px)">
       <StartButton />
+      <SearchButton />
       <span class="divider"></span>
     </span>
     {#each items as item, i (normalizePath(item.path))}

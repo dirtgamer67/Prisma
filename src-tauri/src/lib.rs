@@ -18,6 +18,9 @@ mod icons;
 mod logging;
 mod network;
 mod outside_click;
+mod search_commands;
+mod search_index;
+mod search_window;
 mod lyrics;
 mod lyrics_offset;
 mod media;
@@ -87,6 +90,11 @@ pub fn run() {
             control_commands::set_radio,
             control_commands::open_settings,
             control_commands::watch_outside_clicks,
+            search_commands::search_entries,
+            search_commands::toggle_search,
+            search_commands::hide_search,
+            search_commands::open_search_result,
+            search_commands::search_web,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -114,6 +122,9 @@ pub fn run() {
             // Ohne Video-Ebene läuft das Dock trotzdem – nur loggen.
             if let Err(err) = wallpaper::create(app.handle()) {
                 log::error!("Musikvideo-Ebene: {err}");
+            }
+            if let Err(err) = search_window::create(app.handle()) {
+                log::error!("Schnellsuche: {err}");
             }
             Ok(())
         })

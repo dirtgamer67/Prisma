@@ -4,7 +4,8 @@
   "description": "Rechte der Dock-Oberfläche",
   "windows": [
     "main",
-    "video"
+    "video",
+    "search"
   ],
   "permissions": [
     "core:default",

@@ -7,6 +7,7 @@ import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type {
   AppVolume,
   BarRect,
+  SearchEntry,
   MasterVolume,
   NetworkState,
   DockState,
@@ -134,4 +135,14 @@ export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth") =
 export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
 export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {
   return listen("outside-click", () => callback());
+}
+
+// --- Schnellsuche (Etappe 5, Teil B) ---
+export const searchEntries = () => invoke<SearchEntry[]>("search_entries");
+export const toggleSearch = () => invoke<void>("toggle_search");
+export const hideSearch = () => invoke<void>("hide_search");
+export const openSearchResult = (path: string) => invoke<void>("open_search_result", { path });
+export const searchWeb = (query: string) => invoke<void>("search_web", { query });
+export function onSearchOpened(callback: () => void): Promise<UnlistenFn> {
+  return listen("search-opened", () => callback());
 }

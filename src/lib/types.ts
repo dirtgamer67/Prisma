@@ -134,3 +134,11 @@ export interface NetworkState {
   wifiOn: boolean | null;
   bluetoothOn: boolean | null;
 }
+
+/** Eintrag der Schnellsuche (App aus dem Startmenü oder Datei). */
+export interface SearchEntry {
+  name: string;
+  path: string;
+  kind: "app" | "file";
+  folder: string | null;
+}

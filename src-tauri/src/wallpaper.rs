@@ -20,7 +20,7 @@ use crate::taskbar;
 
 pub const VIDEO_LABEL: &str = "video";
 /// Muss genau zu tauri.conf.json (Fenster "main") passen: alle Fenster teilen sich eine WebView2-Umgebung.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
 /// Undokumentiert, aber seit Windows 7 von allen Live-Hintergrund-Programmen genutzt.
 const SPAWN_WORKERW: u32 = 0x052C;
 
