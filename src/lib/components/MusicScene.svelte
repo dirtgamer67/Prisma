@@ -2,12 +2,14 @@
   // Musik-Modus hinter den Desktop-Icons (Fenster `video`, siehe src-tauri/src/wallpaper.rs):
   // Musikvideo oder – ohne Video / bei Pause – das Cover groß und verschwommen,
   // Leuchtrand in der Akzentfarbe, große Uhr und die gerade gesungene Songtext-Zeile.
-  // An/aus mit dem Knopf im Musik-Widget (settings.json "musicVideo").
+  // An/aus mit dem Knopf im Musik-Widget (settings.json "musicVideo"); beim Einschalten
+  // spielt eine kurze Start-Animation (sceneIntro.ts). Songtext an/aus: "showLyrics".
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import * as api from "$lib/api";
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
-  import { createVideoSwitch } from "$lib/videoSwitch.svelte";
+  import { playSceneIntro, type IntroLayers } from "$lib/sceneIntro";
+  import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
   import MusicVideo from "./MusicVideo.svelte";
   import SceneClock from "./SceneClock.svelte";
   import SceneLyrics from "./SceneLyrics.svelte";
@@ -15,6 +17,8 @@
 
   const now = createNowPlaying();
   const musicMode = createVideoSwitch();
+  const lyrics = createLyricsSwitch();
+  const layers: Partial<IntroLayers> = $state({});
   let gameMode = $state(false);
   let videoShowing = $state(false);
 
@@ -30,7 +34,10 @@
     const show = active;
     if (show === shown) return;
     shown = show;
-    api.setVideoVisible(show).catch((err) => api.reportError("Musik-Modus zeigen/verstecken", err));
+    api
+      .setVideoVisible(show)
+      .then(() => show && playSceneIntro(layers)) // erst animieren, wenn das Fenster wirklich da ist
+      .catch((err) => api.reportError("Musik-Modus zeigen/verstecken", err));
   });
 
   onMount(() => {
@@ -41,23 +48,32 @@
   });
 </script>
 
+<!-- Jede Ebene liegt in einem bildschirmgroßen Rahmen, den die Start-Animation bewegt. -->
 <div class="scene" style:--accent={accent}>
-  {#if media?.cover}
-    {#key media.cover}
-      <img class="cover" src={media.cover} alt="" transition:fade={{ duration: 900 }} />
-    {/key}
-  {/if}
+  <div class="layer" bind:this={layers.backdrop}>
+    {#if media?.cover}
+      {#key media.cover}
+        <img class="cover" src={media.cover} alt="" transition:fade={{ duration: 900 }} />
+      {/key}
+    {/if}
 
-  <MusicVideo {media} {videoId} onshowing={(showing) => (videoShowing = showing)} />
+    <MusicVideo {media} {videoId} onshowing={(showing) => (videoShowing = showing)} />
 
-  <div class="shade" class:video={videoShowing}></div>
-  <div class="top-shade"></div>
-  <div class="glow"></div>
+    <div class="shade" class:video={videoShowing}></div>
+    <div class="top-shade"></div>
+  </div>
+  <div class="layer" bind:this={layers.glow}><div class="glow"></div></div>
 
-  <SceneClock />
-  <SceneQueue playing={media?.playing ?? false} />
+  <div class="layer" bind:this={layers.clock}><SceneClock /></div>
+  <div class="layer" bind:this={layers.queue}><SceneQueue playing={media?.playing ?? false} /></div>
 
-  <SceneLyrics lines={now.lines} index={now.lineIndex} {media} />
+  <div class="layer" bind:this={layers.lyrics}>
+    {#if lyrics.enabled}
+      <div class="layer" transition:fade={{ duration: 400 }}>
+        <SceneLyrics lines={now.lines} index={now.lineIndex} {media} />
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -67,6 +83,11 @@
     overflow: hidden;
     background: #0a0710;
     user-select: none;
+  }
+
+  .layer {
+    position: absolute;
+    inset: 0;
   }
 
   /* Cover größer als der Bildschirm, damit die Unschärfe keine hellen Ränder hat. */

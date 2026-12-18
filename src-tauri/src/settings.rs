@@ -38,11 +38,13 @@ pub struct Settings {
     /// Musikvideo als Desktop-Hintergrund (YouTube-Player, nur mit Firefox-Erweiterung).
     /// Wird über den Video-Knopf im Musik-Widget umgeschaltet.
     pub music_video: bool,
+    /// Songtext anzeigen (Musik-Modus und Widget). Umschalten über den Knopf im Mini-Player.
+    pub show_lyrics: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true }
     }
 }
 
@@ -194,6 +196,12 @@ mod tests {
     fn music_video_is_on_by_default_and_can_be_switched_off() {
         assert!(serde_json::from_str::<Settings>("{}").unwrap().music_video);
         assert!(!serde_json::from_str::<Settings>(r#"{ "musicVideo": false }"#).unwrap().music_video);
+    }
+
+    #[test]
+    fn shown_lyrics_are_on_by_default_and_can_be_switched_off() {
+        assert!(serde_json::from_str::<Settings>("{}").unwrap().show_lyrics);
+        assert!(!serde_json::from_str::<Settings>(r#"{ "showLyrics": false }"#).unwrap().show_lyrics);
     }
 
     #[test]

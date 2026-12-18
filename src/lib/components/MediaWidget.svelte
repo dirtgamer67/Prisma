@@ -11,13 +11,15 @@
   interface Props {
     now: NowPlaying;
     miniOpen: boolean;
+    /** Songtext-Knopf im Mini-Player: aus → hier steht der Interpret statt der Zeile. */
+    showLyrics: boolean;
     ontoggleplayer: () => void;
   }
-  let { now, miniOpen, ontoggleplayer }: Props = $props();
+  let { now, miniOpen, showLyrics, ontoggleplayer }: Props = $props();
 
   const media = $derived(now.media);
   const video = createVideoSwitch();
-  const lyric = $derived(now.lineIndex >= 0 ? now.lines[now.lineIndex]?.text || "♪" : null);
+  const lyric = $derived(showLyrics && now.lineIndex >= 0 ? now.lines[now.lineIndex]?.text || "♪" : null);
 
   // Fortschritt: Startpunkt und Restzeit für die CSS-Animation.
   const progress = $derived.by(() => {

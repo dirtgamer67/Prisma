@@ -7,7 +7,7 @@
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
   import { createNowPlaying } from "../nowPlaying.svelte";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
-  import { createVideoSwitch } from "../videoSwitch.svelte";
+  import { createLyricsSwitch, createVideoSwitch } from "../videoSwitch.svelte";
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import MediaWidget from "./MediaWidget.svelte";
@@ -85,6 +85,7 @@
   // (unabhängig vom Musik-Modus). Während einer Fenster-Vorschau ist er kurz weg.
   const now = createNowPlaying();
   const musicMode = createVideoSwitch();
+  const lyrics = createLyricsSwitch();
   let miniOpen = $state(false);
   let miniElement = $state<HTMLDivElement>();
   const showMini = $derived(now.media !== null && miniOpen && !previewItem);
@@ -276,6 +277,7 @@
   <MiniPlayer
     {now}
     {musicMode}
+    {lyrics}
     bind:element={miniElement}
     onlayout={sendLayout}
     onclose={() => (miniOpen = false)}
@@ -317,7 +319,7 @@
     {/each}
     <span class="trailing" style:transform="translateX({spread}px)">
       <span class="divider"></span>
-      <MediaWidget {now} {miniOpen} ontoggleplayer={() => (miniOpen = !miniOpen)} />
+      <MediaWidget {now} {miniOpen} showLyrics={lyrics.enabled} ontoggleplayer={() => (miniOpen = !miniOpen)} />
       <Clock />
     </span>
   </div>

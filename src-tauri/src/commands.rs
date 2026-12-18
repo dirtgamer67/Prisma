@@ -212,3 +212,23 @@ pub fn set_music_video_enabled(app: AppHandle, enabled: bool, state: State<'_, A
     }
     app.emit(MUSIC_VIDEO_ENABLED_EVENT, enabled).map_err(|e| format!("Musikvideo-Ereignis: {e}"))
 }
+
+/// Ereignis an alle Fenster, wenn der Songtext ein- oder ausgeblendet wird (Nutzlast: bool).
+pub const LYRICS_VISIBLE_EVENT: &str = "lyrics-visible";
+
+#[tauri::command]
+pub fn get_lyrics_visible(state: State<'_, AppState>) -> bool {
+    lock(&state.settings, "Einstellungen").show_lyrics
+}
+
+/// Songtext-Knopf im Mini-Player: merken (settings.json) und allen Fenstern Bescheid geben.
+#[tauri::command]
+pub fn set_lyrics_visible(app: AppHandle, visible: bool, state: State<'_, AppState>) -> Result<(), String> {
+    {
+        let mut settings = lock(&state.settings, "Einstellungen");
+        settings.show_lyrics = visible;
+        logged(settings::save(&paths::settings_file(), &settings))?;
+    }
+    log::info!("Songtext {}", if visible { "eingeblendet" } else { "ausgeblendet" });
+    app.emit(LYRICS_VISIBLE_EVENT, visible).map_err(|e| format!("Songtext-Ereignis: {e}"))
+}

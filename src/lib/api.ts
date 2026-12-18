@@ -57,6 +57,11 @@ export const setMusicVideoEnabled = (enabled: boolean) => invoke<void>("set_musi
 export function onMusicVideoEnabled(callback: (enabled: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>("music-video-enabled", (event) => callback(event.payload));
 }
+export const getLyricsVisible = () => invoke<boolean>("get_lyrics_visible");
+export const setLyricsVisible = (visible: boolean) => invoke<void>("set_lyrics_visible", { visible });
+export function onLyricsVisible(callback: (visible: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("lyrics-visible", (event) => callback(event.payload));
+}
 
 /** Spielmodus an/aus: das Musikvideo pausiert dann. */
 // Warteschlange von YT Music (über die Firefox-Erweiterung) für den Musik-Modus.

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Mini-Player über dem Dock (wie bei Glass Dock), fährt per Klick auf das Musik-Widget aus:
   // Zufall · Zurück · Play/Pause · Weiter · Wiederholen | Cover, Titel, Fortschritt |
-  // Musik-Modus an/aus · Einfahren.
+  // Songtext an/aus · Musik-Modus an/aus · Einfahren.
   // Zufall/Wiederholen gibt es nur, wenn die Firefox-Erweiterung sie meldet.
   import { onMount } from "svelte";
   import { cubicOut } from "svelte/easing";
@@ -9,16 +9,17 @@
   import { formatTime, positionAt } from "../mediaClock";
   import { accentCss, type NowPlaying } from "../nowPlaying.svelte";
   import type { MediaAction } from "../types";
-  import type { VideoSwitch } from "../videoSwitch.svelte";
+  import type { SettingSwitch } from "../videoSwitch.svelte";
 
   interface Props {
     now: NowPlaying;
-    musicMode: VideoSwitch;
+    musicMode: SettingSwitch;
+    lyrics: SettingSwitch;
     element?: HTMLDivElement;
     onlayout: () => void;
     onclose: () => void;
   }
-  let { now, musicMode, element = $bindable(), onlayout, onclose }: Props = $props();
+  let { now, musicMode, lyrics, element = $bindable(), onlayout, onclose }: Props = $props();
 
   /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). translateX(-50%) hält ihn mittig. */
   function extend(_node: Element, { duration = 220 } = {}) {
@@ -229,6 +230,16 @@
     </div>
 
     <div class="extras">
+      <button
+        class="small"
+        class:on={lyrics.enabled}
+        title="Songtext {lyrics.enabled ? 'ausblenden' : 'einblenden'}"
+        aria-label="Songtext {lyrics.enabled ? 'ausblenden' : 'einblenden'}"
+        aria-pressed={lyrics.enabled}
+        onclick={lyrics.toggle}
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h16v2H4zm0 4h10v2H4zm0 4h7v2H4zm13-4h4v2h-2v4a2 2 0 1 1-2-2z" /></svg>
+      </button>
       <button
         class="small"
         class:on={musicMode.enabled}
