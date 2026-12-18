@@ -48,7 +48,12 @@
     <input type="color" value={theme.tint} oninput={(event) => change({ tint: event.currentTarget.value })} />
   </div>
   <div class="field">
-    <span>Deckkraft</span>
+    <span>Unschärfe</span>
+    <input type="range" min="0" max="1" step="0.01" value={theme.blur} oninput={(event) => change({ blur: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
+    <span class="value">{theme.blur < 0.005 ? "aus" : `${Math.round(theme.blur * 100)} %`}</span>
+  </div>
+  <div class="field">
+    <span>Farbe deckt</span>
     <input type="range" min="0" max="1" step="0.01" value={theme.strength} oninput={(event) => change({ strength: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
     <span class="value">{Math.round(theme.strength * 100)} %</span>
   </div>

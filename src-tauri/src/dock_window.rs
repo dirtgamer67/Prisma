@@ -9,10 +9,6 @@ use std::sync::Mutex;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow, Window};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
-    DWM_WINDOW_CORNER_PREFERENCE,
-};
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, HRGN, RGN_OR};
 
 use crate::{appbar, taskbar, thumbnails};
@@ -240,47 +236,13 @@ fn create_glass_window(app: &AppHandle) -> Result<(), String> {
     glass.set_ignore_cursor_events(true).map_err(|e| format!("Glas klickdurchlässig: {e}"))?;
 
     let theme = crate::state::lock(&app.state::<crate::state::AppState>().settings, "Einstellungen").theme.clone();
-    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(theme.acrylic_rgba())) {
-        log::error!("Acrylic nicht verfügbar: {err}");
-    }
-    set_corners(hwnd, theme.corners);
+    crate::glass_theme::apply_to(&glass, hwnd, &theme);
     // SAFETY: Fenster wurde gerade in diesem Thread erzeugt.
     unsafe {
         keep_active_look(hwnd);
         crate::stay_visible::keep_restored(hwnd, "Glas");
     }
     Ok(())
-}
-
-/// Theme sofort am Glas-Fenster anwenden (Tönung des Acrylics, Ecken).
-pub fn apply_theme(app: &AppHandle, theme: &crate::theme::Theme) {
-    let Some(glass) = app.get_window(GLASS_LABEL) else {
-        log::error!("Theme: Glas-Fenster fehlt");
-        return;
-    };
-    if let Err(err) = window_vibrancy::apply_acrylic(&glass, Some(theme.acrylic_rgba())) {
-        log::error!("Theme: Acrylic: {err}");
-    }
-    match glass.hwnd() {
-        Ok(handle) => set_corners(HWND(handle.0), theme.corners),
-        Err(err) => log::error!("Theme: Glas-Handle: {err}"),
-    }
-}
-
-fn set_corners(hwnd: HWND, corners: crate::theme::Corners) {
-    use crate::theme::Corners;
-    let corner: DWM_WINDOW_CORNER_PREFERENCE = match corners {
-        Corners::Round => DWMWCP_ROUND,
-        Corners::Small => DWMWCP_ROUNDSMALL,
-        Corners::Square => DWMWCP_DONOTROUND,
-    };
-    // SAFETY: Zeiger auf eine lokale Variable mit passender Größe.
-    let result = unsafe {
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as *const _, std::mem::size_of_val(&corner) as u32)
-    };
-    if let Err(err) = result {
-        log::warn!("Ecken des Glases: {err}");
-    }
 }
 
 /// Leitet Windows' AppBar-Nachrichten an `appbar.rs` weiter.

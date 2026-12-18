@@ -13,6 +13,7 @@ mod commands;
 mod control_commands;
 mod dock_window;
 mod fullscreen;
+mod glass_theme;
 pub mod guard;
 mod icons;
 mod logging;

@@ -1,4 +1,4 @@
-//! Theme: Optik des Docks (Tönung und Stärke des Acrylic-Glases, Glanz, Ecken).
+//! Theme: Optik des Docks (Unschärfe, Tönung, Glanz, Ecken).
 //! Steht in settings.json unter `theme`; Werte werden immer geprüft (`sanitize`), damit eine
 //! von Hand kaputt geschriebene Datei das Dock nicht unsichtbar oder unlesbar macht.
 
@@ -22,8 +22,10 @@ pub enum Corners {
 pub struct Theme {
     /// Tönung des Glases als „#rrggbb“.
     pub tint: String,
-    /// Wie stark die Tönung deckt (0 = klares Glas, 1 = fast undurchsichtig).
+    /// Wie stark die Tönung deckt (0 = keine Farbe, 1 = ganz deckend). Macht das CSS des Balkens.
     pub strength: f32,
+    /// Unschärfe des Glases (0 = aus, scharfer Hintergrund; 1 = volles Acrylic).
+    pub blur: f32,
     /// Glanz oben am Balken und Helligkeit des Randes (0..1).
     pub sheen: f32,
     pub corners: Corners,
@@ -32,7 +34,7 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         // Entspricht der Optik vor den Themes.
-        Self { tint: "#181820".into(), strength: 0.35, sheen: 0.5, corners: Corners::Round }
+        Self { tint: "#181820".into(), strength: 0.35, blur: 1.0, sheen: 0.5, corners: Corners::Round }
     }
 }
 
@@ -45,14 +47,21 @@ impl Theme {
         self.tint = self.tint.to_lowercase();
         self.strength = clamp01(self.strength);
         self.sheen = clamp01(self.sheen);
+        self.blur = clamp01(self.blur);
         self
     }
 
-    /// Farbe + Deckkraft für das Acrylic des Glas-Fensters.
+    /// Farbe für das Acrylic: fast ohne Deckkraft – die Tönung liegt im CSS darüber
+    /// (so bleibt sie, auch wenn die Unschärfe ausgeblendet wird).
     pub fn acrylic_rgba(&self) -> (u8, u8, u8, u8) {
         let (r, g, b) = parse_hex(&self.tint).unwrap_or((24, 24, 32));
-        // 10..230: ganz 0 sähe aus wie gar kein Glas, 255 deckt das Acrylic komplett zu.
-        (r, g, b, (10.0 + clamp01(self.strength) * 220.0).round() as u8)
+        (r, g, b, 1)
+    }
+
+    /// Durchsichtigkeit des Glas-Fensters (0..255), `None` = Acrylic ganz aus.
+    pub fn blur_alpha(&self) -> Option<u8> {
+        let blur = clamp01(self.blur);
+        (blur > 0.004).then(|| (blur * 255.0).round() as u8)
     }
 }
 
@@ -83,7 +92,7 @@ pub fn set_theme(app: AppHandle, theme: Theme, state: State<'_, AppState>) -> Re
         settings.theme = theme.clone();
         crate::settings::save(&crate::paths::settings_file(), &settings).inspect_err(|e| log::error!("{e}"))?;
     }
-    crate::dock_window::apply_theme(&app, &theme);
+    crate::glass_theme::apply(&app, &theme);
     app.emit(THEME_EVENT, &theme).map_err(|e| format!("Theme-Ereignis: {e}"))?;
     Ok(theme)
 }
@@ -102,7 +111,8 @@ mod tests {
 
     #[test]
     fn bringt_kaputte_werte_in_ordnung() {
-        let broken = Theme { tint: "rot".into(), strength: 7.0, sheen: f32::NAN, corners: Corners::Small }.sanitize();
+        let broken = Theme { tint: "rot".into(), strength: 7.0, blur: -1.0, sheen: f32::NAN, corners: Corners::Small }.sanitize();
+        assert_eq!(broken.blur, 0.0);
         assert_eq!(broken.tint, Theme::default().tint);
         assert_eq!(broken.strength, 1.0);
         assert_eq!(broken.sheen, 0.5);
@@ -111,12 +121,11 @@ mod tests {
     }
 
     #[test]
-    fn deckkraft_bleibt_im_sichtbaren_bereich() {
-        let clear = Theme { strength: 0.0, ..Theme::default() };
-        let solid = Theme { strength: 1.0, ..Theme::default() };
-        assert_eq!(clear.acrylic_rgba().3, 10);
-        assert_eq!(solid.acrylic_rgba().3, 230);
-        assert_eq!(Theme::default().acrylic_rgba(), (24, 24, 32, 87));
+    fn unschaerfe_null_schaltet_acrylic_ab() {
+        assert_eq!(Theme { blur: 0.0, ..Theme::default() }.blur_alpha(), None);
+        assert_eq!(Theme { blur: 0.5, ..Theme::default() }.blur_alpha(), Some(128));
+        assert_eq!(Theme::default().blur_alpha(), Some(255));
+        assert_eq!(Theme::default().acrylic_rgba(), (24, 24, 32, 1));
     }
 
     #[test]

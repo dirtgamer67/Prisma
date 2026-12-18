@@ -357,7 +357,7 @@
     box-sizing: border-box;
     border-radius: var(--bar-radius);
     /* Das Glas selbst liefert das Acrylic-Fenster dahinter; hier nur Rand und Glanz. */
-    background: var(--glass-sheen);
+    background: var(--glass-sheen), var(--glass-tint);
     box-shadow:
       inset 0 0 0 1px var(--glass-edge),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
