@@ -93,13 +93,17 @@ function findAll(value, key, out = []) {
   return out;
 }
 
-async function youtubeApi(endpoint, body) {
+/** Wie die Handy-App fragen: nur sie bekommt Songtexte mit Zeitstempeln pro Zeile. */
+const APP_CLIENT = { clientName: "ANDROID_MUSIC", clientVersion: "7.27.52", androidSdkVersion: 34 };
+
+async function youtubeApi(endpoint, body, asClient = null) {
   const ytcfg = window.wrappedJSObject.ytcfg; // Einstellungen der Seite (Client-Version)
   const client = {
     clientName: ytcfg.get("INNERTUBE_CLIENT_NAME"),
     clientVersion: ytcfg.get("INNERTUBE_CLIENT_VERSION"),
     hl: ytcfg.get("HL"),
     gl: ytcfg.get("GL"),
+    ...asClient,
   };
   // content.fetch = Anfrage wie von der Seite selbst (gleiche Herkunft).
   const response = await content.fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
@@ -125,23 +129,34 @@ async function lookUpExtras(videoId) {
 }
 
 async function sendLyrics(videoId, next) {
-  let text = null;
+  let found = null;
   try {
     const tab = findAll(next, "tabRenderer").find(
       (t) => !t.unselectable && t.endpoint?.browseEndpoint?.browseId?.startsWith("MPLYt"),
     );
-    if (tab) {
-      const page = await youtubeApi("browse", { browseId: tab.endpoint.browseEndpoint.browseId });
-      const runs = findAll(page, "description").map((d) => (d.runs || []).map((r) => r.text).join(""));
-      text = runs.find((t) => t.trim()) || null;
-    }
+    if (tab) found = await loadLyrics(tab.endpoint.browseEndpoint.browseId);
   } catch (err) {
     console.warn("Prisma-Brücke: Songtext von YT Music nicht geladen", err);
   }
   // Auch „nichts gefunden“ melden – sonst wartet das Dock vergeblich.
   if (extrasVideoId === videoId) {
-    send({ type: "lyrics", videoId, text: text && text.slice(0, MAX_LYRICS_CHARS) });
+    const cut = (text) => (text ? text.slice(0, MAX_LYRICS_CHARS) : null);
+    send({ type: "lyrics", videoId, text: cut(found?.plain), synced: cut(found?.synced), source: found?.source ?? null });
   }
+}
+
+/** Erst wie die Handy-App (Zeitstempel), sonst der Text der Webseite. */
+async function loadLyrics(browseId) {
+  try {
+    const timed = PrismaYtLyrics.readTimedLyrics(await youtubeApi("browse", { browseId }, APP_CLIENT));
+    if (timed) return timed;
+  } catch (err) {
+    console.warn("Prisma-Brücke: Songtext mit Zeitstempeln nicht geladen", err);
+  }
+  const page = await youtubeApi("browse", { browseId });
+  const runs = findAll(page, "description").map((d) => (d.runs || []).map((r) => r.text).join(""));
+  const plain = runs.find((t) => t.trim()) || null;
+  return plain && { plain, synced: null, source: null };
 }
 
 async function findMusicVideo(videoId, next) {

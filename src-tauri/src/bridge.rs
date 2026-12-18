@@ -18,6 +18,7 @@ use tungstenite::http::StatusCode;
 use tungstenite::protocol::{Role, WebSocketConfig};
 use tungstenite::{Message, WebSocket};
 
+use crate::lyrics::YoutubeLyrics;
 use crate::media_merge::ExtensionTrack;
 
 /// Fester Port, den auch die Erweiterung kennt (extension/firefox/background.js).
@@ -38,7 +39,7 @@ static LATEST: Mutex<Option<Latest>> = Mutex::new(None);
 /// Schreib-Seite jeder Verbindung (für Befehle ans YT-Music-Tab).
 static WRITERS: Mutex<Vec<(u64, WebSocket<TcpStream>)>> = Mutex::new(Vec::new());
 /// Songtexte, die die Erweiterung von YT Music geholt hat: Video-ID → Text (None = YT hat keinen).
-static YT_LYRICS: Mutex<Vec<(String, Option<String>)>> = Mutex::new(Vec::new());
+static YT_LYRICS: Mutex<Vec<(String, Option<YoutubeLyrics>)>> = Mutex::new(Vec::new());
 static YT_LYRICS_ARRIVED: Condvar = Condvar::new();
 const YT_LYRICS_KEEP: usize = 20;
 static CLIENTS: AtomicUsize = AtomicUsize::new(0);
@@ -56,6 +57,12 @@ enum Incoming {
         #[serde(rename = "videoId")]
         video_id: String,
         text: Option<String>,
+        /// LRC-Text mit den Zeitstempeln von YT Music (fehlt bei älteren Erweiterungen).
+        #[serde(default)]
+        synced: Option<String>,
+        /// Lieferant der Zeitstempel, z. B. "Musixmatch".
+        #[serde(default)]
+        source: Option<String>,
     },
 }
 
@@ -99,9 +106,9 @@ pub fn time_until_stale() -> Option<Duration> {
 
 /// Songtext von YT Music für ein Video. Wartet höchstens `timeout`, falls die
 /// Erweiterung ihn gerade noch holt (ohne Erweiterung: sofort `None`).
-pub fn youtube_lyrics(video_id: &str, timeout: Duration) -> Option<String> {
+pub fn youtube_lyrics(video_id: &str, timeout: Duration) -> Option<YoutubeLyrics> {
     let list = YT_LYRICS.lock().ok()?;
-    let known = |list: &Vec<(String, Option<String>)>| list.iter().any(|(id, _)| id == video_id);
+    let known = |list: &Vec<(String, Option<YoutubeLyrics>)>| list.iter().any(|(id, _)| id == video_id);
     let list = if known(&list) || CLIENTS.load(Ordering::SeqCst) == 0 {
         list
     } else {
@@ -111,13 +118,13 @@ pub fn youtube_lyrics(video_id: &str, timeout: Duration) -> Option<String> {
     list.iter().find(|(id, _)| id == video_id).and_then(|(_, text)| text.clone())
 }
 
-fn store_youtube_lyrics(video_id: String, text: Option<String>) {
+fn store_youtube_lyrics(video_id: String, lyrics: Option<YoutubeLyrics>) {
     let Ok(mut list) = YT_LYRICS.lock() else {
         log::error!("Songtext-Liste gesperrt");
         return;
     };
     list.retain(|(id, _)| *id != video_id);
-    list.push((video_id, text));
+    list.push((video_id, lyrics));
     if list.len() > YT_LYRICS_KEEP {
         list.remove(0);
     }
@@ -218,7 +225,9 @@ fn handle_text(text: &str, notify: &Notify) {
     let next = match incoming {
         Incoming::State(track) => Some(Latest { track, received: Instant::now() }),
         Incoming::Gone => None,
-        Incoming::Lyrics { video_id, text } => return store_youtube_lyrics(video_id, text),
+        Incoming::Lyrics { video_id, text, synced, source } => {
+            return store_youtube_lyrics(video_id, YoutubeLyrics::new(text, synced, source));
+        }
     };
     let Ok(mut latest) = LATEST.lock() else {
         log::error!("Erweiterungs-Stand gesperrt");

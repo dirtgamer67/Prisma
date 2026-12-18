@@ -30,6 +30,33 @@ pub struct Lyrics {
     pub source: String,
 }
 
+/// Songtext, den die Firefox-Erweiterung bei YT Music gefunden hat.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct YoutubeLyrics {
+    /// LRC-Text – Zeitstempel von YT Music, passen genau zur gespielten Audiospur.
+    pub synced: Option<String>,
+    pub plain: Option<String>,
+    /// Lieferant, z. B. "Musixmatch".
+    pub source: Option<String>,
+}
+
+impl YoutubeLyrics {
+    /// `None`, wenn weder Text noch Zeitstempel da sind.
+    pub fn new(plain: Option<String>, synced: Option<String>, source: Option<String>) -> Option<Self> {
+        let non_empty = |text: Option<String>| text.filter(|t| !t.trim().is_empty());
+        let lyrics = Self { synced: non_empty(synced), plain: non_empty(plain), source: non_empty(source) };
+        (lyrics.synced.is_some() || lyrics.plain.is_some()).then_some(lyrics)
+    }
+
+    fn into_lyrics(self) -> Lyrics {
+        let source = match &self.source {
+            Some(name) => format!("YouTube Music · {name}"),
+            None => "YouTube Music".into(),
+        };
+        Lyrics { synced: self.synced, plain: self.plain, instrumental: false, source }
+    }
+}
+
 /// Ein Eintrag, wie lrclib ihn liefert.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -136,17 +163,17 @@ fn to_lyrics(record: Record) -> Option<Lyrics> {
     (lyrics.synced.is_some() || lyrics.plain.is_some() || lyrics.instrumental).then_some(lyrics)
 }
 
-/// lrclib-Ergebnis mit dem Text von YT Music ergänzen: Zeitstempel gewinnen,
-/// sonst lieber irgendein Text als keiner.
-pub fn with_fallback(lrclib: Option<Lyrics>, youtube: Option<String>) -> Option<Lyrics> {
-    let youtube = youtube.filter(|text| !text.trim().is_empty()).map(|text| Lyrics {
-        plain: Some(text),
-        source: "YouTube Music".into(),
-        ..Default::default()
-    });
+/// Welcher Songtext gewinnt? Der Reihe nach:
+/// 1. Zeitstempel von YT Music – gehören genau zur gespielten Audiospur;
+/// 2. Zeitstempel von lrclib – von Fans getippt, passen oft, aber nicht immer;
+/// 3. irgendein Text ohne Zeiten (lieber als keiner).
+pub fn pick(lrclib: Option<Lyrics>, youtube: Option<YoutubeLyrics>) -> Option<Lyrics> {
+    if youtube.as_ref().is_some_and(|yt| yt.synced.is_some()) {
+        return youtube.map(YoutubeLyrics::into_lyrics);
+    }
     match lrclib {
         Some(found) if found.synced.is_some() || found.plain.is_some() => Some(found),
-        other => youtube.or(other),
+        other => youtube.map(YoutubeLyrics::into_lyrics).or(other),
     }
 }
 
@@ -205,14 +232,23 @@ mod tests {
     }
 
     #[test]
-    fn youtube_text_fills_gaps_but_never_beats_timestamps() {
+    fn youtube_plain_text_fills_gaps_but_never_beats_timestamps() {
         let synced = Lyrics { synced: Some("[00:01.00]a".into()), ..Default::default() };
-        let yt = Some("Zeile".to_string());
-        assert_eq!(with_fallback(Some(synced.clone()), yt.clone()), Some(synced));
-        assert_eq!(with_fallback(None, yt.clone()).unwrap().source, "YouTube Music");
+        let yt = YoutubeLyrics::new(Some("Zeile".into()), None, None);
+        assert_eq!(pick(Some(synced.clone()), yt.clone()), Some(synced));
+        assert_eq!(pick(None, yt.clone()).unwrap().source, "YouTube Music");
         let instrumental = Lyrics { instrumental: true, ..Default::default() };
-        assert_eq!(with_fallback(Some(instrumental), yt).unwrap().plain.as_deref(), Some("Zeile"));
-        assert_eq!(with_fallback(None, Some("  ".into())), None);
+        assert_eq!(pick(Some(instrumental), yt).unwrap().plain.as_deref(), Some("Zeile"));
+        assert_eq!(YoutubeLyrics::new(Some("  ".into()), None, None), None);
+    }
+
+    #[test]
+    fn youtube_timestamps_win_over_lrclib() {
+        let lrclib = Lyrics { synced: Some("[00:01.00]a".into()), source: "lrclib.net".into(), ..Default::default() };
+        let yt = YoutubeLyrics::new(Some("a".into()), Some("[00:01.25]a".into()), Some("Musixmatch".into()));
+        let best = pick(Some(lrclib), yt).unwrap();
+        assert_eq!(best.synced.as_deref(), Some("[00:01.25]a"));
+        assert_eq!(best.source, "YouTube Music · Musixmatch");
     }
 
     #[test]

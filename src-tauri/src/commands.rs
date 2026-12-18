@@ -156,13 +156,15 @@ pub async fn get_lyrics(
     }
     // Netzwerk und Warten blockieren: in einem eigenen Thread, damit andere Befehle weiterlaufen.
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let lrclib = crate::lyrics::fetch(&artist, &title, &album, duration_ms)?;
-        if lrclib.as_ref().is_some_and(|l| l.synced.is_some()) {
-            return Ok(lrclib);
-        }
-        // Plan B: Text, den die Firefox-Erweiterung bei YT Music gefunden hat.
+        // lrclib gleichzeitig laden, während die Erweiterung bei YT Music nachschlägt.
+        let lrclib = std::thread::spawn(move || crate::lyrics::fetch(&artist, &title, &album, duration_ms));
         let youtube = video_id.and_then(|id| crate::bridge::youtube_lyrics(&id, std::time::Duration::from_secs(4)));
-        Ok(crate::lyrics::with_fallback(lrclib, youtube))
+        if youtube.as_ref().is_some_and(|yt| yt.synced.is_some()) {
+            // Genaueste Quelle schon da – lrclib läuft im Hintergrund zu Ende (füllt nur den Speicher).
+            return Ok(crate::lyrics::pick(None, youtube));
+        }
+        let lrclib = lrclib.join().map_err(|_| "lrclib-Thread abgestürzt".to_string())??;
+        Ok(crate::lyrics::pick(lrclib, youtube))
     })
     .await
     .map_err(|e| format!("Songtext-Thread: {e}"))?;
