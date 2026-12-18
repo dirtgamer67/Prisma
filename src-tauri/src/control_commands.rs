@@ -6,6 +6,8 @@ use crate::audio_sessions::AppVolume;
 use crate::audio_volume::{self, MasterVolume};
 use crate::network::{self, NetworkState};
 use crate::app_actions;
+use crate::bluetooth::{self, BtDevice};
+use crate::wifi::{self, ConnectOutcome, WifiNetwork};
 use crate::outside_click;
 use tauri::AppHandle;
 
@@ -40,6 +42,39 @@ pub async fn set_radio(kind: String, on: bool) -> Result<NetworkState, String> {
     network::set_radio(&kind, on).inspect_err(|e| log::error!("{e}"))
 }
 
+/// Langsame Windows-Aufrufe (Suchen, Verbinden, Koppeln) nicht im Oberflächen-Takt ausführen.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| format!("Hintergrund-Aufgabe: {e}"))?
+        .inspect_err(|e| if e != "location" { log::error!("{e}") })
+}
+
+#[tauri::command]
+pub async fn wifi_scan() -> Result<Vec<WifiNetwork>, String> {
+    blocking(wifi::scan).await
+}
+
+#[tauri::command]
+pub async fn wifi_connect(ssid: String, password: Option<String>) -> Result<ConnectOutcome, String> {
+    blocking(move || wifi::connect(&ssid, password.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn wifi_disconnect() -> Result<(), String> {
+    blocking(wifi::disconnect).await
+}
+
+#[tauri::command]
+pub async fn bluetooth_devices() -> Result<Vec<BtDevice>, String> {
+    blocking(bluetooth::devices).await
+}
+
+#[tauri::command]
+pub async fn bluetooth_pair(id: String) -> Result<bool, String> {
+    blocking(move || bluetooth::pair(&id)).await
+}
+
 /// Klicks außerhalb des Docks melden (Ereignis `outside-click`), solange ein Panel offen ist.
 #[tauri::command]
 pub fn watch_outside_clicks(app: AppHandle, on: bool) -> Result<(), String> {
@@ -54,6 +89,8 @@ pub async fn open_settings(page: String) -> Result<(), String> {
         "network" => "ms-settings:network",
         "wifi" => "ms-settings:network-wifi",
         "bluetooth" => "ms-settings:bluetooth",
+        "location" => "ms-settings:privacy-location",
+        "networks" => "ms-availablenetworks:",
         other => return Err(format!("Unbekannte Einstellungsseite: {other}")),
     };
     app_actions::open_uri(uri).inspect_err(|e| log::error!("{e}"))

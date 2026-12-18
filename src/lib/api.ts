@@ -7,6 +7,9 @@ import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type {
   AppVolume,
   BarRect,
+  BtDevice,
+  ConnectOutcome,
+  WifiNetwork,
   SearchEntry,
   MasterVolume,
   NetworkState,
@@ -130,7 +133,7 @@ export const setRadio = (kind: "wifi" | "bluetooth", on: boolean) => invoke<Netw
 export function onNetworkChanged(callback: (state: NetworkState) => void): Promise<UnlistenFn> {
   return listen<NetworkState>("network-changed", (event) => callback(event.payload));
 }
-export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth") => invoke<void>("open_settings", { page });
+export const openSettings = (page: "sound" | "network" | "wifi" | "bluetooth" | "location" | "networks") => invoke<void>("open_settings", { page });
 /** Klicks außerhalb des Docks melden lassen (nur solange ein Panel offen ist). */
 export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
 export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {
@@ -146,3 +149,11 @@ export const searchWeb = (query: string) => invoke<void>("search_web", { query }
 export function onSearchOpened(callback: () => void): Promise<UnlistenFn> {
   return listen("search-opened", () => callback());
 }
+
+// --- WLAN-/Bluetooth-Listen im Kontrollzentrum ---
+/** Fehler "location" = Windows erlaubt die WLAN-Suche nur mit Standortzugriff. */
+export const wifiScan = () => invoke<WifiNetwork[]>("wifi_scan");
+export const wifiConnect = (ssid: string, password?: string) => invoke<ConnectOutcome>("wifi_connect", { ssid, password: password ?? null });
+export const wifiDisconnect = () => invoke<void>("wifi_disconnect");
+export const bluetoothDevices = () => invoke<BtDevice[]>("bluetooth_devices");
+export const bluetoothPair = (id: string) => invoke<boolean>("bluetooth_pair", { id });

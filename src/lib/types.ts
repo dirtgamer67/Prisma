@@ -142,3 +142,21 @@ export interface SearchEntry {
   kind: "app" | "file";
   folder: string | null;
 }
+
+/** WLAN-Netz in der Nähe (Liste im Kontrollzentrum). */
+export interface WifiNetwork {
+  ssid: string;
+  /** 0–4 */
+  signal: number;
+  secured: boolean;
+  connected: boolean;
+}
+export type ConnectOutcome = "connected" | "needsPassword" | "failed";
+
+/** Bluetooth-Gerät: gekoppelt oder in der Nähe. */
+export interface BtDevice {
+  id: string;
+  name: string;
+  paired: boolean;
+  connected: boolean;
+}

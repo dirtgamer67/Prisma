@@ -8,7 +8,9 @@
   import type { ControlState } from "../controlState.svelte";
   import { throttle, type Throttled } from "../throttle";
   import type { AppVolume } from "../types";
-  import NetIcon from "./NetIcon.svelte";
+  import BluetoothList from "./BluetoothList.svelte";
+  import RadioTiles from "./RadioTiles.svelte";
+  import WifiList from "./WifiList.svelte";
   import SpeakerIcon from "./SpeakerIcon.svelte";
   import VolumeSlider from "./VolumeSlider.svelte";
 
@@ -64,11 +66,16 @@
     return sender;
   }
 
-  const net = $derived(control.network);
-  const netTitle = $derived(
-    !net || net.kind === "none" ? "Nicht verbunden" : net.kind === "wlan" ? (net.name ?? "WLAN") : net.kind === "ethernet" ? "Ethernet" : "Mobilfunk",
-  );
-  const netDetail = $derived(!net || net.kind === "none" ? "" : net.internet ? "Verbunden" : "Kein Internet");
+  // Liste der WLAN-Netze / Bluetooth-Geräte statt der Lautstärke (Pfeil an der Kachel).
+  let view = $state<"wifi" | "bluetooth" | null>(null);
+
+  // Höhe ändert sich (Liste geladen, Ansicht gewechselt) → Rust muss den klickbaren Bereich anpassen.
+  $effect(() => {
+    if (!element) return;
+    const observer = new ResizeObserver(() => onlayout());
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
 
   /** Aus dem Dock heraus nach oben ausfahren. */
   function extend(_node: Element, { duration = 220 } = {}) {
@@ -88,31 +95,13 @@
   out:extend|global={{ duration: 160 }}
   onintroend={onlayout}
 >
-  <div class="tiles">
-    <button
-      class="tile"
-      class:on={net?.wifiOn}
-      disabled={net?.wifiOn == null}
-      title={net?.wifiOn ? "WLAN ausschalten" : "WLAN einschalten"}
-      onclick={() => net?.wifiOn != null && control.setRadio("wifi", !net.wifiOn)}
-    >
-      <NetIcon network={net} size={20} />
-      <span class="tile-text"><b>{netTitle}</b><small>{netDetail || (net?.wifiOn ? "WLAN an" : "WLAN aus")}</small></span>
-    </button>
-    <button
-      class="tile"
-      class:on={net?.bluetoothOn}
-      disabled={net?.bluetoothOn == null}
-      title={net?.bluetoothOn ? "Bluetooth ausschalten" : "Bluetooth einschalten"}
-      onclick={() => net?.bluetoothOn != null && control.setRadio("bluetooth", !net.bluetoothOn)}
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M7 7l10 10-5 4V3l5 4L7 17" />
-      </svg>
-      <span class="tile-text"><b>Bluetooth</b><small>{net?.bluetoothOn == null ? "nicht vorhanden" : net.bluetoothOn ? "An" : "Aus"}</small></span>
-    </button>
-  </div>
+  <RadioTiles {control} {view} onview={(next) => (view = view === next ? null : next)} />
 
+  {#if view === "wifi"}
+    <WifiList wifiOn={control.network?.wifiOn ?? null} />
+  {:else if view === "bluetooth"}
+    <BluetoothList bluetoothOn={control.network?.bluetoothOn ?? null} />
+  {:else}
   {#if control.master}
     {@const master = control.master}
     <div class="row master">
@@ -143,6 +132,8 @@
         </li>
       {/each}
     </ul>
+  {/if}
+
   {/if}
 
   <div class="links">
@@ -180,44 +171,6 @@
     font: inherit;
     background: transparent;
     cursor: default;
-  }
-  .tiles {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .tile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
-    border-radius: 12px;
-    text-align: left;
-    background: rgba(255, 255, 255, 0.08);
-    transition: background 0.15s ease;
-  }
-  .tile:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.14);
-  }
-  .tile.on {
-    background: color-mix(in srgb, #6cb4ff 55%, rgba(255, 255, 255, 0.1));
-  }
-  .tile:disabled {
-    opacity: 0.45;
-  }
-  .tile-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .tile-text b,
-  .tile-text small {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .tile-text small {
-    opacity: 0.75;
   }
   .row {
     display: flex;

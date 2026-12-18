@@ -16,8 +16,10 @@ mod fullscreen;
 pub mod guard;
 mod icons;
 mod logging;
+mod bluetooth;
 mod network;
 mod outside_click;
+mod wifi;
 mod search_commands;
 mod search_index;
 mod search_window;
@@ -90,6 +92,11 @@ pub fn run() {
             control_commands::set_radio,
             control_commands::open_settings,
             control_commands::watch_outside_clicks,
+            control_commands::wifi_scan,
+            control_commands::wifi_connect,
+            control_commands::wifi_disconnect,
+            control_commands::bluetooth_devices,
+            control_commands::bluetooth_pair,
             search_commands::search_entries,
             search_commands::toggle_search,
             search_commands::hide_search,
