@@ -13,19 +13,21 @@ export interface Theme {
   /** Glanz und Randhelligkeit 0..1. */
   sheen: number;
   corners: Corners;
+  /** Liquid-Glass-Effekte (Lichtfleck, Glas-Dicke, Federn beim Klick) – gilt über die Klasse `liquid` an <html>. */
+  light: boolean;
 }
 
-export const DEFAULT_THEME: Theme = { tint: "#181820", strength: 0.35, blur: 1, sheen: 0.5, corners: "round" };
+export const DEFAULT_THEME: Theme = { tint: "#181820", strength: 0.35, blur: 1, sheen: 0.5, corners: "round", light: true };
 
 /** Fertige Vorlagen für die Einstellungen. */
 export const PRESETS: { name: string; theme: Theme }[] = [
   { name: "Prisma", theme: DEFAULT_THEME },
-  { name: "Klar", theme: { tint: "#202030", strength: 0.05, blur: 0, sheen: 0.7, corners: "round" } },
-  { name: "Nacht", theme: { tint: "#07070b", strength: 0.8, blur: 1, sheen: 0.3, corners: "round" } },
-  { name: "Ozean", theme: { tint: "#0b2a4a", strength: 0.45, blur: 1, sheen: 0.55, corners: "round" } },
-  { name: "Sakura", theme: { tint: "#4a1c33", strength: 0.42, blur: 0.7, sheen: 0.6, corners: "round" } },
-  { name: "Wald", theme: { tint: "#123a24", strength: 0.42, blur: 1, sheen: 0.45, corners: "small" } },
-  { name: "Kante", theme: { tint: "#141414", strength: 1, blur: 0, sheen: 0.25, corners: "square" } },
+  { name: "Klar", theme: { tint: "#202030", strength: 0.05, blur: 0, sheen: 0.7, corners: "round", light: true } },
+  { name: "Nacht", theme: { tint: "#07070b", strength: 0.8, blur: 1, sheen: 0.3, corners: "round", light: true } },
+  { name: "Ozean", theme: { tint: "#0b2a4a", strength: 0.45, blur: 1, sheen: 0.55, corners: "round", light: true } },
+  { name: "Sakura", theme: { tint: "#4a1c33", strength: 0.42, blur: 0.7, sheen: 0.6, corners: "round", light: true } },
+  { name: "Wald", theme: { tint: "#123a24", strength: 0.42, blur: 1, sheen: 0.45, corners: "small", light: true } },
+  { name: "Kante", theme: { tint: "#141414", strength: 1, blur: 0, sheen: 0.25, corners: "square", light: true } },
 ];
 
 const RADIUS: Record<Corners, number> = { round: 8, small: 4, square: 0 };
@@ -55,7 +57,7 @@ export function themeVars(theme: Theme): Record<string, string> {
   };
 }
 
-/** Ist das Theme genau eine Vorlage? (für die Markierung in den Einstellungen) */
+/** Ist das Theme genau eine Vorlage? (für die Markierung in den Einstellungen; Lichteffekte zählen nicht) */
 export function presetName(theme: Theme): string | null {
   const same = (a: Theme, b: Theme) =>
     a.tint.toLowerCase() === b.tint.toLowerCase() &&

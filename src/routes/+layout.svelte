@@ -1,5 +1,6 @@
 <script lang="ts">
   import "$lib/styles/glass.css";
+  import "$lib/styles/liquid.css";
   import { getTheme, onThemeChanged, reportError } from "$lib/api";
   import { themeVars, type Theme } from "$lib/theme";
 
@@ -8,6 +9,7 @@
   // Theme gilt in jedem Fenster (Dock, Suche, Startmenü, Einstellungen …) und ändert sich live.
   function applyTheme(theme: Theme) {
     for (const [name, value] of Object.entries(themeVars(theme))) document.documentElement.style.setProperty(name, value);
+    document.documentElement.classList.toggle("liquid", theme.light);
   }
   $effect(() => {
     getTheme().then(applyTheme).catch((err) => reportError("Theme laden", err));

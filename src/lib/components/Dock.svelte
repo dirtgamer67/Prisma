@@ -170,6 +170,8 @@
   });
 
   function onPointerMove(event: PointerEvent) {
+    // Lichtfleck (liquid.css) folgt der Maus – direkt am Element, kein Svelte-Zustand.
+    bar.style.setProperty("--light-x", `${event.clientX - bar.getBoundingClientRect().left}px`);
     motion.move(event.clientX);
   }
   function onPointerEnter(event: PointerEvent) {

@@ -3,6 +3,7 @@
   import * as api from "../api";
   import { DEFAULT_THEME, presetName, PRESETS, type Corners, type Theme } from "../theme";
   import { throttle } from "../throttle";
+  import SettingToggle from "./SettingToggle.svelte";
 
   let theme = $state<Theme>({ ...DEFAULT_THEME });
   const active = $derived(presetName(theme));
@@ -31,7 +32,7 @@
   <h2>Vorlagen</h2>
   <div class="presets">
     {#each PRESETS as preset (preset.name)}
-      <button type="button" class="preset" class:active={active === preset.name} onclick={() => change(preset.theme)}>
+      <button type="button" class="preset" class:active={active === preset.name} onclick={() => change({ ...preset.theme, light: theme.light })}>
         <span
           class="swatch"
           style:background="color-mix(in srgb, {preset.theme.tint} {Math.round(20 + preset.theme.strength * 80)}%, #9aa4b8)"
@@ -70,6 +71,9 @@
       {/each}
     </div>
   </div>
+
+  <h2>Effekte</h2>
+  <SettingToggle label="Lichteffekte" hint="Licht folgt der Maus, Glas wirkt dick, Icons federn beim Klick" checked={theme.light} onchange={(light) => change({ light })} />
 </section>
 
 <style>

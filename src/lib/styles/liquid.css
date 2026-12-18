@@ -1,0 +1,42 @@
+/* Liquid-Glass-Effekte (Etappe 6, Teil D). Gelten nur mit der Klasse `liquid` an <html>
+   (Theme-Schalter „Lichteffekte“, gesetzt in routes/+layout.svelte). Reines CSS: keine Timer,
+   nur Mausbewegung (--light-x) und Klick lösen etwas aus. */
+
+/* Glas-Dicke: helle Lichtkante oben, dunklere Kante unten, weiches Innenlicht. */
+:root.liquid .bar {
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 10px 14px -12px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    inset 0 -8px 12px -10px rgba(0, 0, 0, 0.3);
+}
+
+/* Lichtfleck: spiegelt sich unter der Maus im Glas (liegt unter den Icons). */
+:root.liquid .bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(140px 70px at var(--light-x, 50%) 0%, rgba(255, 255, 255, 0.3), transparent 70%),
+    radial-gradient(220px 60px at var(--light-x, 50%) 100%, rgba(255, 255, 255, 0.1), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+:root.liquid .bar:hover::before {
+  opacity: 1;
+}
+
+/* Icons federn wie Gel: beim Drücken breit und flach, beim Loslassen mit Nachschwingen zurück. */
+:root.liquid .dock-icon img,
+:root.liquid .dock-icon .placeholder {
+  transform-origin: 50% 100%;
+  transition: transform 0.45s cubic-bezier(0.34, 1.9, 0.6, 1);
+}
+:root.liquid .dock-icon:active img,
+:root.liquid .dock-icon:active .placeholder {
+  transform: scale(1.12, 0.84);
+  transition: transform 0.09s ease-out;
+}
