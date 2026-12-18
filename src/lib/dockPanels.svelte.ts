@@ -1,10 +1,10 @@
-// Welches Panel über dem Dock-Balken offen ist: Kontrollzentrum, Mini-Player oder Tray-Überlauf.
+// Welches Panel über dem Dock-Balken offen ist: Kontrollzentrum, Mini-Player, Tray-Überlauf oder Glas-Menü.
 // Es ist immer höchstens EINS offen – darum ein einziger Wert statt drei Schalter.
 // Klick außerhalb des Docks schließt es (Maus-Haken in Rust läuft nur, solange eins offen ist).
 import * as api from "./api";
 import type { BarRect } from "./types";
 
-export type PanelName = "control" | "mini" | "tray";
+export type PanelName = "control" | "mini" | "tray" | "menu";
 
 interface Options {
   /** Gerade verdeckt (Fenster-Vorschau offen) → kein Panel zeigen. */
@@ -21,6 +21,9 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
   let controlRight = $state(12);
   /** Mitte des Pfeils „^“ – darüber steht der Tray-Überlauf. */
   let trayCenter = $state(0);
+  /** Glas-Menü: für welches Dock-Icon (Pfad) und über welcher Stelle. */
+  let menuPath = $state<string | null>(null);
+  let menuAnchor = $state(0);
 
   const visible = $derived(open !== null && !blocked() && (open !== "mini" || hasMedia()) ? open : null);
 
@@ -57,6 +60,12 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     get trayCenter() {
       return trayCenter;
     },
+    get menuPath() {
+      return menuPath;
+    },
+    get menuAnchor() {
+      return menuAnchor;
+    },
     elements,
     toggle,
     close(name: PanelName) {
@@ -65,6 +74,16 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     toggleControl(barRight: number) {
       if (open !== "control") controlRight = Math.max(8, window.innerWidth - barRight);
       toggle("control");
+    },
+    /** Rechtsklick auf ein Icon: Menü dort öffnen; nochmal auf dasselbe Icon schließt es. */
+    toggleMenu(path: string, centerX: number) {
+      if (open === "menu" && menuPath === path) {
+        open = null;
+        return;
+      }
+      menuPath = path;
+      menuAnchor = centerX;
+      open = "menu";
     },
     toggleTray(centerX: number) {
       trayCenter = centerX;
@@ -81,7 +100,7 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
       }
       // Kontrollzentrum und Tray-Überlauf: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert
       // transform) – sonst bekäme Rust beim Öffnen ein kleineres Rechteck und schnitte den Rand ab.
-      for (const el of [elements.control, elements.tray]) {
+      for (const el of [elements.control, elements.tray, elements.menu]) {
         if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
       }
       return rects;

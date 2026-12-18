@@ -4,8 +4,11 @@
   import type { DockPanels } from "../dockPanels.svelte";
   import type { NowPlaying } from "../nowPlaying.svelte";
   import type { TrayState } from "../trayState.svelte";
+  import type { DockItem } from "../types";
   import type { SettingSwitch } from "../videoSwitch.svelte";
   import ControlCenter from "./ControlCenter.svelte";
+  import type { MenuEntry } from "../dockMenu";
+  import GlassMenu from "./GlassMenu.svelte";
   import MiniPlayer from "./MiniPlayer.svelte";
   import TrayOverflow from "./TrayOverflow.svelte";
 
@@ -16,9 +19,11 @@
     now: NowPlaying;
     musicMode: SettingSwitch;
     lyrics: SettingSwitch;
+    /** Glas-Menü: Icon, für das es offen ist, samt Bild und Einträgen. */
+    menu: { item: DockItem; icon: string | undefined; entries: MenuEntry[] } | null;
     onlayout: () => void;
   }
-  let { panels, control, tray, now, musicMode, lyrics, onlayout }: Props = $props();
+  let { panels, control, tray, now, musicMode, lyrics, menu, onlayout }: Props = $props();
 </script>
 
 {#if panels.visible === "control"}
@@ -27,6 +32,18 @@
 
 {#if panels.visible === "tray"}
   <TrayOverflow {tray} centerX={panels.trayCenter} bind:element={panels.elements.tray} {onlayout} onclose={() => panels.close("tray")} />
+{/if}
+
+{#if panels.visible === "menu" && menu}
+  <GlassMenu
+    item={menu.item}
+    icon={menu.icon}
+    anchorX={panels.menuAnchor}
+    entries={menu.entries}
+    bind:element={panels.elements.menu}
+    {onlayout}
+    onclose={() => panels.close("menu")}
+  />
 {/if}
 
 {#if panels.visible === "mini"}

@@ -127,3 +127,18 @@ fn tap_key(vk: VIRTUAL_KEY) {
         log::warn!("SendInput hat nur {sent} von {} Eingaben gesendet", inputs.len());
     }
 }
+
+/// Explorer öffnen und die Datei darin markieren („Dateispeicherort öffnen“).
+pub fn show_in_folder(path: &str) -> Result<(), String> {
+    if !Path::new(path).exists() {
+        return Err(format!("{path} gibt es nicht"));
+    }
+    let args = to_wide(&format!("/select,\"{path}\""));
+    // SAFETY: Alle Texte sind nullterminiert und leben bis nach dem Aufruf.
+    let result = unsafe { ShellExecuteW(None, w!("open"), w!("explorer.exe"), PCWSTR(args.as_ptr()), PCWSTR::null(), SW_SHOWNORMAL) };
+    let code = result.0 as isize;
+    if code <= 32 {
+        return Err(format!("Explorer für {path} nicht geöffnet (Fehlercode {code})"));
+    }
+    Ok(())
+}

@@ -10,7 +10,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig.
 - Etappe 3 (Musik) ist fertig: Widget (SMTC), Songtexte (lrclib.net + YT Music), Firefox-Erweiterung.
 - Etappe 4 (Musikvideo) ist fertig (wartet auf Bestätigung im Alltag): Musik-Modus auf dem Desktop im Stil von Glass Dock (Video oder verschwommenes Cover, Leuchtrand, große Uhr, Songtext-Zeile, „Läuft gerade“-Liste), Sync gemessen Ø ~23 ms, Start < 1 s, Knopf im Widget, Mini-Player über dem Dock (Klick aufs Widget, Zufall/Wiederholen über die Erweiterung, Spulen, Songtext an/aus), Start-Animation des Musik-Modus, Rand/Balken zur Musik, nächstes Video vorladen. Nicht machbar: Leuchtfarbe live aus dem Video (iframe). 
-- Etappe 5 (Kontrollzentrum) läuft, Reihenfolge A → B → C → D: A Kontrollzentrum + Lautstärke pro App (fertig), B Schnellsuche (fertig), C Glas-Startmenü (fertig), D Tray-Icons (gebaut, Klicks noch im Alltag bestätigen).
+- Etappe 5 (Kontrollzentrum) ist fertig: Kontrollzentrum + Lautstärke pro App, Schnellsuche, Glas-Startmenü, Tray-Icons mit Überlauf „^“.
+- Etappe 6 (Liquid Glass) läuft, Reihenfolge A → B → C → D: A Glas-Kontextmenü (gebaut, wartet auf Bestätigung), B Visualizer (Dock-Rand pulsiert zur Musik), C Themes + Einstellungsfenster mit Reitern, D Liquid-Glass-Effekte.
 - Vorbild fürs Design ist das alte „Glass Dock“ des Nutzers (Musik-Pille links, Dock mit Infobereich, Musik-Modus, Glas-Startmenü, Einstellungen mit Reitern).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
@@ -21,7 +22,6 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Store-Apps (z. B. WhatsApp, Rechner): Icon fehlt (steckt im App-Paket, nicht in der .exe) → Platzhalter-Buchstabe. Anheften startet sie nicht zuverlässig (bräuchten ihre App-ID).
 - Minimierte Store-Apps können als `ApplicationFrameHost.exe` erscheinen.
 - Dock nur auf dem Hauptbildschirm; Bildschirmwechsel/Auflösungsänderung erst nach Neustart.
-- Kontextmenü ist ein normales Windows-Menü (Glas-Menü kommt mit Etappe 6).
 - Nur die Taskleiste des Hauptbildschirms wird ersetzt; Win+A / Win+N gehen weiter. Tray: welche Icons direkt im Dock stehen, entscheidet die Windows-Auswahl (Einstellungen › Taskleiste › Andere Taskleistensymbole); Änderungen dort gelten ab dem nächsten Tray-Ereignis.
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
 - Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
@@ -75,7 +75,7 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/magnify.ts             Rechnung für die Hover-Vergrößerung (reine Funktion, getestet)
   lib/dockMotion.ts          Takt der Vergrößerung: erst Glas verschieben, dann zeichnen (getestet)
   lib/dockItems.ts           angepinnte + laufende Apps zu Dock-Einträgen zusammenführen
-  lib/contextMenu.ts         Rechtsklick-Menü (natives Windows-Menü)
+  lib/dockMenu.ts            Einträge des Glas-Kontextmenüs (getestet)
   lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)
   lib/mediaClock.ts          Wiedergabe-Position zwischen zwei Meldungen weiterrechnen (getestet)
   lib/coverColor.ts          Akzentfarbe aus dem Albumcover (getestet)
@@ -92,11 +92,11 @@ src/                         Oberfläche (Svelte + TypeScript)
   routes/start/+page.svelte  Seite des Startmenüs (StartMenu)
   lib/startMenu.ts           alle Apps nach Anfangsbuchstaben (getestet)
   lib/throttle.ts            Regler drosseln, letzter Wert kommt immer an (getestet)
-  lib/dockPanels.svelte.ts   welches Panel über dem Balken offen ist (immer höchstens eins), Klick außerhalb, klickbare Rechtecke
+  lib/dockPanels.svelte.ts   welches Panel über dem Balken offen ist (Kontrollzentrum, Mini-Player, Tray-Überlauf, Glas-Menü – immer höchstens eins), Klick außerhalb, klickbare Rechtecke
   lib/trayState.svelte.ts    gemeinsamer Stand der Tray-Icons (Dock-Leiste + Überlauf)
   lib/sceneIntro.ts          Start- und Schluss-Animation des Musik-Modus (Web-Animations-API, getestet)
   lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget,
-                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, DockPanels, StartMenu, PowerMenu, TrayIcons, TrayButton, TrayOverflow, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
+                             MiniPlayer, ControlCenter, RadioTiles, WifiList, BluetoothList, SearchPanel, SearchResults, SearchButton, DockPanels, GlassMenu, StartMenu, PowerMenu, TrayIcons, TrayButton, TrayOverflow, StatusIcons, NetIcon, SpeakerIcon, VolumeSlider, MusicScene (Musik-Modus), SceneVideos (zwei Player-Plätze), MusicVideo (YouTube-Player), SceneClock, SceneQueue, SceneLyrics
   routes/video/+page.svelte  Seite des Video-Fensters hinter den Desktop-Icons
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
@@ -129,6 +129,7 @@ src-tauri/                   Rust-Kern
   src/audio_capture.rs       Musik per Loopback mithören (nur im Musik-Modus)
   src/audio_meter.rs         Bass/Mitten/Höhen aus dem Ton (getestet)
   src/wallpaper.rs           Musikvideo-Fenster zwischen Desktop-Hintergrund und Icons einhängen
+  src/menu_commands.rs      Befehle des Glas-Menüs: neues Fenster, Dateispeicherort öffnen
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   src/control_commands.rs    Befehle fürs Kontrollzentrum (Lautstärke, Netz, Einstellungen öffnen)
   src/audio_volume.rs        Lautstärke gesamt + pro App (Core Audio)

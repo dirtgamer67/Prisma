@@ -28,6 +28,8 @@ import type {
 export const getDockState = () => invoke<DockState>("get_dock_state");
 export const getIcon = (path: string) => invoke<string>("get_icon", { path });
 export const activateApp = (path: string) => invoke<void>("activate_app", { path });
+export const launchNew = (path: string) => invoke<void>("launch_new", { path });
+export const showInFolder = (path: string) => invoke<void>("show_in_folder", { path });
 export const quitApp = (path: string) => invoke<void>("quit_app", { path });
 export const pinApp = (path: string) => invoke<PinnedApp[]>("pin_app", { path });
 export const unpinApp = (path: string) => invoke<PinnedApp[]>("unpin_app", { path });

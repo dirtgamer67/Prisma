@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import * as api from "../api";
-  import { showItemMenu } from "../contextMenu";
+  import { menuEntries } from "../dockMenu";
   import { buildDockItems, normalizePath } from "../dockItems";
   import { createDockMotion, type MotionFrame } from "../dockMotion";
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
@@ -206,18 +206,31 @@
     }
   }
 
-  function openMenu(item: DockItem) {
+  // --- Glas-Kontextmenü (Rechtsklick) ---
+  function openMenu(item: DockItem, index: number) {
     hover.close();
-    showItemMenu(item, {
-      togglePin: () => {
-        const action = item.pinned ? api.unpinApp(item.path) : api.pinApp(item.path);
-        action.then((list) => (pinned = list)).catch((err) => api.reportError("Anheften/Lösen", err));
-      },
-      quit: () => {
-        api.quitApp(item.path).catch((err) => api.reportError(`${item.name} beenden`, err));
-      },
-    }).catch((err) => api.reportError("Kontextmenü", err));
+    const el = iconElements[index];
+    const center = el && bar ? bar.getBoundingClientRect().left + el.offsetLeft + el.offsetWidth / 2 : 0;
+    panels.toggleMenu(normalizePath(item.path), center);
   }
+  // Einträge immer aus dem aktuellen Stand (Fenster können kommen und gehen, während es offen ist).
+  const menu = $derived.by(() => {
+    const item = items.find((i) => normalizePath(i.path) === panels.menuPath);
+    if (!item) return null;
+    const fail = (what: string) => (err: unknown) => api.reportError(`${item.name}: ${what}`, err);
+    return {
+      item,
+      icon: icons[normalizePath(item.path)],
+      entries: menuEntries(item, {
+        open: () => activate(item),
+        launchNew: () => api.launchNew(item.path).catch(fail("neues Fenster")),
+        togglePin: () =>
+          (item.pinned ? api.unpinApp(item.path) : api.pinApp(item.path)).then((list) => (pinned = list)).catch(fail("anheften/lösen")),
+        showInFolder: () => api.showInFolder(item.path).catch(fail("Speicherort öffnen")),
+        quit: () => api.quitApp(item.path).catch(fail("beenden")),
+      }),
+    };
+  });
 
   onMount(() => {
     let unlisten: (() => void) | undefined;
@@ -274,7 +287,7 @@
   />
 {/if}
 
-<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} onlayout={sendLayout} />
+<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} {menu} onlayout={sendLayout} />
 
 <div class="dock">
   <div
@@ -305,7 +318,7 @@
         launching={launching[normalizePath(item.path)] ?? false}
         bind:element={iconElements[i]}
         onactivate={() => activate(item)}
-        onmenu={() => openMenu(item)}
+        onmenu={() => openMenu(item, i)}
         onhover={(inside) =>
           inside ? hover.iconEnter(normalizePath(item.path), item.running && item.windows.length > 0) : hover.iconLeave()}
       />

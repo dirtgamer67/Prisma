@@ -32,6 +32,7 @@ mod lyrics_offset;
 mod media;
 mod media_info;
 mod media_merge;
+mod menu_commands;
 mod paths;
 mod queue;
 mod settings;
@@ -72,6 +73,8 @@ pub fn run() {
             commands::get_icon,
             commands::activate_app,
             commands::quit_app,
+            menu_commands::launch_new,
+            menu_commands::show_in_folder,
             commands::pin_app,
             commands::unpin_app,
             commands::set_dock_layout,
