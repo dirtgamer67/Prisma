@@ -86,6 +86,26 @@ pub fn control(action: &str) -> Result<(), String> {
     }
 }
 
+/// An eine Stelle spulen (ms ab Liedanfang) – über die Erweiterung oder Windows.
+pub fn seek(position_ms: u64) -> Result<(), String> {
+    let from_extension = LAST.lock().ok().and_then(|l| l.as_ref().map(|i| i.source == EXTENSION_SOURCE));
+    if from_extension == Some(true) {
+        return bridge::send_seek(position_ms);
+    }
+    let session = CURRENT
+        .lock()
+        .map_err(|_| "Medien-Zustand gesperrt".to_string())?
+        .clone()
+        .ok_or("Gerade spielt nichts")?;
+    // Windows rechnet in 100-ns-Schritten.
+    let ticks = i64::try_from(position_ms).unwrap_or(i64::MAX / 10_000).saturating_mul(10_000);
+    match session.TryChangePlaybackPositionAsync(ticks).and_then(|op| op.join()) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err("Die App lässt sich nicht spulen".into()),
+        Err(err) => Err(format!("Spulen: {err}")),
+    }
+}
+
 fn run(app: &AppHandle, tx: Sender<Signal>, rx: Receiver<Signal>) -> Result<(), String> {
     // SAFETY: COM für diesen Thread starten (WinRT braucht das); bleibt bis Programmende.
     unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }

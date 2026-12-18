@@ -32,6 +32,8 @@ export const focusWindow = (hwnd: number) => invoke<void>("focus_window", { hwnd
 export const closeWindow = (hwnd: number) => invoke<void>("close_window", { hwnd });
 export const getMedia = () => invoke<MediaInfo | null>("get_media");
 export const mediaControl = (action: MediaAction) => invoke<void>("media_control", { action });
+export const mediaSeek = (positionMs: number) =>
+  invoke<void>("media_seek", { positionMs: Math.max(0, Math.round(positionMs)) });
 export const getLyrics = (media: MediaInfo) =>
   invoke<Lyrics | null>("get_lyrics", {
     artist: media.artist,

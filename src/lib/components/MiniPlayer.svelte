@@ -43,7 +43,67 @@
     const timer = setInterval(() => (clock = Date.now()), 1000);
     return () => clearInterval(timer);
   });
-  const elapsed = $derived(media ? formatTime(positionAt(media, clock) ?? 0) : "0:00");
+  // --- Spulen: Balken anklicken oder ziehen, beim Loslassen springt die Musik dorthin ---
+  const SEEK_STEP_MS = 5000;
+  /** Wohin gerade gezogen wird (0..1), null = nicht am Ziehen. */
+  let dragFraction = $state<number | null>(null);
+  let dragging = false;
+  let seekTrack = $state<HTMLDivElement>();
+
+  function fractionAt(event: PointerEvent): number {
+    const rect = seekTrack?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return 0;
+    return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  }
+  function onSeekDown(event: PointerEvent) {
+    if (event.button !== 0 || !media?.durationMs) return;
+    dragging = true;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    dragFraction = fractionAt(event);
+  }
+  function onSeekMove(event: PointerEvent) {
+    if (dragging) dragFraction = fractionAt(event);
+  }
+  function onSeekUp(event: PointerEvent) {
+    if (!dragging) return;
+    dragging = false;
+    const fraction = fractionAt(event);
+    dragFraction = fraction; // stehen lassen, bis die neue Position gemeldet wird
+    seekTo(fraction * (media?.durationMs ?? 0));
+    setTimeout(() => !dragging && (dragFraction = null), 2000); // falls keine Meldung kommt
+  }
+  function onSeekCancel() {
+    dragging = false;
+    dragFraction = null;
+  }
+  function onSeekKey(event: KeyboardEvent) {
+    if (!media?.durationMs) return;
+    const step = event.key === "ArrowRight" ? SEEK_STEP_MS : event.key === "ArrowLeft" ? -SEEK_STEP_MS : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    seekTo((positionAt(media, Date.now()) ?? 0) + step);
+  }
+  function seekTo(positionMs: number) {
+    const duration = media?.durationMs ?? 0;
+    api.mediaSeek(Math.min(Math.max(0, positionMs), duration)).catch((err) => {
+      dragFraction = null;
+      api.reportError("Spulen", err);
+    });
+  }
+  // Neue Position gemeldet (oder neues Lied) → wieder den echten Fortschritt zeigen.
+  $effect(() => {
+    void progress?.key;
+    void media?.title;
+    if (!dragging) dragFraction = null;
+  });
+
+  const elapsed = $derived(
+    dragFraction !== null && media?.durationMs
+      ? formatTime(dragFraction * media.durationMs)
+      : media
+        ? formatTime(positionAt(media, clock) ?? 0)
+        : "0:00",
+  );
   const total = $derived(media?.durationMs ? formatTime(media.durationMs) : "");
 
   function control(action: MediaAction) {
@@ -114,17 +174,42 @@
         {#if progress}
           <span class="progress">
             <span class="time">{elapsed}</span>
-            <span class="track">
-              {#key progress.key}
-                <span
-                  class="fill"
-                  class:running={media.playing}
-                  style:--from={progress.from}
-                  style:--remaining="{progress.remainingS}s"
-                  style:--steps={progress.steps}
-                ></span>
-              {/key}
-            </span>
+            <div
+              class="seek"
+              class:dragging={dragFraction !== null}
+              role="slider"
+              tabindex="0"
+              aria-label="Position im Lied"
+              aria-valuemin={0}
+              aria-valuemax={Math.round((media.durationMs ?? 0) / 1000)}
+              aria-valuenow={Math.round((positionAt(media, clock) ?? 0) / 1000)}
+              aria-valuetext={elapsed}
+              bind:this={seekTrack}
+              onpointerdown={onSeekDown}
+              onpointermove={onSeekMove}
+              onpointerup={onSeekUp}
+              onpointercancel={onSeekCancel}
+              onkeydown={onSeekKey}
+            >
+              <span class="track">
+                {#if dragFraction !== null}
+                  <span class="fill" style:--from={dragFraction}></span>
+                {:else}
+                  {#key progress.key}
+                    <span
+                      class="fill"
+                      class:running={media.playing}
+                      style:--from={progress.from}
+                      style:--remaining="{progress.remainingS}s"
+                      style:--steps={progress.steps}
+                    ></span>
+                  {/key}
+                {/if}
+              </span>
+              {#if dragFraction !== null}
+                <span class="thumb" style:left="{dragFraction * 100}%"></span>
+              {/if}
+            </div>
             <span class="time">{total}</span>
           </span>
         {/if}
@@ -308,10 +393,38 @@
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
   }
+  /* Großer Treffbereich um den dünnen Balken. */
+  .seek {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    height: 14px;
+    cursor: pointer;
+    outline: none;
+    touch-action: none;
+  }
+  .seek:hover .track,
+  .seek.dragging .track,
+  .seek:focus-visible .track {
+    height: 5px;
+  }
+  .thumb {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+    pointer-events: none;
+  }
   .track {
     position: relative;
     flex: 1;
     height: 3px;
+    transition: height 120ms ease;
     border-radius: 2px;
     background: rgba(255, 255, 255, 0.2);
     overflow: hidden;

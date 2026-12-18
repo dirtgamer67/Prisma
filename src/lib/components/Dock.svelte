@@ -146,7 +146,8 @@
       showMini ? miniElement : undefined,
     ];
     return open
-      .filter((el): el is HTMLDivElement => el !== undefined)
+      // bind:this setzt beim Ausblenden null – solche Panels gibt es nicht mehr.
+      .filter((el): el is HTMLDivElement => el != null)
       .map((el) => el.getBoundingClientRect())
       .map((r) => ({ x: r.left, y: r.top, width: r.width, height: r.height }));
   }

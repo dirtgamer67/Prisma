@@ -140,6 +140,12 @@ pub async fn media_control(action: String) -> Result<(), String> {
     logged(crate::media::control(&action))
 }
 
+/// An eine Stelle im Lied spulen (ms ab Anfang).
+#[tauri::command]
+pub async fn media_seek(position_ms: u64) -> Result<(), String> {
+    logged(crate::media::seek(position_ms))
+}
+
 /// Songtext zum aktuellen Titel (lrclib.net). `None`, wenn keiner gefunden wurde
 /// oder Songtexte in den Einstellungen ausgeschaltet sind.
 #[tauri::command]

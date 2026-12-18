@@ -133,9 +133,18 @@ fn store_youtube_lyrics(video_id: String, lyrics: Option<YoutubeLyrics>) {
     YT_LYRICS_ARRIVED.notify_all();
 }
 
-/// Befehl an das YT-Music-Tab schicken ("toggle", "next", "previous").
+/// Befehl an das YT-Music-Tab schicken ("toggle", "next", "previous", "shuffle", "repeat").
 pub fn send_command(action: &str) -> Result<(), String> {
-    let text = serde_json::json!({ "type": "control", "action": action }).to_string();
+    send(&serde_json::json!({ "type": "control", "action": action }))
+}
+
+/// YT Music an diese Stelle spulen (ms ab Liedanfang).
+pub fn send_seek(position_ms: u64) -> Result<(), String> {
+    send(&serde_json::json!({ "type": "control", "action": "seek", "positionMs": position_ms }))
+}
+
+fn send(message: &serde_json::Value) -> Result<(), String> {
+    let text = message.to_string();
     let mut writers = WRITERS.lock().map_err(|_| "Erweiterungs-Verbindungen gesperrt".to_string())?;
     let mut sent = false;
     for (_, writer) in writers.iter_mut() {

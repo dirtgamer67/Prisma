@@ -59,6 +59,7 @@ pub fn run() {
             commands::close_window,
             commands::get_media,
             commands::media_control,
+            commands::media_seek,
             commands::get_lyrics,
             commands::set_video_visible,
             commands::get_music_video_enabled,

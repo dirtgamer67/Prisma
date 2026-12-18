@@ -263,7 +263,7 @@ function tick() {
   timer = setTimeout(tick, video && !video.paused ? PLAYING_INTERVAL_MS : PAUSED_INTERVAL_MS);
 }
 
-/** Befehle vom Dock: Play/Pause, weiter, zurück, Zufall, Wiederholen – über die Knöpfe von YT Music. */
+/** Befehle vom Dock: Play/Pause, weiter, zurück, Zufall, Wiederholen (Knöpfe von YT Music), Spulen. */
 function onCommand(message) {
   if (!message || message.type !== "control") return;
   const button = (name) => document.querySelector(`ytmusic-player-bar .${name}, ytmusic-player-bar #${name}`);
@@ -283,6 +283,9 @@ function onCommand(message) {
       break;
     case "shuffle":
       button("shuffle")?.click();
+      break;
+    case "seek":
+      if (video && Number.isFinite(message.positionMs)) video.currentTime = Math.max(0, message.positionMs / 1000);
       break;
     case "repeat":
       button("repeat")?.click(); // schaltet weiter: aus → alle → eins → aus
