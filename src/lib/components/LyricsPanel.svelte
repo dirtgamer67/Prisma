@@ -38,12 +38,19 @@
     // Ohne aktuelle Zeile (z. B. Pause) beim Öffnen trotzdem an die richtige Stelle.
     const line = lineElements[now.lineIndex];
     if (body && line) body.scrollTop = line.offsetTop - body.clientHeight / 2 + line.offsetHeight / 2;
+    // Neues Lied = anderer Text = andere Höhe: den Bereich jedes Mal neu melden,
+    // sonst bleibt ein Streifen des alten, größeren Fensters stehen.
+    if (!element) return;
+    const observer = new ResizeObserver(() => onlayout());
+    observer.observe(element);
+    return () => observer.disconnect();
   });
 </script>
 
 <div
   class="lyrics-panel"
   bind:this={element}
+  onanimationend={(event) => event.target === element && onlayout()}
   style:left="{left}px"
   style:width="{WIDTH}px"
   style:--accent={accentCss(now.accent)}
