@@ -57,6 +57,12 @@ export const setMusicVideoEnabled = (enabled: boolean) => invoke<void>("set_musi
 export function onMusicVideoEnabled(callback: (enabled: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>("music-video-enabled", (event) => callback(event.payload));
 }
+export const getLyricsOffsets = () => invoke<Record<string, number>>("get_lyrics_offsets");
+export const setLyricsOffset = (key: string, offsetMs: number) =>
+  invoke<number>("set_lyrics_offset", { key, offsetMs: Math.round(offsetMs) });
+export function onLyricsOffsets(callback: (offsets: Record<string, number>) => void): Promise<UnlistenFn> {
+  return listen<Record<string, number>>("lyrics-offsets", (event) => callback(event.payload));
+}
 export const getLyricsVisible = () => invoke<boolean>("get_lyrics_visible");
 export const setLyricsVisible = (visible: boolean) => invoke<void>("set_lyrics_visible", { visible });
 export function onLyricsVisible(callback: (visible: boolean) => void): Promise<UnlistenFn> {

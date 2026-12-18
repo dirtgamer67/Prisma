@@ -241,6 +241,28 @@ fn hide_video_later(app: AppHandle) {
     }
 }
 
+/// Ereignis an alle Fenster, wenn sich ein Songtext-Versatz ändert (Nutzlast: alle Versätze).
+pub const LYRICS_OFFSETS_EVENT: &str = "lyrics-offsets";
+
+#[tauri::command]
+pub fn get_lyrics_offsets(state: State<'_, AppState>) -> std::collections::BTreeMap<String, i64> {
+    lock(&state.settings, "Einstellungen").lyrics_offsets.clone()
+}
+
+/// „Text früher/später“ im Mini-Player: Versatz für ein Lied merken und allen Fenstern melden.
+#[tauri::command]
+pub fn set_lyrics_offset(app: AppHandle, key: String, offset_ms: i64, state: State<'_, AppState>) -> Result<i64, String> {
+    let (stored, all) = {
+        let mut settings = lock(&state.settings, "Einstellungen");
+        let stored = crate::lyrics_offset::set(&mut settings.lyrics_offsets, &key, offset_ms);
+        logged(settings::save(&paths::settings_file(), &settings))?;
+        (stored, settings.lyrics_offsets.clone())
+    };
+    log::info!("Songtext-Versatz für {key}: {stored} ms");
+    app.emit(LYRICS_OFFSETS_EVENT, all).map_err(|e| format!("Versatz-Ereignis: {e}"))?;
+    Ok(stored)
+}
+
 /// Ereignis an alle Fenster, wenn der Songtext ein- oder ausgeblendet wird (Nutzlast: bool).
 pub const LYRICS_VISIBLE_EVENT: &str = "lyrics-visible";
 

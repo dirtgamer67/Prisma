@@ -1,10 +1,10 @@
-// Gemeinsamer Musik-Stand für das Widget und das Songtext-Fenster:
-// was spielt, Cover-Farbe, Songtext und die gerade gesungene Zeile.
+// Gemeinsamer Musik-Stand für Widget, Mini-Player und Musik-Modus:
+// was spielt, Cover-Farbe, Songtext (mit Versatz pro Lied) und die gerade gesungene Zeile.
 // Muss beim Erzeugen einer Komponente aufgerufen werden (nutzt $effect).
 
 import * as api from "./api";
 import { accentFromImage, type Rgb } from "./coverColor";
-import { lineAt, msUntilNext, parseLrc, type LyricLine } from "./lyrics";
+import { lineAt, msUntilNext, offsetKey, parseLrc, shiftLines, type LyricLine } from "./lyrics";
 import { positionAt } from "./mediaClock";
 import type { Lyrics, MediaInfo } from "./types";
 
@@ -17,6 +17,10 @@ export interface NowPlaying {
   /** Index der gesungenen Zeile, -1 = noch keine. */
   readonly lineIndex: number;
   readonly loadingLyrics: boolean;
+  /** Versatz des Songtexts für dieses Lied in ms (positiv = später). */
+  readonly offsetMs: number;
+  /** Text früher (negativ) oder später (positiv) schieben – gilt in allen Fenstern. */
+  nudgeOffset(deltaMs: number): void;
 }
 
 export function createNowPlaying(): NowPlaying {
@@ -25,7 +29,32 @@ export function createNowPlaying(): NowPlaying {
   let lyrics = $state<Lyrics | null>(null);
   let loadingLyrics = $state(false);
   let lineIndex = $state(-1);
-  const lines = $derived(lyrics?.synced ? parseLrc(lyrics.synced) : []);
+  let offsets = $state<Record<string, number>>({});
+  const offsetMs = $derived(media ? (offsets[offsetKey(media)] ?? 0) : 0);
+  const parsed = $derived(lyrics?.synced ? parseLrc(lyrics.synced) : []);
+  const lines = $derived(shiftLines(parsed, offsetMs));
+
+  // Versatz pro Lied (settings.json) – Rust meldet jede Änderung an alle Fenster.
+  $effect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    let heard = false;
+    api
+      .onLyricsOffsets((next) => {
+        heard = true;
+        offsets = next;
+      })
+      .then((fn) => (disposed ? fn() : (unlisten = fn)))
+      .catch((err) => api.reportError("Songtext-Versatz abonnieren", err));
+    api
+      .getLyricsOffsets()
+      .then((current) => !heard && (offsets = current))
+      .catch((err) => api.reportError("Songtext-Versatz laden", err));
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  });
 
   // Wiedergabe abonnieren (Rust meldet nur echte Änderungen).
   $effect(() => {
@@ -123,6 +152,16 @@ export function createNowPlaying(): NowPlaying {
     },
     get loadingLyrics() {
       return loadingLyrics;
+    },
+    get offsetMs() {
+      return offsetMs;
+    },
+    nudgeOffset(deltaMs: number) {
+      if (!media) return;
+      const key = offsetKey(media);
+      const next = (offsets[key] ?? 0) + deltaMs;
+      offsets = { ...offsets, [key]: next }; // sofort sichtbar, Rust bestätigt per Ereignis
+      api.setLyricsOffset(key, next).catch((err) => api.reportError("Songtext-Versatz speichern", err));
     },
   };
 }

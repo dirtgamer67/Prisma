@@ -6,6 +6,17 @@ export interface LyricLine {
   text: string;
 }
 
+/** Alle Zeilen verschieben: positiv = Text kommt später (Feinjustieren pro Lied). */
+export function shiftLines(lines: LyricLine[], offsetMs: number): LyricLine[] {
+  if (offsetMs === 0) return lines;
+  return lines.map((line) => ({ ...line, timeMs: Math.max(0, line.timeMs + offsetMs) }));
+}
+
+/** Unter diesem Namen merkt sich Prisma den Versatz: Video-ID, sonst Interpret + Titel. */
+export function offsetKey(media: { videoId: string | null; artist: string; title: string }): string {
+  return media.videoId ?? `${media.artist}\u001f${media.title}`;
+}
+
 const TIME_TAG = /\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 
 /** LRC-Text in sortierte Zeilen zerlegen. Kopfzeilen wie "[ar:Band]" werden übersprungen. */

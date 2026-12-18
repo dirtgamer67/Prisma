@@ -11,6 +11,7 @@ pub mod guard;
 mod icons;
 mod logging;
 mod lyrics;
+mod lyrics_offset;
 mod media;
 mod media_info;
 mod media_merge;
@@ -66,6 +67,8 @@ pub fn run() {
             commands::set_music_video_enabled,
             commands::get_lyrics_visible,
             commands::set_lyrics_visible,
+            commands::get_lyrics_offsets,
+            commands::set_lyrics_offset,
             commands::get_queue,
         ])
         .setup(move |app| {

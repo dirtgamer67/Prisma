@@ -7,6 +7,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -40,11 +41,13 @@ pub struct Settings {
     pub music_video: bool,
     /// Songtext anzeigen (Musik-Modus und Widget). Umschalten über den Knopf im Mini-Player.
     pub show_lyrics: bool,
+    /// Songtext-Versatz pro Lied (Video-ID oder „Interpret␟Titel“ → ms), siehe lyrics_offset.rs.
+    pub lyrics_offsets: BTreeMap<String, i64>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new() }
     }
 }
 

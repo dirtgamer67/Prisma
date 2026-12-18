@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineAt, msUntilNext, parseLrc } from "./lyrics";
+import { lineAt, msUntilNext, offsetKey, parseLrc, shiftLines } from "./lyrics";
 
 describe("parseLrc", () => {
   it("liest Zeitstempel mit zwei und drei Nachkommastellen", () => {
@@ -37,5 +37,27 @@ describe("lineAt / msUntilNext", () => {
     expect(msUntilNext(lines, 500)).toBe(500);
     expect(msUntilNext(lines, 6000)).toBe(3000);
     expect(msUntilNext(lines, 9000)).toBeNull();
+  });
+});
+
+describe("Songtext-Versatz", () => {
+  const lines = [
+    { timeMs: 2750, text: "UNO" },
+    { timeMs: 11860, text: "おやぁ？" },
+  ];
+
+  it("schiebt alle Zeilen später (positiv) oder früher (negativ)", () => {
+    expect(shiftLines(lines, 500).map((l) => l.timeMs)).toEqual([3250, 12360]);
+    expect(shiftLines(lines, -1000).map((l) => l.timeMs)).toEqual([1750, 10860]);
+  });
+
+  it("geht nie vor den Liedanfang und lässt ohne Versatz alles gleich", () => {
+    expect(shiftLines(lines, -5000)[0].timeMs).toBe(0);
+    expect(shiftLines(lines, 0)).toBe(lines);
+  });
+
+  it("merkt sich den Versatz pro Video, sonst pro Interpret + Titel", () => {
+    expect(offsetKey({ videoId: "Ljr2wMSBHqU", artist: "a", title: "b" })).toBe("Ljr2wMSBHqU");
+    expect(offsetKey({ videoId: null, artist: "a", title: "b" })).toBe("a\u001fb");
   });
 });

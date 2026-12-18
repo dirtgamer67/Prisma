@@ -1,10 +1,11 @@
 <script lang="ts">
   // Mini-Player über dem Dock (wie bei Glass Dock), fährt per Klick auf das Musik-Widget aus:
   // Zufall · Zurück · Play/Pause · Weiter · Wiederholen | Cover, Titel, Fortschritt |
-  // Songtext an/aus · Musik-Modus an/aus · Einfahren.
+  // Songtext früher/später · Songtext an/aus · Musik-Modus an/aus · Einfahren.
   // Zufall/Wiederholen gibt es nur, wenn die Firefox-Erweiterung sie meldet.
   import { onMount } from "svelte";
   import { cubicOut } from "svelte/easing";
+  import LyricsOffset from "./LyricsOffset.svelte";
   import * as api from "../api";
   import { formatTime, positionAt } from "../mediaClock";
   import { accentCss, type NowPlaying } from "../nowPlaying.svelte";
@@ -20,6 +21,8 @@
     onclose: () => void;
   }
   let { now, musicMode, lyrics, element = $bindable(), onlayout, onclose }: Props = $props();
+
+  const showOffset = $derived(lyrics.enabled && now.lines.length > 0);
 
   /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). translateX(-50%) hält ihn mittig. */
   function extend(_node: Element, { duration = 220 } = {}) {
@@ -230,6 +233,9 @@
     </div>
 
     <div class="extras">
+      {#if showOffset}
+        <LyricsOffset {now} />
+      {/if}
       <button
         class="small"
         class:on={lyrics.enabled}
@@ -265,7 +271,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    width: 640px;
+    width: 720px;
     height: 64px;
     padding: 0 12px;
     box-sizing: border-box;
