@@ -127,6 +127,7 @@ pub fn set_fullscreen(active: bool) {
         if let Err(err) = app.emit(DOCK_RESET_EVENT, ()) {
             log::warn!("Dock-Zurücksetzen nicht gesendet: {err}");
         }
+        crate::audio_capture::set_game_mode(app, active);
         if let Err(err) = app.emit(GAME_MODE_EVENT, active) {
             log::warn!("Spielmodus-Ereignis nicht gesendet: {err}");
         }

@@ -11,7 +11,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Etappe 3 (Musik) ist fertig: Widget (SMTC), Songtexte (lrclib.net + YT Music), Firefox-Erweiterung.
 - Etappe 4 (Musikvideo) ist fertig (wartet auf Bestätigung im Alltag): Musik-Modus auf dem Desktop im Stil von Glass Dock (Video oder verschwommenes Cover, Leuchtrand, große Uhr, Songtext-Zeile, „Läuft gerade“-Liste), Sync gemessen Ø ~23 ms, Start < 1 s, Knopf im Widget, Mini-Player über dem Dock (Klick aufs Widget, Zufall/Wiederholen über die Erweiterung, Spulen, Songtext an/aus), Start-Animation des Musik-Modus, Rand/Balken zur Musik, nächstes Video vorladen. Nicht machbar: Leuchtfarbe live aus dem Video (iframe). 
 - Etappe 5 (Kontrollzentrum) ist fertig: Kontrollzentrum + Lautstärke pro App, Schnellsuche, Glas-Startmenü, Tray-Icons mit Überlauf „^“.
-- Etappe 6 (Liquid Glass) läuft, Reihenfolge A → B → C → D: A Glas-Kontextmenü (gebaut, wartet auf Bestätigung), B Visualizer (Dock-Rand pulsiert zur Musik), C Themes + Einstellungsfenster mit Reitern, D Liquid-Glass-Effekte.
+- Etappe 6 (Liquid Glass) läuft, Reihenfolge A → B → C → D: A Glas-Kontextmenü (fertig), B Visualizer (gebaut, wartet auf Bestätigung), C Themes + Einstellungsfenster mit Reitern, D Liquid-Glass-Effekte.
 - Vorbild fürs Design ist das alte „Glass Dock“ des Nutzers (Musik-Pille links, Dock mit Infobereich, Musik-Modus, Glas-Startmenü, Einstellungen mit Reitern).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
@@ -54,6 +54,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Glas-Startmenü (`StartMenu.svelte`, Route `/start`, `start_commands.rs`): Start-Knopf öffnet es über dem linken Balkenende (Windows-Taste öffnet weiter das Windows-Startmenü). Suchfeld = dieselben Ergebnisse wie die Schnellsuche (`SearchResults.svelte`, `search/activate.ts`), angeheftete Dock-Apps als Kacheln, alle Apps A–Z (`startMenu.ts`, getestet), Ein/Aus-Menü (`PowerMenu`, `power.rs`: Sperren per LockWorkStation, sonst feste shutdown.exe-Aufrufe – nie selbst testen). Icons von Verknüpfungen löst `shortcut.rs` selbst auf (IShellLinkW; die Shell schafft es in Hintergrund-Threads oft nicht).
 - Schnellsuche: Fenster `search` (Route `/search`, `search_window.rs`). Öffnen per Lupe im Dock (`SearchButton`) oder Alt+Leertaste (`RegisterHotKey` im Thread `search-hotkey`, nur solange Prisma läuft); schließt bei Esc, zweitem Klick auf die Lupe (Klick kurz nach dem Fokusverlust öffnet nicht neu), Fokusverlust, Klick neben das Panel oder nach dem Öffnen. Einträge liest `search_index.rs` bei jedem Öffnen frisch: Startmenü-Verknüpfungen (ohne Deinstallieren/Readme) + Dateien (Zuletzt verwendet, Desktop/Dokumente/Downloads bis 3 Ordner tief, max. 4000). Bewertung, Rechner (eigener Formel-Leser, kein eval), Einheiten und Ergebnisliste in `src/lib/search/` (getestet). Websuche (Google) nur auf Enter/Klick.
 - Tray-Icons (`tray_host.rs`, Thread `tray-host`): eigenes unsichtbares Fenster der Klasse `Shell_TrayWnd` (Titel „Prisma Tray“, TOPMOST, damit `FindWindow` es zuerst findet) + Rundruf `TaskbarCreated` → Programme melden ihre Icons bei uns an. JEDE Nachricht geht unverändert an das Explorer-`Shell_TrayWnd` weiter (`taskbar::explorer_tray` überspringt unser Fenster) – Windows bleibt synchron, auch nach Absturz. `tray_data.rs` liest SHELLTRAYDATA/NOTIFYICONDATA (Handles 32 Bit) und führt die Liste (getestet); Icons sofort in PNG wandeln (Handle gehört dem Programm). Ereignis `tray-changed` (80 ms gesammelt). Klicks (`tray_click.rs`) schicken die Rückruf-Nachricht wie die Taskleiste (Version 4: NIN_SELECT/WM_CONTEXTMENU). Nur mit `replaceTaskbar`; abschaltbar mit `"trayIcons": false`. Überlauf: in Windows angeheftete Icons (`tray_promotion.rs` liest HKCU\Control Panel\NotifyIconSettings `ExecutablePath`/`IsPromoted` – NUR lesen, getestet) stehen direkt im Dock (`TrayIcons`), der Rest im Glas-Panel hinter „^“ (`TrayOverflow`, schließt nach einem Icon-Klick, zweitem Klick auf „^“ oder Klick außerhalb). Gemeinsamer Stand: `trayState.svelte.ts`.
+- Visualizer im Dock: `audio_capture.rs` hört aus zwei Gründen mit – Musik-Modus sichtbar (`set_scene`) oder Musik spielt (`set_playing` aus media.rs) bei aus­geschaltetem Spielmodus (`set_game_mode`) und `"visualizer": true` – und schickt `audio-levels` nur an die Fenster, die es gerade brauchen. Im Dock setzt `dockPulse.ts` (Svelte-Aktion am Balken) `--bass/--mid/--high` + Klasse `.live` direkt am Element; `.bar::after` leuchtet innen in der aufgehellten Cover-Farbe (`--pulse-rgb`). Kostet ~0,3 % CPU, nur solange Musik spielt.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -75,6 +76,7 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/magnify.ts             Rechnung für die Hover-Vergrößerung (reine Funktion, getestet)
   lib/dockMotion.ts          Takt der Vergrößerung: erst Glas verschieben, dann zeichnen (getestet)
   lib/dockItems.ts           angepinnte + laufende Apps zu Dock-Einträgen zusammenführen
+  lib/dockPulse.ts           Visualizer: Musik-Pegel → CSS-Variablen am Balken (getestet)
   lib/dockMenu.ts            Einträge des Glas-Kontextmenüs (getestet)
   lib/previewHover.ts        wann die Fenster-Vorschau auf-/zugeht (getestet)
   lib/mediaClock.ts          Wiedergabe-Position zwischen zwei Meldungen weiterrechnen (getestet)
@@ -126,7 +128,7 @@ src-tauri/                   Rust-Kern
   src/media_merge.rs         Erweiterung + Windows-Medien zusammenführen, "wichtige Änderung?" (getestet)
   src/bridge.rs              lokaler WebSocket-Server für die Firefox-Erweiterung (127.0.0.1:47813)
   src/queue.rs               Warteschlange von YT Music prüfen und melden (getestet)
-  src/audio_capture.rs       Musik per Loopback mithören (nur im Musik-Modus)
+  src/audio_capture.rs       Musik per Loopback mithören (Musik-Modus sichtbar oder Visualizer bei laufender Musik)
   src/audio_meter.rs         Bass/Mitten/Höhen aus dem Ton (getestet)
   src/wallpaper.rs           Musikvideo-Fenster zwischen Desktop-Hintergrund und Icons einhängen
   src/menu_commands.rs      Befehle des Glas-Menüs: neues Fenster, Dateispeicherort öffnen

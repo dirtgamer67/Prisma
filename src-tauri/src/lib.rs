@@ -125,6 +125,7 @@ pub fn run() {
             let replace_taskbar = settings.replace_taskbar;
             let reserve_space = settings.reserve_dock_space;
             let tray_icons = settings.tray_icons;
+            let visualizer = settings.visualizer;
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 running: running.clone(),
@@ -137,6 +138,7 @@ pub fn run() {
             dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             // Tray-Icons nur, wenn wir die Taskleiste ersetzen (sonst zeigt Windows sie ja selbst).
+            crate::audio_capture::set_dock_enabled(app.handle(), visualizer);
             if replace_taskbar && tray_icons {
                 tray_host::start(app.handle().clone());
             }

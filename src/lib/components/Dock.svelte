@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import * as api from "../api";
   import { menuEntries } from "../dockMenu";
+  import { dockPulse } from "../dockPulse";
   import { buildDockItems, normalizePath } from "../dockItems";
   import { createDockMotion, type MotionFrame } from "../dockMotion";
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
@@ -297,6 +298,8 @@
     aria-label="Dock"
     bind:this={bar}
     style:--spread="{spread}px"
+    style:--pulse-rgb={now.accent ? `${now.accent.r}, ${now.accent.g}, ${now.accent.b}` : null}
+    use:dockPulse
     onpointerenter={onPointerEnter}
     onpointermove={onPointerMove}
     onpointerleave={onPointerLeave}
@@ -359,6 +362,27 @@
       inset 0 0 0 1px var(--glass-edge),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
     outline: none;
+  }
+  /* Visualizer: Rand leuchtet zum Bass, die Unterkante glimmt zu Mitten/Höhen. Farbe = Cover-Farbe,
+     mit Weiß aufgehellt (dunkle Cover würden sonst im Glas verschwinden). Nur innen – die
+     Fensterregion schneidet alles außerhalb des Balkens ab. */
+  .bar::after {
+    --pulse: color-mix(in srgb, rgb(var(--pulse-rgb, 255, 255, 255)) 55%, white);
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 2px var(--pulse),
+      inset 0 0 calc(8px + var(--bass, 0) * 26px) color-mix(in srgb, var(--pulse) calc(30% + var(--bass, 0) * 50%), transparent),
+      inset 0 calc(-3px - var(--mid, 0) * 8px) calc(6px + var(--high, 0) * 12px) -3px color-mix(in srgb, var(--pulse) 70%, transparent);
+    transition: opacity 0.5s ease;
+  }
+  .bar:global(.live)::after {
+    opacity: calc(0.2 + var(--bass, 0) * 0.8);
+    transition: opacity 0.06s linear;
   }
   .leading,
   .trailing {

@@ -1,10 +1,12 @@
-//! Musik mithören für den Musik-Modus: Windows-Loopback („was gerade aus den Lautsprechern
-//! kommt“) über cpal, daraus Bass/Mitten/Höhen (audio_meter.rs) ~30-mal pro Sekunde als
-//! Ereignis `audio-levels` an das Video-Fenster. Nichts wird gespeichert oder verschickt –
-//! der Ton wird nur zu drei Zahlen verrechnet.
-//! Läuft nur, solange das Musik-Fenster sichtbar ist (wallpaper::set_visible).
+//! Musik mithören: Windows-Loopback („was gerade aus den Lautsprechern kommt“) über cpal,
+//! daraus Bass/Mitten/Höhen (audio_meter.rs) ~30-mal pro Sekunde als Ereignis `audio-levels`.
+//! Nichts wird gespeichert oder verschickt – der Ton wird nur zu drei Zahlen verrechnet.
+//! Zwei Gründe zum Mithören, gemessen wird nur, solange einer gilt:
+//! - Musik-Modus sichtbar (wallpaper::set_visible) → an das Video-Fenster
+//! - Visualizer im Dock: Musik spielt, Spielmodus aus, `"visualizer"` an → an das Dock
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -23,8 +25,42 @@ enum Message {
 /// Läuft die Messung? Dann steht hier der Weg zum Mess-Thread.
 static RUNNING: Mutex<Option<SyncSender<Message>>> = Mutex::new(None);
 
+static SCENE: AtomicBool = AtomicBool::new(false);
+static DOCK_ENABLED: AtomicBool = AtomicBool::new(false);
+static PLAYING: AtomicBool = AtomicBool::new(false);
+static GAME_MODE: AtomicBool = AtomicBool::new(false);
+
+/// Visualizer im Dock erlaubt? (settings.json `visualizer`, beim Start gesetzt)
+pub fn set_dock_enabled(app: &AppHandle, on: bool) {
+    DOCK_ENABLED.store(on, Ordering::SeqCst);
+    update(app);
+}
+/// Musik-Modus zu sehen?
+pub fn set_scene(app: &AppHandle, on: bool) {
+    SCENE.store(on, Ordering::SeqCst);
+    update(app);
+}
+/// Spielt gerade Musik? (bei jeder Medien-Meldung)
+pub fn set_playing(app: &AppHandle, on: bool) {
+    PLAYING.store(on, Ordering::SeqCst);
+    update(app);
+}
+/// Vollbild-Spiel → kein Visualizer (Dock ist ohnehin weg).
+pub fn set_game_mode(app: &AppHandle, on: bool) {
+    GAME_MODE.store(on, Ordering::SeqCst);
+    update(app);
+}
+
+fn dock_wants() -> bool {
+    DOCK_ENABLED.load(Ordering::SeqCst) && PLAYING.load(Ordering::SeqCst) && !GAME_MODE.load(Ordering::SeqCst)
+}
+
+fn update(app: &AppHandle) {
+    set_active(app, SCENE.load(Ordering::SeqCst) || dock_wants());
+}
+
 /// Messung starten oder beenden (mehrfaches Starten/Beenden schadet nicht).
-pub fn set_active(app: &AppHandle, active: bool) {
+fn set_active(app: &AppHandle, active: bool) {
     let Ok(mut running) = RUNNING.lock() else {
         log::error!("Musik-Pegel: Zustand gesperrt");
         return;
@@ -58,8 +94,14 @@ fn run(app: &AppHandle, sender: SyncSender<Message>, receiver: Receiver<Message>
     for message in receiver {
         match message {
             Message::Levels(levels) => {
-                if let Err(err) = app.emit_to(crate::wallpaper::VIDEO_LABEL, LEVELS_EVENT, levels) {
-                    log::warn!("Musik-Pegel senden: {err}");
+                let targets = [
+                    (SCENE.load(Ordering::SeqCst), crate::wallpaper::VIDEO_LABEL),
+                    (dock_wants(), crate::dock_window::DOCK_LABEL),
+                ];
+                for (_, label) in targets.into_iter().filter(|(wanted, _)| *wanted) {
+                    if let Err(err) = app.emit_to(label, LEVELS_EVENT, levels) {
+                        log::warn!("Musik-Pegel senden: {err}");
+                    }
                 }
             }
             Message::Stop => break,

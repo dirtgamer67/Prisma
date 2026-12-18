@@ -45,11 +45,13 @@ pub struct Settings {
     pub lyrics_offsets: BTreeMap<String, i64>,
     /// Tray-Icons im Dock zeigen (eigenes Shell_TrayWnd, siehe tray_host.rs). Nur mit replaceTaskbar.
     pub tray_icons: bool,
+    /// Dock-Rand pulsiert zur Musik (hört per Loopback mit, nur solange Musik spielt).
+    pub visualizer: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true, visualizer: true }
     }
 }
 

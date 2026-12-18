@@ -228,6 +228,7 @@ fn publish(app: &AppHandle, info: Option<MediaInfo>) {
     }
     *last = info.clone();
     drop(last);
+    crate::audio_capture::set_playing(app, info.as_ref().is_some_and(|i| i.playing));
     if let Err(err) = app.emit(EVENT_NAME, &info) {
         log::error!("Medien-Ereignis senden: {err}");
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shapeLevel } from "../dockPulse";
   // Musik-Modus hinter den Desktop-Icons (Fenster `video`, siehe src-tauri/src/wallpaper.rs):
   // Musikvideo oder – ohne Video / bei Pause – das Cover groß und verschwommen,
   // Leuchtrand in der Akzentfarbe, große Uhr und die gerade gesungene Songtext-Zeile.
@@ -62,7 +63,7 @@
   // Direkt am Element gesetzt statt über Svelte-Zustand: 30-mal pro Sekunde, ohne Neuzeichnen.
   let sceneElement = $state<HTMLDivElement>();
   let quietTimer: ReturnType<typeof setTimeout> | undefined;
-  const shape = (value: number) => Math.pow(Math.min(1, Math.max(0, value)), 1.6).toFixed(3);
+  const shape = shapeLevel;
   function showLevels(levels: api.AudioLevels) {
     const el = sceneElement;
     if (!el) return;
