@@ -10,8 +10,8 @@ use windows::core::w;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetParent, GetWindowLongPtrW, SendMessageTimeoutW, SetParent, SetWindowLongPtrW,
-    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    EnumWindows, FindWindowExW, FindWindowW, GetWindowLongPtrW, SendMessageTimeoutW, SetParent, SetWindowLongPtrW,
+    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, HWND_TOP, SMTO_NORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     WS_CAPTION, WS_CHILD, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 use windows::core::BOOL;
@@ -48,22 +48,17 @@ pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
         return window.hide().map_err(|e| format!("Video-Fenster verstecken: {e}"));
     }
     window.show().map_err(|e| format!("Video-Fenster zeigen: {e}"))?;
-    // Tauri holt das Fenster beim Zeigen nach ganz oben – also vor die Icons.
-    // Danach wieder unter die Icons schieben.
+    // Innerhalb der Hintergrund-Ebene nach oben – über ein Hintergrundbild oder
+    // ein Live-Wallpaper-Programm, aber die ganze Ebene liegt unter den Icons.
     let hwnd = HWND(window.hwnd().map_err(|e| format!("Video-Handle: {e}"))?.0);
-    place_below_icons(hwnd);
+    raise_within_wallpaper(hwnd);
     Ok(())
 }
 
-/// Unter die Desktop-Icons legen, falls Icons und Video denselben Eltern haben (Windows-11-Aufbau).
-fn place_below_icons(hwnd: HWND) {
-    // SAFETY: nur Fenster suchen und unser eigenes Fenster in der Reihenfolge verschieben.
-    unsafe {
-        let Ok(parent) = GetParent(hwnd) else { return };
-        let Ok(icons) = FindWindowExW(Some(parent), None, w!("SHELLDLL_DefView"), None) else { return };
-        if let Err(err) = SetWindowPos(hwnd, Some(icons), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) {
-            log::warn!("Video-Fenster unter die Icons legen: {err}");
-        }
+fn raise_within_wallpaper(hwnd: HWND) {
+    // SAFETY: nur unser eigenes Fenster in der Reihenfolge seiner Geschwister verschieben.
+    if let Err(err) = unsafe { SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) } {
+        log::warn!("Video-Fenster nach oben legen: {err}");
     }
 }
 
@@ -81,16 +76,14 @@ fn attach_behind_icons(hwnd: HWND) -> Result<(), String> {
         }
         make_child_style(hwnd);
 
-        // Windows 11 ab 24H2: Hintergrund (WorkerW) und Icons (SHELLDLL_DefView) sind Kinder von Progman.
+        // Windows 11 ab 24H2: Hintergrund (WorkerW) und Icons (SHELLDLL_DefView) sind Kinder
+        // von Progman. Direkt unter Progman malt WebView2 trotzdem über die Icons –
+        // deshalb IN den Hintergrund (wie Live-Wallpaper-Programme es auch machen).
         let parent = if let Ok(background) = FindWindowExW(Some(progman), None, w!("WorkerW"), None) {
-            SetParent(hwnd, Some(progman)).map_err(|e| format!("Video-Fenster einhängen: {e}"))?;
-            // Reihenfolge von oben: Icons, Video, Hintergrund.
-            place_below_icons(hwnd);
-            if let Err(err) = SetWindowPos(background, Some(hwnd), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) {
-                log::warn!("Hintergrund unter das Video legen: {err}");
-            }
-            log::info!("Musikvideo-Ebene: Windows-11-Aufbau (Kind von Progman)");
-            progman
+            SetParent(hwnd, Some(background)).map_err(|e| format!("Video-Fenster einhängen: {e}"))?;
+            raise_within_wallpaper(hwnd);
+            log::info!("Musikvideo-Ebene: Windows-11-Aufbau (im Hintergrund-WorkerW)");
+            background
         } else {
             // Älterer Aufbau: das WorkerW direkt hinter dem Fenster mit den Icons.
             let mut icons_host = HWND::default();
@@ -98,6 +91,7 @@ fn attach_behind_icons(hwnd: HWND) -> Result<(), String> {
             let worker = FindWindowExW(None, Some(icons_host), w!("WorkerW"), None)
                 .map_err(|e| format!("WorkerW nicht gefunden: {e}"))?;
             SetParent(hwnd, Some(worker)).map_err(|e| format!("Video-Fenster einhängen: {e}"))?;
+            raise_within_wallpaper(hwnd);
             log::info!("Musikvideo-Ebene: klassischer Aufbau (WorkerW)");
             worker
         };

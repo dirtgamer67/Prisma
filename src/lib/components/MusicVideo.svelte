@@ -11,6 +11,7 @@
     EMBED_ORIGIN,
     EMPTY_REPORT,
     ENDED,
+    PAUSED,
     PLAYING,
     embedUrl,
     readMessage,
@@ -109,6 +110,9 @@
   }
 
   function applyPlayState() {
+    // Pausiert zeigt YouTube Titel und Play-Knopf (lässt sich nicht abschalten) –
+    // dann lieber den normalen Hintergrund. Wieder sichtbar, sobald das Video läuft.
+    if (!playing) setVisible(false);
     if (ready && frame) sendCommand(frame, playing ? "playVideo" : "pauseVideo");
   }
 
@@ -157,8 +161,8 @@
         api.logInfo(`Musikvideo ${loadedId} läuft nach ${Date.now() - requestedAt} ms`);
       }
       setVisible(true);
-    } else if (report.state === ENDED) {
-      setVisible(false); // sonst zeigt YouTube Vorschläge am Ende
+    } else if (report.state === ENDED || report.state === PAUSED) {
+      setVisible(false); // sonst zeigt YouTube Titel, Play-Knopf oder Vorschläge
     }
   }
 
