@@ -15,6 +15,7 @@ mod media;
 mod media_info;
 mod media_merge;
 mod paths;
+mod queue;
 mod settings;
 mod state;
 mod taskbar;
@@ -62,6 +63,7 @@ pub fn run() {
             commands::set_video_visible,
             commands::get_music_video_enabled,
             commands::set_music_video_enabled,
+            commands::get_queue,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -80,6 +82,7 @@ pub fn run() {
             }
             dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
+            queue::init(app.handle().clone()); // vor der Brücke (startet mit media)
             media::start(app.handle().clone());
             // Immer anlegen (unsichtbar, kostet kaum etwas): der Knopf im Widget
             // schaltet das Video dann ohne Neustart ein und aus.

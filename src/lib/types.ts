@@ -78,6 +78,17 @@ export interface MediaInfo {
 
 export type MediaAction = "toggle" | "next" | "previous";
 
+/** Ein Lied der YT-Music-Warteschlange (siehe src-tauri/src/queue.rs). */
+export interface QueueItem {
+  videoId: string;
+  title: string;
+  artist: string;
+  /** Kleines Cover (https, YouTube/Google). */
+  thumbnail: string | null;
+  /** Läuft gerade. */
+  current: boolean;
+}
+
 /** Songtext von lrclib.net (siehe src-tauri/src/lyrics.rs). */
 export interface Lyrics {
   /** LRC-Text mit Zeitstempeln. */

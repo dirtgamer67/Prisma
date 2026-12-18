@@ -85,13 +85,16 @@
       <button aria-label="Weiter" disabled={!media.canNext} onclick={() => control("next")}>
         <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z" /></svg>
       </button>
-      <!-- Immer da (gleiche Breite), aber nur klickbar, wenn es zum Lied ein Video gibt. -->
+      <!-- Musik-Modus auf dem Desktop: Video (falls gefunden) oder Cover, Uhr, Songtext. -->
       <button
         class="video"
         class:on={video.enabled}
-        aria-label={video.enabled ? "Musikvideo ausschalten" : "Musikvideo einschalten"}
-        title={media.musicVideoId ? (video.enabled ? "Musikvideo aus" : "Musikvideo an") : "Kein Musikvideo gefunden"}
-        disabled={!media.musicVideoId}
+        aria-label={video.enabled ? "Musik-Modus ausschalten" : "Musik-Modus einschalten"}
+        title={video.enabled
+          ? "Musik-Modus aus"
+          : media.musicVideoId
+            ? "Musik-Modus mit Musikvideo an"
+            : "Musik-Modus an (kein Musikvideo gefunden)"}
         onclick={video.toggle}
       >
         <svg viewBox="0 0 24 24">

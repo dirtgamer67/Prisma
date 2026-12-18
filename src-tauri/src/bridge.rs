@@ -64,6 +64,8 @@ enum Incoming {
         #[serde(default)]
         source: Option<String>,
     },
+    /// Warteschlange ab dem laufenden Lied (nur bei Änderungen).
+    Queue { items: Vec<crate::queue::QueueItem> },
 }
 
 /// Server starten. `notify` wird nach jeder Änderung aufgerufen.
@@ -224,10 +226,14 @@ fn handle_text(text: &str, notify: &Notify) {
     };
     let next = match incoming {
         Incoming::State(track) => Some(Latest { track, received: Instant::now() }),
-        Incoming::Gone => None,
+        Incoming::Gone => {
+            crate::queue::update(Vec::new());
+            None
+        }
         Incoming::Lyrics { video_id, text, synced, source } => {
             return store_youtube_lyrics(video_id, YoutubeLyrics::new(text, synced, source));
         }
+        Incoming::Queue { items } => return crate::queue::update(items),
     };
     let Ok(mut latest) = LATEST.lock() else {
         log::error!("Erweiterungs-Stand gesperrt");

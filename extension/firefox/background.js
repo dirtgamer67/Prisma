@@ -13,6 +13,7 @@ let retryTimer = null;
 // Zuletzt gemeldeter Stand und Songtext: nach einem Neustart des Docks sofort nachliefern.
 let lastState = null;
 let lastLyrics = null;
+let lastQueue = null;
 
 function ensureSocket() {
   if (socket || tabs.size === 0) return;
@@ -20,6 +21,7 @@ function ensureSocket() {
   socket.onopen = () => {
     retryMs = 1000;
     if (lastLyrics) sendToDock(lastLyrics);
+    if (lastQueue) sendToDock(lastQueue);
     if (lastState) sendToDock(lastState);
   };
   socket.onmessage = (event) => {
@@ -54,6 +56,7 @@ browser.runtime.onConnect.addListener((port) => {
     if (!leader || (message.type === "state" && !message.paused)) leader = port;
     if (port !== leader) return;
     if (message.type === "lyrics") lastLyrics = message;
+    else if (message.type === "queue") lastQueue = message;
     else lastState = message.type === "state" ? message : null;
     sendToDock(message);
   });
@@ -62,6 +65,7 @@ browser.runtime.onConnect.addListener((port) => {
     if (leader === port) {
       leader = null;
       lastState = null;
+      lastQueue = null;
       sendToDock({ type: "gone" });
     }
     if (tabs.size === 0 && socket) socket.close();

@@ -171,6 +171,12 @@ pub async fn get_lyrics(
     logged(result)
 }
 
+/// Warteschlange von YT Music für den Musik-Modus (leer ohne Erweiterung).
+#[tauri::command]
+pub fn get_queue() -> Vec<crate::queue::QueueItem> {
+    crate::queue::current()
+}
+
 /// Musikvideo-Fenster zeigen/verstecken (die Video-Seite weiß, wann ein Video wirklich läuft).
 #[tauri::command]
 pub fn set_video_visible(app: AppHandle, visible: bool) -> Result<(), String> {

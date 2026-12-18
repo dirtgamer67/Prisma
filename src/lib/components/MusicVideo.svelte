@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Musikvideo hinter den Desktop-Icons: spielt stumm das Video zum laufenden Lied
+  // Musikvideo im Musik-Modus (MusicScene): spielt stumm das Video zum laufenden Lied
   // und hält es im Gleichschritt mit der Musik (Regeln in videoSync.ts).
+  // Meldet über `onshowing`, ob es gerade sichtbar läuft – sonst zeigt die Szene das Cover.
   import { onMount, untrack } from "svelte";
   import * as api from "$lib/api";
   import { positionAt } from "$lib/mediaClock";
   import type { MediaInfo } from "$lib/types";
   import { nextSeekLead, syncStep } from "$lib/videoSync";
-  import { createVideoSwitch } from "$lib/videoSwitch.svelte";
   import {
     EMBED_ORIGIN,
     EMPTY_REPORT,
@@ -30,8 +30,14 @@
   /** Alle so viele Messungen (~30 s) eine Zeile mit der Abweichung ins Log. */
   const STATS_EVERY = 60;
 
-  let media = $state<MediaInfo | null>(null);
-  let gameMode = $state(false);
+  interface Props {
+    media: MediaInfo | null;
+    /** Video, das laufen soll (null = keins). */
+    videoId: string | null;
+    onshowing: (showing: boolean) => void;
+  }
+  let { media, videoId, onshowing }: Props = $props();
+
   let failed = $state<string[]>([]); // Videos, die nicht eingebettet werden dürfen
   let src = $state<string | null>(null);
   let frame = $state<HTMLIFrameElement>();
@@ -41,7 +47,7 @@
   let ready = false;
   let heard = false;
   let loadedId: string | null = null;
-  let visible = false;
+  let visible = $state(false); // läuft sichtbar (steuert das Einblenden)
   let requestedAt = 0;
   let started = false;
   let aligned = false;
@@ -50,10 +56,7 @@
   let seekLead = 0.3;
   let drifts: number[] = [];
 
-  const videoSwitch = createVideoSwitch(); // Video-Knopf im Musik-Widget
-  const wanted = $derived(
-    videoSwitch.enabled && !gameMode && media?.musicVideoId && !failed.includes(media.musicVideoId) ? media.musicVideoId : null,
-  );
+  const wanted = $derived(videoId && !failed.includes(videoId) ? videoId : null);
   const playing = $derived(media?.playing ?? false);
 
   // Anderes Lied → anderes Video (oder keins).
@@ -106,12 +109,12 @@
   function setVisible(show: boolean) {
     if (visible === show) return;
     visible = show;
-    api.setVideoVisible(show).catch((err) => api.reportError("Musikvideo zeigen/verstecken", err));
+    onshowing(show);
   }
 
   function applyPlayState() {
     // Pausiert zeigt YouTube Titel und Play-Knopf (lässt sich nicht abschalten) –
-    // dann lieber den normalen Hintergrund. Wieder sichtbar, sobald das Video läuft.
+    // dann lieber das Cover. Wieder sichtbar, sobald das Video läuft.
     if (!playing) setVisible(false);
     if (ready && frame) sendCommand(frame, playing ? "playVideo" : "pauseVideo");
   }
@@ -213,24 +216,11 @@
 
   onMount(() => {
     window.addEventListener("message", onMessage);
-    const subscriptions = [
-      api.onMediaChanged((next) => (media = next)),
-      api.onGameMode((active) => (gameMode = active)),
-    ];
-    api
-      .getMedia()
-      .then((current) => (media = current))
-      .catch((err) => api.reportError("Musik-Stand laden", err));
-    return () => {
-      window.removeEventListener("message", onMessage);
-      for (const subscription of subscriptions) {
-        subscription.then((stop) => stop()).catch((err) => api.reportError("Abmelden", err));
-      }
-    };
+    return () => window.removeEventListener("message", onMessage);
   });
 </script>
 
-<div class="stage">
+<div class="stage" class:showing={visible}>
   {#if src}
     <iframe
       bind:this={frame}
@@ -245,12 +235,19 @@
 </div>
 
 <style>
-  /* Video füllt den Bildschirm wie ein Hintergrundbild (Ränder werden abgeschnitten). */
+  /* Video füllt den Bildschirm wie ein Hintergrundbild (Ränder werden abgeschnitten).
+     Unsichtbar, bis es wirklich läuft – darunter liegt das Cover der Szene. */
   .stage {
     position: fixed;
     inset: 0;
     overflow: hidden;
     background: #000;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+
+  .stage.showing {
+    opacity: 1;
   }
 
   iframe {

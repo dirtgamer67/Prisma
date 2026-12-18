@@ -9,7 +9,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 - Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig.
 - Etappe 3 (Musik) ist fertig: Widget (SMTC), Songtexte (lrclib.net + YT Music), Songtext-Fenster, Firefox-Erweiterung.
-- Etappe 4 (Musikvideo) läuft: Video als Desktop-Hintergrund, Sync gemessen Ø ~23 ms, Start < 1 s, Video-Knopf im Widget. Offen: nächstes Video vorladen, Hotkeys zum Feinjustieren (±0,25 s pro Video).
+- Etappe 4 (Musikvideo) läuft: Musik-Modus auf dem Desktop im Stil von Glass Dock (Video oder verschwommenes Cover, Leuchtrand, große Uhr, Songtext-Zeile, „Läuft gerade“-Liste), Sync gemessen Ø ~23 ms, Start < 1 s, Knopf im Widget. Offen: Mini-Player über dem Dock, Leuchtfarbe live aus dem Video, nächstes Video vorladen, Hotkeys zum Feinjustieren (±0,25 s pro Video).
+- Vorbild fürs Design ist das alte „Glass Dock“ des Nutzers (Musik-Pille links, Dock mit Infobereich, Musik-Modus, Glas-Startmenü, Einstellungen mit Reitern).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
 - Erst zur nächsten Etappe, wenn die aktuelle stabil läuft und committet ist.
@@ -23,6 +24,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Nur die Taskleiste des Hauptbildschirms wird ersetzt; Infobereich (Tray) fehlt bis Etappe 5 (Win+A / Win+N gehen weiter).
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
 - Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
+- Musik-Modus: Leuchtfarbe kommt vom Cover, nicht live aus dem Video (iframe lässt sich nicht auslesen). Warteschlange und YT-Music-Zeitstempel nur mit der Firefox-Erweiterung. Beim Abspielen der Video-Fassung können die Zeitstempel um das Video-Intro verschoben sein.
 - Musikvideo: nur auf dem Hauptbildschirm; Hochkant-Videos haben schwarze Ränder (YouTube-Player lässt sich nicht beschneiden); spielt weiter, wenn Fenster den Desktop verdecken (nur Spielmodus pausiert); nach einem Explorer-Neustart ist die Video-Ebene weg (Prisma neu starten).
 - Lange Songtext-Zeilen werden im Widget mit „…“ abgeschnitten.
 - WebView2 hat `CalculateNativeWinOcclusion` abgeschaltet (tauri.conf.json), sonst zeichnet das Dock nach dem Spielmodus nicht neu.
@@ -40,9 +42,9 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Spielmodus: entschieden wird nur in `fullscreen.rs` (Tracker-Thread); `ABN_FULLSCREENAPP` ist nur ein Anstoß. Dock bekommt dann leere Region (NICHT verstecken – WebView2 zeichnet sonst nicht neu), Glas wird versteckt.
 - Musik: Thread `media-watcher` abonniert SMTC-Ereignisse (kein Polling), sammelt 60 ms und sendet `media-changed`. Der Fortschrittsbalken ist eine CSS-Animation mit `steps()` (1 Schritt/s), kein Timer.
 - Firefox-Erweiterung: `content.js` liest das `<video>` (4×/s), `background.js` schickt es an `bridge.rs`. Nur Origin `moz-extension://` wird angenommen. Ihre Position gewinnt (`media_merge.rs`); an die Oberfläche geht nur, was sich wirklich ändert (Titel, Pause, über 300 ms Abweichung). Ist die Erweiterung die Quelle, gehen Play/Pause/Weiter über sie statt über SMTC.
-- Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Ohne Zeitstempel bei lrclib: Plan B = Text, den die Erweiterung bei YT Music nachschlägt (`bridge::youtube_lyrics`, wartet per Condvar max. 4 s). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
+- Songtexte: Die Erweiterung fragt YT Music als Handy-App (`ANDROID_MUSIC`, `ytLyrics.js`) – dort gibt es Zeitstempel pro Zeile (meist Musixmatch), die genau zur gespielten Audiospur passen. `get_lyrics` lädt parallel lrclib.net (abschaltbar mit `"lyrics": false`) und wartet per Condvar max. 4 s auf die Erweiterung (`bridge::youtube_lyrics`). Vorrang in `lyrics::pick`: YT-Zeitstempel > lrclib-Zeitstempel > Text ohne Zeiten. Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
 - Songtext-Fenster: Klick auf den Text im Widget. Liegt im `main`-Fenster (wie die Vorschau); `set_dock_layout` bekommt eine Liste offener Panels, die auch ohne Hovern klickbar bleiben.
-- Musikvideo: Fenster `video` (Route `/video`) hängt als Kind-Fenster IM Hintergrund-`WorkerW` (unter Progman, unter den Icons `SHELLDLL_DefView`) – `wallpaper.rs`. Direkt unter Progman malt WebView2 trotz richtiger Reihenfolge über die Icons. Im WorkerW liegt es oben (`HWND_TOP`, auch nach jedem Zeigen), also über Live-Wallpaper-Programmen. Bei Pause wird es versteckt (YouTube zeigt sonst Titel und Play-Knopf). Die Erweiterung sucht pro Lied das offizielle Video bei YT Music (`videoMatch.js`) und schickt `musicVideoId` mit. Der YouTube-Player läuft im iframe und wird nur per postMessage gesteuert (kein YouTube-Skript in unserer Seite, `youtubeEmbed.ts`). `videoSync.ts` regelt nach (2×/s, nur solange Musik läuft). An/aus: Video-Knopf im Widget → `set_music_video_enabled` → settings.json `musicVideo` + Ereignis `music-video-enabled`.
+- Musikvideo: Fenster `video` (Route `/video`) hängt als Kind-Fenster IM Hintergrund-`WorkerW` (unter Progman, unter den Icons `SHELLDLL_DefView`) – `wallpaper.rs`. Direkt unter Progman malt WebView2 trotz richtiger Reihenfolge über die Icons. Im WorkerW liegt es oben (`HWND_TOP`, auch nach jedem Zeigen), also über Live-Wallpaper-Programmen. Die Seite ist der Musik-Modus (`MusicScene.svelte`): Cover verschwommen als Hintergrund, darüber das Video nur, solange es wirklich läuft (bei Pause ausgeblendet – YouTube zeigt sonst Titel und Play-Knopf), Leuchtrand + Uhr in der Cover-Farbe, aktuelle Songtext-Zeile, Warteschlange (`SceneQueue`, kommt als Nachricht `queue` von der Erweiterung → `queue.rs` prüft Bild-Adressen → Ereignis `queue-changed`). Das Fenster ist nur sichtbar, solange der Modus an ist und Musik da ist. Die Erweiterung sucht pro Lied das offizielle Video bei YT Music (`videoMatch.js`) und schickt `musicVideoId` mit. Der YouTube-Player läuft im iframe und wird nur per postMessage gesteuert (kein YouTube-Skript in unserer Seite, `youtubeEmbed.ts`). `videoSync.ts` regelt nach (2×/s, nur solange Musik läuft). An/aus: Video-Knopf im Widget → `set_music_video_enabled` → settings.json `musicVideo` + Ereignis `music-video-enabled`.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -72,8 +74,9 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/nowPlaying.svelte.ts   gemeinsamer Musik-Stand: Wiedergabe, Cover-Farbe, Songtext, aktuelle Zeile
   lib/videoSync.ts           Musikvideo nachregeln: Tempo oder Sprung (getestet)
   lib/youtubeEmbed.ts        YouTube-Player im iframe per postMessage (getestet)
-  lib/videoSwitch.svelte.ts  Video-Knopf: Musikvideo an/aus (gemeinsam für Widget und Video-Seite)
-  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget, LyricsPanel, MusicVideo
+  lib/videoSwitch.svelte.ts  Knopf im Widget: Musik-Modus an/aus (gemeinsam für Widget und Video-Seite)
+  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget, LyricsPanel,
+                             MusicScene (Musik-Modus), MusicVideo (YouTube-Player), SceneClock, SceneQueue
   routes/video/+page.svelte  Seite des Video-Fensters hinter den Desktop-Icons
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
@@ -100,10 +103,12 @@ src-tauri/                   Rust-Kern
   src/lyrics.rs              Songtexte von lrclib.net laden (getestet; Netz-Test nur mit --ignored)
   src/media_merge.rs         Erweiterung + Windows-Medien zusammenführen, "wichtige Änderung?" (getestet)
   src/bridge.rs              lokaler WebSocket-Server für die Firefox-Erweiterung (127.0.0.1:47813)
+  src/queue.rs               Warteschlange von YT Music prüfen und melden (getestet)
   src/wallpaper.rs           Musikvideo-Fenster zwischen Desktop-Hintergrund und Icons einhängen
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
-extension/firefox/           Firefox-Erweiterung für YT Music (README.md: wie man sie lädt; videoMatch.js: passendes Musikvideo finden, getestet in src/lib/videoMatch.test.ts)
+extension/firefox/           Firefox-Erweiterung für YT Music (README.md: wie man sie lädt). Reine Logik, getestet in src/lib/*.test.ts:
+                             videoMatch.js (passendes Musikvideo), ytLyrics.js (Songtext mit Zeitstempeln), queue.js (Warteschlange)
   capabilities/              Rechte der Oberfläche
 ```
 
@@ -126,7 +131,7 @@ Voraussetzungen: Node.js, Rust (stable-msvc), Visual Studio Build Tools mit „D
 
 - **Kleine Module** mit einer Aufgabe; keine Datei über ~300 Zeilen.
 - **Fehler nie verschlucken**: in Rust `Result` zurückgeben und mit `log::error!` ins Log schreiben; kein `unwrap()` außer in Tests. In TypeScript Fehler von `invoke` abfangen und mit `reportError` (src/lib/api.ts) ins Log schreiben.
-- **Keine Dauerschleifen / kein Polling**: Windows-Ereignisse nutzen (z. B. `SetWinEventHook`). Ziel im Leerlauf: unter 1 % CPU, unter 150 MB RAM.
+- **Keine Dauerschleifen / kein Polling**: Windows-Ereignisse nutzen (z. B. `SetWinEventHook`). Ziel im Leerlauf: unter 1 % CPU, RAM bis 250–300 MB ist okay (vom Nutzer so freigegeben).
 - **`unsafe`** nur in den Windows-Modulen, kurz halten und mit einem `// SAFETY:`-Kommentar begründen.
 - **Reine Logik testen** (Einstellungen, Vergrößerung, Fenster-Filter) mit Unit-Tests.
 - Variablen und Funktionen auf Englisch, Kommentare und Commit-Nachrichten auf Deutsch.

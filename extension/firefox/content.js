@@ -14,6 +14,9 @@ let extrasVideoId = null; // Lied, für das Songtext und Musikvideo gerade gesuc
 const musicVideos = new Map(); // Lied-ID → Musikvideo-ID oder null (gemerkt, spart Suchen)
 const MAX_REMEMBERED = 200;
 let stopped = false;
+let lastQueueKey = ""; // zuletzt gemeldete Warteschlange (nur Änderungen schicken)
+let lastQueueCheck = 0;
+const QUEUE_CHECK_MS = 1000;
 
 function connect() {
   port = browser.runtime.connect({ name: "ytmusic" });
@@ -56,6 +59,7 @@ function report() {
   if (!video || !meta.title || !video.currentSrc) {
     if (!reportedGone) send({ type: "gone" });
     reportedGone = true;
+    lastQueueKey = ""; // nach „gone“ hat das Dock keine Warteschlange mehr
     return;
   }
   reportedGone = false;
@@ -75,6 +79,24 @@ function report() {
     paused: video.paused || video.ended,
     sentAtMs: Date.now(),
   });
+  reportQueue();
+}
+
+/** Warteschlange ab dem laufenden Lied – höchstens 1×/s nachsehen, nur Änderungen senden. */
+function reportQueue() {
+  const now = Date.now();
+  if (now - lastQueueCheck < QUEUE_CHECK_MS) return;
+  lastQueueCheck = now;
+  const entries = [...document.querySelectorAll("ytmusic-player-queue-item")].map((el) => ({
+    group: el.closest("ytmusic-playlist-panel-video-wrapper-renderer") || el,
+    selected: el.hasAttribute("selected"),
+    data: el.wrappedJSObject?.data ?? el.data, // Daten der Seite (Firefox: über wrappedJSObject)
+  }));
+  const items = PrismaQueue.upcoming(entries);
+  const key = JSON.stringify(items);
+  if (key === lastQueueKey) return;
+  lastQueueKey = key;
+  send({ type: "queue", items });
 }
 
 // --- Songtext (Plan B) und Musikvideo: YT Music selbst fragen, wie die Seite es auch tut ---

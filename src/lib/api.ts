@@ -11,6 +11,7 @@ import type {
   Lyrics,
   MediaInfo,
   PinnedApp,
+  QueueItem,
   RunningState,
   ThumbRect,
   WindowPreview,
@@ -56,6 +57,12 @@ export function onMusicVideoEnabled(callback: (enabled: boolean) => void): Promi
 }
 
 /** Spielmodus an/aus: das Musikvideo pausiert dann. */
+// Warteschlange von YT Music (über die Firefox-Erweiterung) für den Musik-Modus.
+export const getQueue = () => invoke<QueueItem[]>("get_queue");
+export function onQueueChanged(callback: (items: QueueItem[]) => void): Promise<UnlistenFn> {
+  return listen<QueueItem[]>("queue-changed", (event) => callback(event.payload));
+}
+
 export function onGameMode(callback: (active: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>("game-mode", (event) => callback(event.payload));
 }
