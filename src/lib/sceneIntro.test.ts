@@ -1,22 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { INTRO_STEPS } from "./sceneIntro";
+import { INTRO_STEPS, OUTRO_MS, OUTRO_STEPS } from "./sceneIntro";
 
-describe("Start-Animation des Musik-Modus", () => {
-  it("animiert jede Ebene genau einmal", () => {
-    const layers = INTRO_STEPS.map((s) => s.layer);
-    expect(new Set(layers).size).toBe(layers.length);
-    expect([...layers].sort()).toEqual(["backdrop", "clock", "glow", "lyrics", "queue"]);
-  });
+const ALL_LAYERS = ["backdrop", "clock", "glow", "lyrics", "queue"];
 
-  it("ist nach spätestens 2 s fertig", () => {
-    for (const step of INTRO_STEPS) expect(step.delay + step.duration).toBeLessThanOrEqual(2000);
-  });
-
-  it("endet überall im normalen Zustand", () => {
-    for (const step of INTRO_STEPS) {
-      const last = step.keyframes[step.keyframes.length - 1];
-      if ("opacity" in last) expect(last.opacity).toBe(1);
-      if ("transform" in last) expect(["none", "scale(1)"]).toContain(last.transform);
+describe("Animationen des Musik-Modus", () => {
+  it("animieren jede Ebene genau einmal", () => {
+    for (const steps of [INTRO_STEPS, OUTRO_STEPS]) {
+      expect(steps.map((s) => s.layer).sort()).toEqual(ALL_LAYERS);
     }
+  });
+
+  it("Start ist gemütlich, aber nach spätestens 3 s fertig", () => {
+    const total = Math.max(...INTRO_STEPS.map((s) => s.delay + s.duration));
+    expect(total).toBeGreaterThanOrEqual(2000);
+    expect(total).toBeLessThanOrEqual(3000);
+  });
+
+  it("Schluss ist kürzer als der Start und kürzer als Rusts Sicherheitsnetz (2,5 s)", () => {
+    expect(OUTRO_MS).toBeLessThan(2500);
+    expect(OUTRO_MS).toBeLessThan(Math.max(...INTRO_STEPS.map((s) => s.delay + s.duration)));
+  });
+
+  it("Schluss blendet den Hintergrund zuletzt aus", () => {
+    const start = (layer: string) => OUTRO_STEPS.find((s) => s.layer === layer)?.delay ?? 0;
+    expect(start("backdrop")).toBeGreaterThan(start("lyrics"));
+  });
+
+  it("Anfangszustände sind unsichtbar", () => {
+    for (const step of INTRO_STEPS) expect(step.hidden.opacity).toBe(0);
   });
 });

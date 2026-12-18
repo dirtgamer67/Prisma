@@ -4,11 +4,11 @@
   // Leuchtrand in der Akzentfarbe, große Uhr und die gerade gesungene Songtext-Zeile.
   // An/aus mit dem Knopf im Musik-Widget (settings.json "musicVideo"); beim Einschalten
   // spielt eine kurze Start-Animation (sceneIntro.ts). Songtext an/aus: "showLyrics".
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import * as api from "$lib/api";
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
-  import { playSceneIntro, type IntroLayers } from "$lib/sceneIntro";
+  import { playSceneIntro, playSceneOutro, type IntroLayers } from "$lib/sceneIntro";
   import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
   import MusicVideo from "./MusicVideo.svelte";
   import SceneClock from "./SceneClock.svelte";
@@ -24,7 +24,9 @@
 
   const media = $derived(now.media);
   const active = $derived(musicMode.enabled && !gameMode && media !== null);
-  const videoId = $derived(active ? (media?.musicVideoId ?? null) : null);
+  /** Fenster sichtbar – bleibt während der Schluss-Animation noch an, damit Video/Cover mit ausblenden. */
+  let visible = $state(false);
+  const videoId = $derived(visible && !gameMode ? (media?.musicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
 
   // Fenster nur zeigen, solange der Musik-Modus etwas zu zeigen hat
@@ -34,11 +36,23 @@
     const show = active;
     if (show === shown) return;
     shown = show;
-    api
-      .setVideoVisible(show)
-      .then(() => show && playSceneIntro(layers)) // erst animieren, wenn das Fenster wirklich da ist
-      .catch((err) => api.reportError("Musik-Modus zeigen/verstecken", err));
+    if (show) {
+      visible = true;
+      api
+        .setVideoVisible(true)
+        .then(() => shown && playSceneIntro(layers)) // erst animieren, wenn das Fenster wirklich da ist
+        .catch((err) => api.reportError("Musik-Modus zeigen", err));
+    } else if (untrack(() => gameMode)) {
+      hide(); // Spiel startet: sofort weg, keine Animation
+    } else {
+      playSceneOutro(layers).then(() => !shown && hide()); // inzwischen wieder an? dann bleiben
+    }
   });
+
+  function hide() {
+    visible = false;
+    api.setVideoVisible(false).catch((err) => api.reportError("Musik-Modus verstecken", err));
+  }
 
   onMount(() => {
     const subscription = api.onGameMode((on) => (gameMode = on));
@@ -50,7 +64,7 @@
 
 <!-- Jede Ebene liegt in einem bildschirmgroßen Rahmen, den die Start-Animation bewegt. -->
 <div class="scene" style:--accent={accent}>
-  <div class="layer" bind:this={layers.backdrop}>
+  <div class="layer base" bind:this={layers.backdrop}>
     {#if media?.cover}
       {#key media.cover}
         <img class="cover" src={media.cover} alt="" transition:fade={{ duration: 900 }} />
@@ -81,13 +95,18 @@
     position: fixed;
     inset: 0;
     overflow: hidden;
-    background: #0a0710;
+    /* Durchsichtig: beim Ein- und Ausblenden scheint das Desktop-Hintergrundbild durch.
+       Die dunkle Grundfarbe trägt die Hintergrund-Ebene (.layer.base). */
+    background: transparent;
     user-select: none;
   }
 
   .layer {
     position: absolute;
     inset: 0;
+  }
+  .base {
+    background: #0a0710;
   }
 
   /* Cover größer als der Bildschirm, damit die Unschärfe keine hellen Ränder hat. */

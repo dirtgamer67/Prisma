@@ -2,7 +2,7 @@
 //! Jeder Fehler wird geloggt UND an die Oberfläche zurückgegeben.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::thumbnails::{self, ThumbRect, WindowPreview};
 use crate::dock_window::{self, BarRect};
@@ -207,10 +207,27 @@ pub fn set_music_video_enabled(app: AppHandle, enabled: bool, state: State<'_, A
     }
     log::info!("Musikvideo {}", if enabled { "eingeschaltet" } else { "ausgeschaltet" });
     if !enabled {
-        // Sofort weg, nicht erst wenn die Video-Seite reagiert.
-        logged(crate::wallpaper::set_visible(&app, false))?;
+        // Die Video-Seite spielt erst ihre Schluss-Animation und versteckt sich dann selbst.
+        hide_video_later(app.clone());
     }
     app.emit(MUSIC_VIDEO_ENABLED_EVENT, enabled).map_err(|e| format!("Musikvideo-Ereignis: {e}"))
+}
+
+/// Sicherheitsnetz: Hängt die Video-Seite, ist das Fenster spätestens nach dieser Zeit weg.
+const VIDEO_HIDE_FALLBACK: std::time::Duration = std::time::Duration::from_millis(2500);
+
+fn hide_video_later(app: AppHandle) {
+    let spawned = std::thread::Builder::new().name("video-hide".into()).spawn(move || {
+        std::thread::sleep(VIDEO_HIDE_FALLBACK);
+        // Inzwischen wieder eingeschaltet? Dann nichts tun.
+        let still_off = !lock(&app.state::<AppState>().settings, "Einstellungen").music_video;
+        if still_off {
+            let _ = logged(crate::wallpaper::set_visible(&app, false));
+        }
+    });
+    if let Err(err) = spawned {
+        log::error!("Video-Fenster später verstecken: {err}");
+    }
 }
 
 /// Ereignis an alle Fenster, wenn der Songtext ein- oder ausgeblendet wird (Nutzlast: bool).

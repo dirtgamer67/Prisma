@@ -32,6 +32,7 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         .skip_taskbar(true)
         .resizable(false)
         .shadow(false)
+        .transparent(true)
         .focused(false)
         .visible(false)
         .additional_browser_args(BROWSER_ARGS)
