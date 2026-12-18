@@ -165,6 +165,9 @@ export function onTrayChanged(callback: (items: TrayItem[]) => void): Promise<Un
 }
 /** Klicks außerhalb des Docks melden lassen (nur solange ein Panel offen ist). */
 export const watchOutsideClicks = (on: boolean) => invoke<void>("watch_outside_clicks", { on });
+/** Ist diese Seite das Dock des Hauptbildschirms? (weitere Bildschirme: "dock-N") */
+export const isMainDock = () => getCurrentWebviewWindow().label === "main";
+
 /** Klick neben dieses Dock. Das Ereignis geht an alle Docks (eins pro Bildschirm), mit dem
  *  Namen des Docks, auf das geklickt wurde – Klicks auf das eigene Dock zählen nicht. */
 export function onOutsideClick(callback: () => void): Promise<UnlistenFn> {

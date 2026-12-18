@@ -38,6 +38,7 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         .additional_browser_args(BROWSER_ARGS)
         .build()
         .map_err(|e| format!("Video-Fenster: {e}"))?;
+    crate::webview_memory::set_saving(&window, true); // bis der Musik-Modus es zeigt
     let hwnd = HWND(window.hwnd().map_err(|e| format!("Video-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
     attach_behind_icons(hwnd)
 }
@@ -47,6 +48,7 @@ pub fn set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     // Musik nur mithören, solange der Musik-Modus zu sehen ist (Rand + Balken bewegen sich).
     crate::audio_capture::set_scene(app, visible);
     let window = video_window(app)?;
+    crate::webview_memory::set_saving(&window, !visible);
     if !visible {
         return window.hide().map_err(|e| format!("Video-Fenster verstecken: {e}"));
     }

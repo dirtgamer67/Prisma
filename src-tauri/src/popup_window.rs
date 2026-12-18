@@ -43,7 +43,7 @@ pub fn create(app: &AppHandle, popup: &Popup) -> Result<(), String> {
         .visible(false)
         .additional_browser_args(crate::wallpaper::BROWSER_ARGS)
         .build()
-        .map(|_| ())
+        .map(|window| crate::webview_memory::set_saving(&window, true)) // unsichtbar, bis es aufgeht
         .map_err(|e| format!("{}: {e}", popup.title))
 }
 
@@ -70,6 +70,7 @@ pub fn toggle(app: &AppHandle, popup: &Popup, placement: Placement) -> Result<()
             break;
         }
     }
+    crate::webview_memory::set_saving(&window, false);
     window.show().map_err(|e| format!("{} zeigen: {e}", popup.title))?;
     window.set_focus().map_err(|e| format!("{} Fokus: {e}", popup.title))?;
     app.emit_to(popup.label, popup.opened_event, ()).map_err(|e| format!("{} geöffnet melden: {e}", popup.title))
@@ -108,5 +109,7 @@ pub fn hide(app: &AppHandle, popup: &Popup) -> Result<(), String> {
         list.retain(|(l, _)| *l != popup.label);
         list.push((popup.label, Instant::now()));
     }
-    window.hide().map_err(|e| format!("{} verstecken: {e}", popup.title))
+    window.hide().map_err(|e| format!("{} verstecken: {e}", popup.title))?;
+    crate::webview_memory::set_saving(&window, true);
+    Ok(())
 }

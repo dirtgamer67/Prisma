@@ -26,6 +26,7 @@ mod popup_window;
 mod power;
 mod shortcut;
 mod start_commands;
+mod webview_memory;
 mod wifi;
 mod search_commands;
 mod search_index;

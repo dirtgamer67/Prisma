@@ -96,6 +96,8 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
         last.insert(label.clone(), (bar, expanded, panels.clone()));
     }
     let hidden = docks::is_hidden(&label);
+    // Ohne Maus darüber (und im Spielmodus) darf das Dock Speicher freigeben.
+    crate::webview_memory::set_saving(dock, hidden || !expanded);
     let glass = glass_window(app, &docks::glass_label(&label))?;
     let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
     let pos = dock.outer_position().map_err(|e| format!("Dock-Position: {e}"))?;

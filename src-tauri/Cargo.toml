@@ -32,6 +32,9 @@ ureq = { version = "3.6", default-features = false, features = ["native-tls", "g
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 cpal = "0.18"
 windows-core = "0.101"
+# Für WebView2-Einstellungen (webview_memory.rs): gleiche Versionen wie in Tauri/wry.
+webview2-com = "0.39"
+webview2-core = { package = "windows-core", version = "0.62" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

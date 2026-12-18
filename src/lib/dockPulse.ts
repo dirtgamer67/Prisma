@@ -12,6 +12,8 @@ const QUIET_MS = 600;
 
 /** Svelte-Aktion: `use:dockPulse` am Balken. */
 export function dockPulse(node: HTMLElement) {
+  // Nur das Haupt-Dock pulsiert: jedes weitere Dock müsste sonst 30×/s neu gezeichnet werden.
+  if (!api.isMainDock()) return {};
   let quietTimer: ReturnType<typeof setTimeout> | undefined;
   const calm = () => {
     node.classList.remove("live");

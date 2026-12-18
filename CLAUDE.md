@@ -22,7 +22,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 
 - Store-Apps (z. B. WhatsApp, Rechner): Icon fehlt (steckt im App-Paket, nicht in der .exe) → Platzhalter-Buchstabe. Anheften startet sie nicht zuverlässig (bräuchten ihre App-ID).
 - Minimierte Store-Apps können als `ApplicationFrameHost.exe` erscheinen.
-- Ein Dock pro Bildschirm kostet je ~110 MB (eigene WebView-Seite) + mehr Grafikspeicher; der Visualizer pulsiert in jedem Dock.
+- Jedes Dock ist eine eigene WebView-Seite (~40–60 MB im Sparmodus) + Grafikspeicher. Der Visualizer pulsiert nur im Haupt-Dock (`api.isMainDock`).
+- WebView2 „Speicher sparen“ (`webview_memory.rs`, `MemoryUsageTargetLevel` über webview2-com 0.39 + windows-core 0.62 als `webview2-core` – Versionen müssen zu Tauri/wry passen): Docks ohne Maus darüber (`expanded == false`) oder im Spielmodus, versteckte Suche/Startmenü, versteckte Video-Ebene.
 - Alle Taskleisten werden ersetzt (auch `Shell_SecondaryTrayWnd`); Win+A / Win+N gehen weiter. Tray: welche Icons direkt im Dock stehen, entscheidet die Windows-Auswahl (Einstellungen › Taskleiste › Andere Taskleistensymbole); Änderungen dort gelten ab dem nächsten Tray-Ereignis.
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
 - Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
@@ -122,6 +123,7 @@ src-tauri/                   Rust-Kern
   src/dock_window.rs         ein Dock: Position, Region, Glas unter den Balken, Spielmodus
   src/dock_glass.rs          Glas-Fenster anlegen, Werkzeugfenster-Stil, Aufgaben im Haupt-Thread
   src/docks.rs               ein Dock pro Bildschirm, Bildschirmwechsel live
+  src/webview_memory.rs      WebView2 „Speicher sparen“ für ruhende Fenster
   src/monitors.rs            Bildschirme auflisten, Arbeitsbereich-Rechnungen (getestet)
   src/icons.rs               Icon aus einer .exe lesen
   src/window_tracker.rs      laufende Apps über SetWinEventHook verfolgen
