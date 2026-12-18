@@ -10,7 +10,9 @@ const MEDIA_EVENTS = ["play", "pause", "seeked", "ratechange", "loadedmetadata",
 let port = null;
 let timer = null;
 let reportedGone = false;
-let lyricsVideoId = null;
+let extrasVideoId = null; // Lied, für das Songtext und Musikvideo gerade gesucht werden
+const musicVideos = new Map(); // Lied-ID → Musikvideo-ID oder null (gemerkt, spart Suchen)
+const MAX_REMEMBERED = 200;
 let stopped = false;
 
 function connect() {
@@ -58,14 +60,15 @@ function report() {
   }
   reportedGone = false;
   const videoId = new URLSearchParams(location.search).get("v");
-  if (videoId && videoId !== lyricsVideoId) {
-    lyricsVideoId = videoId;
-    lookUpLyrics(videoId);
+  if (videoId && videoId !== extrasVideoId) {
+    extrasVideoId = videoId;
+    lookUpExtras(videoId);
   }
   send({
     type: "state",
     ...meta,
     videoId,
+    musicVideoId: musicVideos.get(videoId) ?? null,
     // Position und Uhrzeit im selben Moment messen – das Dock rechnet damit weiter.
     positionMs: video.currentTime * 1000,
     durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
@@ -74,8 +77,10 @@ function report() {
   });
 }
 
-// --- Plan B für Songtexte: YT Music selbst fragen, genau wie der Reiter „Songtext“ ---
+// --- Songtext (Plan B) und Musikvideo: YT Music selbst fragen, wie die Seite es auch tut ---
 const MAX_LYRICS_CHARS = 15000; // bleibt sicher unter der 64-KB-Grenze des Docks
+const VIDEO_SEARCH = "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D"; // Suchfilter „Videos“
+const AUDIO_ONLY = "MUSIC_VIDEO_TYPE_ATV"; // reines Lied mit Standbild
 
 /** Alle Werte zu einem Schlüssel irgendwo in einer verschachtelten Antwort. */
 function findAll(value, key, out = []) {
@@ -106,10 +111,22 @@ async function youtubeApi(endpoint, body) {
   return response.json();
 }
 
-async function lookUpLyrics(videoId) {
+const joinRuns = (text) => (text?.runs || []).map((r) => r.text).join("");
+
+/** Eine Anfrage pro Lied: daraus Songtext und Musikvideo. */
+async function lookUpExtras(videoId) {
+  let next = null;
+  try {
+    next = await youtubeApi("next", { videoId, isAudioOnly: true });
+  } catch (err) {
+    console.warn("Prisma-Brücke: Lied-Infos von YT Music nicht geladen", err);
+  }
+  await Promise.all([sendLyrics(videoId, next), findMusicVideo(videoId, next)]);
+}
+
+async function sendLyrics(videoId, next) {
   let text = null;
   try {
-    const next = await youtubeApi("next", { videoId, isAudioOnly: true });
     const tab = findAll(next, "tabRenderer").find(
       (t) => !t.unselectable && t.endpoint?.browseEndpoint?.browseId?.startsWith("MPLYt"),
     );
@@ -121,9 +138,57 @@ async function lookUpLyrics(videoId) {
   } catch (err) {
     console.warn("Prisma-Brücke: Songtext von YT Music nicht geladen", err);
   }
-  if (lyricsVideoId === videoId) {
+  // Auch „nichts gefunden“ melden – sonst wartet das Dock vergeblich.
+  if (extrasVideoId === videoId) {
     send({ type: "lyrics", videoId, text: text && text.slice(0, MAX_LYRICS_CHARS) });
   }
+}
+
+async function findMusicVideo(videoId, next) {
+  if (!next || musicVideos.has(videoId)) return;
+  try {
+    const found = await musicVideoFor(videoId, next);
+    if (musicVideos.size >= MAX_REMEMBERED) musicVideos.delete(musicVideos.keys().next().value);
+    musicVideos.set(videoId, found);
+  } catch (err) {
+    console.warn("Prisma-Brücke: Musikvideo-Suche fehlgeschlagen", err);
+    return;
+  }
+  if (extrasVideoId === videoId) report(); // gleich melden, nicht erst beim nächsten Takt
+}
+
+/** 1. läuft schon ein Video? 2. Song/Video-Umschalter? 3. Suche nach „Interpret Titel“. */
+async function musicVideoFor(videoId, next) {
+  const { mainArtist, cleanTitle, parseLength, pickMusicVideo } = PrismaVideoMatch;
+  const current = findAll(next, "playlistPanelVideoRenderer").find((item) => item.videoId === videoId);
+  const type = findAll(current?.navigationEndpoint, "musicVideoType")[0];
+  if (type && type !== AUDIO_ONLY) return videoId;
+
+  const wrapper = findAll(next, "playlistPanelVideoWrapperRenderer").find(
+    (w) => w.primaryRenderer?.playlistPanelVideoRenderer?.videoId === videoId,
+  );
+  const counterpart = wrapper?.counterpart?.[0]?.counterpartRenderer?.playlistPanelVideoRenderer?.videoId;
+  if (counterpart) return counterpart;
+  if (!current) return null;
+
+  const track = {
+    title: joinRuns(current.title),
+    artist: joinRuns(current.shortBylineText) || joinRuns(current.longBylineText).split("•")[0].trim(),
+    durationMs: parseLength(joinRuns(current.lengthText)),
+  };
+  const results = await youtubeApi("search", { query: `${mainArtist(track.artist)} ${cleanTitle(track.title)}`, params: VIDEO_SEARCH });
+  const candidates = findAll(results, "musicResponsiveListItemRenderer").slice(0, 5).map((item) => {
+    const columns = findAll(item, "musicResponsiveListItemFlexColumnRenderer").map((c) => joinRuns(c.text));
+    const byline = columns.slice(1).join(" • ");
+    return {
+      id: findAll(item, "videoId")[0],
+      type: findAll(item, "musicVideoType")[0],
+      title: columns[0] || "",
+      byline,
+      durationMs: parseLength(byline.split("•").pop()),
+    };
+  });
+  return pickMusicVideo(track, candidates);
 }
 
 /** Sofort melden und den nächsten Takt planen. */

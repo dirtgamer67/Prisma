@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Rechte der Dock-Oberfläche",
   "windows": [
-    "main"
+    "main",
+    "video"
   ],
   "permissions": [
     "core:default",

@@ -2,7 +2,7 @@
 //! Jeder Fehler wird geloggt UND an die Oberfläche zurückgegeben.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::thumbnails::{self, ThumbRect, WindowPreview};
 use crate::dock_window::{self, BarRect};
@@ -167,4 +167,34 @@ pub async fn get_lyrics(
     .await
     .map_err(|e| format!("Songtext-Thread: {e}"))?;
     logged(result)
+}
+
+/// Musikvideo-Fenster zeigen/verstecken (die Video-Seite weiß, wann ein Video wirklich läuft).
+#[tauri::command]
+pub fn set_video_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    logged(crate::wallpaper::set_visible(&app, visible))
+}
+
+/// Ereignis an alle Fenster, wenn das Musikvideo ein- oder ausgeschaltet wird (Nutzlast: bool).
+pub const MUSIC_VIDEO_ENABLED_EVENT: &str = "music-video-enabled";
+
+#[tauri::command]
+pub fn get_music_video_enabled(state: State<'_, AppState>) -> bool {
+    lock(&state.settings, "Einstellungen").music_video
+}
+
+/// Video-Knopf im Widget: merken (settings.json) und allen Fenstern Bescheid geben.
+#[tauri::command]
+pub fn set_music_video_enabled(app: AppHandle, enabled: bool, state: State<'_, AppState>) -> Result<(), String> {
+    {
+        let mut settings = lock(&state.settings, "Einstellungen");
+        settings.music_video = enabled;
+        logged(settings::save(&paths::settings_file(), &settings))?;
+    }
+    log::info!("Musikvideo {}", if enabled { "eingeschaltet" } else { "ausgeschaltet" });
+    if !enabled {
+        // Sofort weg, nicht erst wenn die Video-Seite reagiert.
+        logged(crate::wallpaper::set_visible(&app, false))?;
+    }
+    app.emit(MUSIC_VIDEO_ENABLED_EVENT, enabled).map_err(|e| format!("Musikvideo-Ereignis: {e}"))
 }

@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { error as logError } from "@tauri-apps/plugin-log";
+import { error as logError, info as logInfoRaw } from "@tauri-apps/plugin-log";
 import type {
   BarRect,
   DockState,
@@ -45,6 +45,21 @@ export function onMediaChanged(callback: (media: MediaInfo | null) => void): Pro
   return listen<MediaInfo | null>("media-changed", (event) => callback(event.payload));
 }
 
+/** Musikvideo-Fenster hinter den Desktop-Icons zeigen/verstecken. */
+export const setVideoVisible = (visible: boolean) => invoke<void>("set_video_visible", { visible });
+
+/** Video-Knopf: Musikvideo als Desktop-Hintergrund an/aus (wird in settings.json gemerkt). */
+export const getMusicVideoEnabled = () => invoke<boolean>("get_music_video_enabled");
+export const setMusicVideoEnabled = (enabled: boolean) => invoke<void>("set_music_video_enabled", { enabled });
+export function onMusicVideoEnabled(callback: (enabled: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("music-video-enabled", (event) => callback(event.payload));
+}
+
+/** Spielmodus an/aus: das Musikvideo pausiert dann. */
+export function onGameMode(callback: (active: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("game-mode", (event) => callback(event.payload));
+}
+
 /** Wird aufgerufen, sobald Apps starten, schließen oder der Vordergrund wechselt. */
 export function onRunningAppsChanged(callback: (state: RunningState) => void): Promise<UnlistenFn> {
   return listen<RunningState>("running-apps-changed", (event) => callback(event.payload));
@@ -53,6 +68,11 @@ export function onRunningAppsChanged(callback: (state: RunningState) => void): P
 /** Wird gerufen, wenn das Dock seinen Hover-Zustand zurücksetzen soll (z. B. nach dem Spielmodus). */
 export function onDockReset(callback: () => void): Promise<UnlistenFn> {
   return listen("dock-reset", () => callback());
+}
+
+/** Wichtige Ereignisse (z. B. Messwerte des Video-Syncs) in die Log-Datei. */
+export function logInfo(message: string): void {
+  logInfoRaw(`[Oberfläche] ${message}`).catch((err) => console.error("Log fehlgeschlagen", err));
 }
 
 /** Fehler nie verschlucken: in die Log-Datei schreiben (und in die Konsole). */

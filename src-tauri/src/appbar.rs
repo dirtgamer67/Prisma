@@ -16,6 +16,8 @@ use tauri::{AppHandle, Emitter};
 
 /// Ereignis an die Oberfläche: Hover-Zustand zurücksetzen.
 pub const DOCK_RESET_EVENT: &str = "dock-reset";
+/// Spielmodus an/aus (Nutzlast: bool) – das Musikvideo pausiert dann.
+pub const GAME_MODE_EVENT: &str = "game-mode";
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABE_BOTTOM, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA};
@@ -124,6 +126,9 @@ pub fn set_fullscreen(active: bool) {
         // Oberfläche soll Hover/Vergrößerung zurücksetzen (die Maus ist inzwischen woanders).
         if let Err(err) = app.emit(DOCK_RESET_EVENT, ()) {
             log::warn!("Dock-Zurücksetzen nicht gesendet: {err}");
+        }
+        if let Err(err) = app.emit(GAME_MODE_EVENT, active) {
+            log::warn!("Spielmodus-Ereignis nicht gesendet: {err}");
         }
     }
 }

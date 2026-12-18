@@ -35,11 +35,14 @@ pub struct Settings {
     pub reserve_dock_space: bool,
     /// Songtexte von lrclib.net laden (schickt Titel und Interpret dorthin).
     pub lyrics: bool,
+    /// Musikvideo als Desktop-Hintergrund (YouTube-Player, nur mit Firefox-Erweiterung).
+    /// Wird über den Video-Knopf im Musik-Widget umgeschaltet.
+    pub music_video: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true }
     }
 }
 
@@ -185,6 +188,12 @@ mod tests {
     fn replace_taskbar_can_be_switched_off() {
         let settings: Settings = serde_json::from_str(r#"{ "replaceTaskbar": false }"#).unwrap();
         assert!(!settings.replace_taskbar);
+    }
+
+    #[test]
+    fn music_video_is_on_by_default_and_can_be_switched_off() {
+        assert!(serde_json::from_str::<Settings>("{}").unwrap().music_video);
+        assert!(!serde_json::from_str::<Settings>(r#"{ "musicVideo": false }"#).unwrap().music_video);
     }
 
     #[test]

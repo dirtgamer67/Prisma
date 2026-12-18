@@ -8,7 +8,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 ## Aktueller Stand
 
 - Etappe 0 (Setup), 1 (Grund-Dock) und 2 (Taskleiste ersetzen) sind fertig.
-- Etappe 3 (Musik) ist gebaut: Widget (SMTC), Songtexte (lrclib.net), Firefox-Erweiterung. Offen: Test mit der echten Erweiterung auf YT Music durch den Entwickler. Danach Etappe 4 (Musikvideo).
+- Etappe 3 (Musik) ist fertig: Widget (SMTC), Songtexte (lrclib.net + YT Music), Songtext-Fenster, Firefox-Erweiterung.
+- Etappe 4 (Musikvideo) läuft: Video als Desktop-Hintergrund, Sync gemessen Ø ~23 ms, Start < 1 s, Video-Knopf im Widget. Offen: nächstes Video vorladen, Hotkeys zum Feinjustieren (±0,25 s pro Video).
 - Die Taskleiste wird nur **nicht dauerhaft** versteckt (ShowWindow + AppBar). **Keine gespeicherten Windows-Einstellungen ändern.**
 - Sicherheitsnetze: Wächterprozess (`prisma.exe --guard <pid>`) und Notfall-Taste **Strg+Alt+Umschalt+T**. Abschaltbar mit `"replaceTaskbar": false` in settings.json. Platz für das Dock wird nur mit `"reserveDockSpace": true` freigehalten (Standard: aus, sonst verschieben sich Fenster).
 - Erst zur nächsten Etappe, wenn die aktuelle stabil läuft und committet ist.
@@ -21,7 +22,8 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Kontextmenü ist ein normales Windows-Menü (Glas-Menü kommt mit Etappe 6).
 - Nur die Taskleiste des Hauptbildschirms wird ersetzt; Infobereich (Tray) fehlt bis Etappe 5 (Win+A / Win+N gehen weiter).
 - Minimierte Fenster zeigen in der Vorschau kein Bild (DWM liefert keins) → App-Icon als Platzhalter.
-- Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart.
+- Firefox-Erweiterung ist unsigniert → nur als temporäres Add-on (about:debugging), verschwindet beim Firefox-Neustart. Nach Änderungen an ihr: dort „Neu laden“ + YT-Music-Tab neu laden.
+- Musikvideo: nur auf dem Hauptbildschirm; Hochkant-Videos haben schwarze Ränder (YouTube-Player lässt sich nicht beschneiden); spielt weiter, wenn Fenster den Desktop verdecken (nur Spielmodus pausiert); nach einem Explorer-Neustart ist die Video-Ebene weg (Prisma neu starten).
 - Lange Songtext-Zeilen werden im Widget mit „…“ abgeschnitten.
 - WebView2 hat `CalculateNativeWinOcclusion` abgeschaltet (tauri.conf.json), sonst zeichnet das Dock nach dem Spielmodus nicht neu.
 
@@ -40,6 +42,7 @@ Der Entwickler lernt gerade programmieren: Erkläre jeden Schritt kurz auf Deuts
 - Firefox-Erweiterung: `content.js` liest das `<video>` (4×/s), `background.js` schickt es an `bridge.rs`. Nur Origin `moz-extension://` wird angenommen. Ihre Position gewinnt (`media_merge.rs`); an die Oberfläche geht nur, was sich wirklich ändert (Titel, Pause, über 300 ms Abweichung). Ist die Erweiterung die Quelle, gehen Play/Pause/Weiter über sie statt über SMTC.
 - Songtexte: `get_lyrics` holt sie einmal pro Titel von lrclib.net (einziger Netzwerkzugriff, abschaltbar mit `"lyrics": false`). Ohne Zeitstempel bei lrclib: Plan B = Text, den die Erweiterung bei YT Music nachschlägt (`bridge::youtube_lyrics`, wartet per Condvar max. 4 s). Die Zeile wechselt per `setTimeout` genau zum nächsten Zeitstempel.
 - Songtext-Fenster: Klick auf den Text im Widget. Liegt im `main`-Fenster (wie die Vorschau); `set_dock_layout` bekommt eine Liste offener Panels, die auch ohne Hovern klickbar bleiben.
+- Musikvideo: Fenster `video` (Route `/video`) hängt als Kind-Fenster unter Progman, zwischen Icons (`SHELLDLL_DefView`) und Hintergrund (`WorkerW`) – `wallpaper.rs`. Tauri holt es beim Zeigen nach oben, deshalb danach `place_below_icons`. Die Erweiterung sucht pro Lied das offizielle Video bei YT Music (`videoMatch.js`) und schickt `musicVideoId` mit. Der YouTube-Player läuft im iframe und wird nur per postMessage gesteuert (kein YouTube-Skript in unserer Seite, `youtubeEmbed.ts`). `videoSync.ts` regelt nach (2×/s, nur solange Musik läuft). An/aus: Video-Knopf im Widget → `set_music_video_enabled` → settings.json `musicVideo` + Ereignis `music-video-enabled`.
 - Fenster-Vorschau: Oberfläche zeichnet Karten und meldet Platzhalter-Rechtecke; Rust legt DWM-Live-Miniaturen darauf (`thumbnails.rs`).
 
 ## Technik
@@ -67,7 +70,11 @@ src/                         Oberfläche (Svelte + TypeScript)
   lib/coverColor.ts          Akzentfarbe aus dem Albumcover (getestet)
   lib/lyrics.ts              LRC-Songtexte zerlegen, aktuelle Zeile finden (getestet)
   lib/nowPlaying.svelte.ts   gemeinsamer Musik-Stand: Wiedergabe, Cover-Farbe, Songtext, aktuelle Zeile
-  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget, LyricsPanel
+  lib/videoSync.ts           Musikvideo nachregeln: Tempo oder Sprung (getestet)
+  lib/youtubeEmbed.ts        YouTube-Player im iframe per postMessage (getestet)
+  lib/videoSwitch.svelte.ts  Video-Knopf: Musikvideo an/aus (gemeinsam für Widget und Video-Seite)
+  lib/components/            Dock, DockIcon, Clock, StartButton, PreviewPanel, MediaWidget, LyricsPanel, MusicVideo
+  routes/video/+page.svelte  Seite des Video-Fensters hinter den Desktop-Icons
   lib/styles/glass.css       Glas-Optik
 src-tauri/                   Rust-Kern
   src/main.rs                nur der Startpunkt
@@ -93,9 +100,10 @@ src-tauri/                   Rust-Kern
   src/lyrics.rs              Songtexte von lrclib.net laden (getestet; Netz-Test nur mit --ignored)
   src/media_merge.rs         Erweiterung + Windows-Medien zusammenführen, "wichtige Änderung?" (getestet)
   src/bridge.rs              lokaler WebSocket-Server für die Firefox-Erweiterung (127.0.0.1:47813)
+  src/wallpaper.rs           Musikvideo-Fenster zwischen Desktop-Hintergrund und Icons einhängen
   src/commands.rs            Befehle, die die Oberfläche aufrufen darf
   tauri.conf.json            Fenster- und Build-Einstellungen
-extension/firefox/           Firefox-Erweiterung für YT Music (README.md: wie man sie lädt)
+extension/firefox/           Firefox-Erweiterung für YT Music (README.md: wie man sie lädt; videoMatch.js: passendes Musikvideo finden, getestet in src/lib/videoMatch.test.ts)
   capabilities/              Rechte der Oberfläche
 ```
 

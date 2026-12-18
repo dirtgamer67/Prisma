@@ -6,6 +6,7 @@
   import { positionAt } from "../mediaClock";
   import { accentCss, type NowPlaying } from "../nowPlaying.svelte";
   import type { MediaAction } from "../types";
+  import { createVideoSwitch } from "../videoSwitch.svelte";
 
   interface Props {
     now: NowPlaying;
@@ -16,6 +17,7 @@
   let { now, lyricsOpen, element = $bindable(), ontogglelyrics }: Props = $props();
 
   const media = $derived(now.media);
+  const video = createVideoSwitch();
   const lyric = $derived(now.lineIndex >= 0 ? now.lines[now.lineIndex]?.text || "♪" : null);
 
   // Fortschritt: Startpunkt und Restzeit für die CSS-Animation.
@@ -82,6 +84,20 @@
       </button>
       <button aria-label="Weiter" disabled={!media.canNext} onclick={() => control("next")}>
         <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l9.5 7L5 19z" /></svg>
+      </button>
+      <!-- Immer da (gleiche Breite), aber nur klickbar, wenn es zum Lied ein Video gibt. -->
+      <button
+        class="video"
+        class:on={video.enabled}
+        aria-label={video.enabled ? "Musikvideo ausschalten" : "Musikvideo einschalten"}
+        title={media.musicVideoId ? (video.enabled ? "Musikvideo aus" : "Musikvideo an") : "Kein Musikvideo gefunden"}
+        disabled={!media.musicVideoId}
+        onclick={video.toggle}
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M4 6h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 14 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6zm13 4.5 4.5-3v9l-4.5-3z" />
+          {#if !video.enabled}<path class="slash" d="M3 3l18 18" />{/if}
+        </svg>
       </button>
     </div>
   </div>
@@ -235,6 +251,19 @@
   }
   .controls button:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.15);
+  }
+  /* Video-Knopf: an = Akzentfarbe, aus = durchgestrichen und blasser. */
+  .controls .video.on:not(:disabled) {
+    color: var(--accent, #fff);
+  }
+  .controls .video:not(.on) svg {
+    opacity: 0.7;
+  }
+  .slash {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
   }
   .controls button:disabled {
     opacity: 0.35;

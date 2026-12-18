@@ -19,6 +19,7 @@ mod settings;
 mod state;
 mod taskbar;
 mod thumbnails;
+mod wallpaper;
 mod win32;
 mod window_filter;
 mod window_tracker;
@@ -58,6 +59,9 @@ pub fn run() {
             commands::get_media,
             commands::media_control,
             commands::get_lyrics,
+            commands::set_video_visible,
+            commands::get_music_video_enabled,
+            commands::set_music_video_enabled,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -77,6 +81,12 @@ pub fn run() {
             dock_window::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             media::start(app.handle().clone());
+            // Immer anlegen (unsichtbar, kostet kaum etwas): der Knopf im Widget
+            // schaltet das Video dann ohne Neustart ein und aus.
+            // Ohne Video-Ebene läuft das Dock trotzdem – nur loggen.
+            if let Err(err) = wallpaper::create(app.handle()) {
+                log::error!("Musikvideo-Ebene: {err}");
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

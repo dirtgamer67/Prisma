@@ -9,7 +9,8 @@ use crate::media_info::MediaInfo;
 /// Quelle-Kennung, wenn die Daten von der Firefox-Erweiterung kommen.
 pub const EXTENSION_SOURCE: &str = "firefox-extension";
 /// Ab so viel Abweichung zwischen weitergerechneter und gemeldeter Position melden wir neu.
-const DRIFT_MS: u64 = 300;
+/// Klein, weil das Musikvideo auf unter 0,1 s genau laufen soll; Messrauschen liegt bei ~20 ms.
+const DRIFT_MS: u64 = 80;
 
 /// Was die Erweiterung von music.youtube.com meldet.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -22,6 +23,9 @@ pub struct ExtensionTrack {
     pub album: String,
     #[serde(default)]
     pub video_id: Option<String>,
+    /// Passendes Musikvideo (die Erweiterung sucht es bei YT Music), sonst None.
+    #[serde(default)]
+    pub music_video_id: Option<String>,
     /// Position in ms zum Zeitpunkt `sent_at_ms`.
     pub position_ms: f64,
     pub duration_ms: Option<f64>,
@@ -55,6 +59,7 @@ pub fn merge(windows: Option<MediaInfo>, extension: Option<&ExtensionTrack>) -> 
         can_previous: true,
         cover,
         video_id: ext.video_id.clone(),
+        music_video_id: ext.music_video_id.clone(),
     })
 }
 
@@ -77,7 +82,8 @@ pub fn is_significant(previous: Option<&MediaInfo>, next: Option<&MediaInfo>) ->
         && a.can_next == b.can_next
         && a.can_previous == b.can_previous
         && a.cover == b.cover
-        && a.video_id == b.video_id;
+        && a.video_id == b.video_id
+        && a.music_video_id == b.music_video_id;
     if !same_details {
         return true;
     }
@@ -115,6 +121,7 @@ mod tests {
             artist: "Band".into(),
             album: String::new(),
             video_id: Some("abc".into()),
+            music_video_id: Some("mv1".into()),
             position_ms: 12_345.6,
             duration_ms: Some(200_000.0),
             paused,
@@ -129,6 +136,7 @@ mod tests {
         assert_eq!(merged.position_ms, Some(12_346));
         assert_eq!(merged.position_at_ms, Some(1_000_000));
         assert_eq!(merged.video_id.as_deref(), Some("abc"));
+        assert_eq!(merged.music_video_id.as_deref(), Some("mv1"));
         assert!(merged.cover.is_some());
     }
 

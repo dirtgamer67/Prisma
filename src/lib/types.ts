@@ -72,6 +72,8 @@ export interface MediaInfo {
   cover: string | null;
   /** YouTube-Video-ID (nur über die Firefox-Erweiterung). */
   videoId: string | null;
+  /** Passendes Musikvideo, falls die Erweiterung eins gefunden hat. */
+  musicVideoId: string | null;
 }
 
 export type MediaAction = "toggle" | "next" | "previous";
