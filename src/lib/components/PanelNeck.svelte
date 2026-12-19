@@ -10,7 +10,7 @@
   import { bubblesOff, BUBBLE_IN_MS, BUBBLE_OUT_MS } from "../bubble";
   import type { DockPanels } from "../dockPanels.svelte";
   import { wobbleBar } from "../dockJelly";
-  import { clippedShape } from "../morph";
+  import { clippedShape, morphProgress } from "../morph";
   import { neckOutline, type RoundBox } from "../glassMerge";
   import { neckState } from "../neckFlow";
   import { setNeckScene } from "../neckScene";
@@ -70,8 +70,9 @@
     };
     const frame = () => {
       if (id !== run) return;
-      const t = Math.min(1, (performance.now() - start) / duration);
       const el = getEl();
+      // Derselbe Fortschritt wie die sichtbare Blase (bubble.ts), sonst eigene Uhr.
+      const t = Math.min(1, (el && morphProgress(el)) ?? (performance.now() - start) / duration);
       const bar = document.querySelector(".bar");
       if (!el?.isConnected || !(bar instanceof HTMLElement)) {
         clear();
@@ -148,7 +149,9 @@
     height: 100%;
     pointer-events: none;
     overflow: visible;
-    z-index: 5;
+    /* Kein z-index: liegt so (DOM-Reihenfolge) über den Panels, aber unter dem Dock – vergrößerte
+       Icons ragen aus dem Balken nach oben und stehen VOR dem Hals (Glas unter Inhalt). Darüber
+       lief er quer über das Icon → Flackern beim Öffnen des Menüs. */
   }
   /* Gleiche Farbe wie Panel und Balken (--glass-tint = --panel-bg, theme.ts). */
   .fill {

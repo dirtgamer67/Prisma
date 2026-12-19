@@ -3,7 +3,7 @@
 // blendet der Inhalt ein; beim Schließen umgekehrt (Rechnung: morph.ts). Nur clip-path und eine
 // CSS-Variable – der Inhalt wird nie verzerrt. Das echte Glas dahinter folgt (glassFollow.ts).
 
-import { morphAnchor, morphClip, morphIn, morphOut, trackMorph, type MorphBox, type MorphSize } from "./morph";
+import { morphAnchor, morphClip, morphIn, morphOut, setMorphProgress, trackMorph, type MorphBox, type MorphSize } from "./morph";
 
 /** Gedämpfte Feder 0 → 1 (schwingt einmal kurz über 1 hinaus). */
 export function spring(t: number, damping: number, frequency: number): number {
@@ -53,6 +53,7 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
     return {
       duration: ms,
       tick: (t: number) => {
+        setMorphProgress(node, leave ? 1 - t : t);
         if (!leave && t >= 1) {
           node.style.removeProperty("clip-path");
           node.style.removeProperty("scale");

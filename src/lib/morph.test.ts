@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { morphCss, morphIn, morphOut, springIn } from "./morph";
+import { morphCss, morphIn, morphOut, springIn, clippedShape, morphProgress, setMorphProgress, trackMorph } from "./morph";
 
 const size = { width: 300, height: 400, anchor: 250, radius: 18 };
 
@@ -32,5 +32,21 @@ describe("Glas-Morph", () => {
     expect(morphCss({ top: 1, right: 2, bottom: 3, left: 4, radius: 5, content: 0.5, detach: 0, lift: 0, scaleX: 1, scaleY: 1 })).toBe(
       "clip-path: inset(1px 2px 3px 4px round 5px); --content-o: 0.5;",
     );
+  });
+});
+
+describe("gemeinsamer Fortschritt", () => {
+  const fake = () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 }) }) as unknown as Element;
+  const size = { width: 200, height: 100, anchor: 100, radius: 18, fromTop: false };
+
+  it("Hals und Glas lesen den Fortschritt, den der Übergang zeichnet – nicht die eigene Uhr", () => {
+    const el = fake();
+    expect(morphProgress(el)).toBeNull();
+    trackMorph(el, size, 420, true);
+    setMorphProgress(el, 0.5);
+    expect(morphProgress(el)).toBe(0.5);
+    expect(clippedShape(el).width).toBeGreaterThan(0);
+    setMorphProgress(el, 1); // Schließen fertig → nichts mehr zu sehen
+    expect(clippedShape(el).width).toBe(0);
   });
 });

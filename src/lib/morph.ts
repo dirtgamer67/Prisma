@@ -159,11 +159,26 @@ export function morphCss(b: MorphBox): string {
 
 /** Laufende Morphs pro Element – daraus rechnet clippedRect die sichtbare Form (das Auslesen des
  *  animierten clip-path aus getComputedStyle ist unzuverlässig). */
-const running = new WeakMap<Element, { size: MorphSize; start: number; duration: number; leave: boolean }>();
+const running = new WeakMap<Element, { size: MorphSize; start: number; duration: number; leave: boolean; progress?: number }>();
 
 /** Morph eines Elements beginnt jetzt (bubble.ts, glassShape.ts). */
 export function trackMorph(el: Element, size: MorphSize, duration: number, leave: boolean) {
   running.set(el, { size, start: performance.now(), duration, leave });
+}
+
+/** Fortschritt 0..1, den der Übergang gerade zeichnet (bubble.ts setzt ihn pro Bild). Hals,
+ *  Glas und sichtbare Form lesen alle DIESEN Wert – mit eigenen Uhren lagen sie am Ende ein, zwei
+ *  Bilder auseinander (der Hals verschwand vor der Blase → Flackern beim Schließen). */
+export function setMorphProgress(el: Element, progress: number) {
+  const m = running.get(el);
+  if (m) m.progress = progress;
+}
+
+/** Fortschritt des laufenden Morphs (null = keiner). */
+export function morphProgress(el: Element): number | null {
+  const m = running.get(el);
+  if (!m) return null;
+  return m.progress ?? Math.min(1, (performance.now() - m.start) / m.duration);
 }
 
 /** Sichtbarer Teil eines Panels (Form des laufenden Morphs), in Bildschirm-Pixeln. */
@@ -176,7 +191,7 @@ export function clippedRect(el: Element): { x: number; y: number; width: number;
 export function clippedShape(el: Element): { x: number; y: number; width: number; height: number; radius: number } {
   const r = el.getBoundingClientRect();
   const m = running.get(el);
-  const t = m ? (performance.now() - m.start) / m.duration : 1;
+  const t = m ? (m.progress ?? (performance.now() - m.start) / m.duration) : 1;
   if (!m || t >= 1) {
     if (m && !m.leave) running.delete(el);
     const radius = m?.size.radius ?? 0;

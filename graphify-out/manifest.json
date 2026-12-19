@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/SceneClock.svelte": {
-    "mtime": 1797691522.5861225,
-    "seen": 1797692552.605325,
-    "ast_hash": "1de25d45eeff20575145036b997db4fa",
+    "mtime": 1797721507.1419005,
+    "seen": 1797721703.3916187,
+    "ast_hash": "0c5783759fdc662778e0e7f742e579fe",
     "semantic_hash": ""
   },
   "src/lib/components/SceneLyrics.svelte": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797720215.2823806,
-    "seen": 1797720220.586869,
-    "ast_hash": "a336c1b1c4a141c3c7ddae8ee9f711a0",
+    "mtime": 1797721698.7786381,
+    "seen": 1797721703.3916187,
+    "ast_hash": "5f9d344d201ddc090f6d38176e90eb74",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "src/lib/bubble.ts": {
-    "mtime": 1797719960.0769777,
-    "seen": 1797720220.586869,
-    "ast_hash": "301002b1f4ec314018d21c684f4623c2",
+    "mtime": 1797721473.284432,
+    "seen": 1797721703.3916187,
+    "ast_hash": "a246bfbe69ac71472e57048f56c1a528",
     "semantic_hash": ""
   },
   "src/lib/calendar.test.ts": {
@@ -1296,21 +1296,21 @@
     "semantic_hash": ""
   },
   "src/lib/components/PanelNeck.svelte": {
-    "mtime": 1797719953.3025906,
-    "seen": 1797720220.586869,
-    "ast_hash": "63e631d1881db1951975ebe5d578e46b",
+    "mtime": 1797721473.320405,
+    "seen": 1797721703.3916187,
+    "ast_hash": "ebaa1e80a7bbc4111fa5cebf72567651",
     "semantic_hash": ""
   },
   "src/lib/morph.test.ts": {
-    "mtime": 1797679958.1836658,
-    "seen": 1797680179.831053,
-    "ast_hash": "c3d31129830fdf3a79a32b4a09e88733",
+    "mtime": 1797721533.868482,
+    "seen": 1797721703.3916187,
+    "ast_hash": "97c3feffc3e830c6346cab29dfdc7a1d",
     "semantic_hash": ""
   },
   "src/lib/morph.ts": {
-    "mtime": 1797717580.9816568,
-    "seen": 1797719725.0924091,
-    "ast_hash": "24b9604cbaa7191add80840393e4c881",
+    "mtime": 1797721473.2726932,
+    "seen": 1797721703.3916187,
+    "ast_hash": "2496137f1f8afc3da3069c1dd47706d0",
     "semantic_hash": ""
   },
   "src/lib/dockJelly.test.ts": {

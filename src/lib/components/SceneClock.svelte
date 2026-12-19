@@ -167,21 +167,17 @@
     filter: blur(0.5vh);
   }
 
+  /* Klares Glas ohne Tönung: das Video scheint fast unverändert durch, nur ein Hauch Glanz oben.
+     Erkennbar bleibt die Uhr an Lichtrand, Schatten und Brechung am Rand. */
   .body {
-    background: linear-gradient(
-      180deg,
-      rgb(255 255 255 / 0.3),
-      color-mix(in srgb, var(--accent, #fff) 34%, transparent) 58%,
-      rgb(255 255 255 / 0.12)
-    );
-    backdrop-filter: blur(1.4vh) saturate(1.8) brightness(1.2);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%);
+    backdrop-filter: blur(0.35vh) saturate(1.25) brightness(1.1);
     mask-size: 100% 100%;
     mask-repeat: no-repeat;
-    transition: background 1.2s ease;
   }
   /* Erst weichzeichnen, dann brechen – so bleibt die Linsenkante klar. */
   .body.refract {
-    backdrop-filter: blur(1.4vh) saturate(1.8) brightness(1.2) url(#clock-refract);
+    backdrop-filter: blur(0.35vh) saturate(1.25) brightness(1.1) url(#clock-refract);
   }
 
   .defs {
