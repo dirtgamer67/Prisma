@@ -1,0 +1,59 @@
+// Blasen-Übergang für die Panels über dem Dock (Liquid Glass): Das Panel löst sich als kleiner,
+// runder Tropfen vom Balken, steigt auf und schwingt wie Gelee aus – Höhe und Breite federn
+// leicht versetzt (gestreckt, dann gestaucht). Beim Schließen sinkt es schnell zurück ins Dock.
+// Nur transform und opacity: läuft ohne Neuzeichnen auf der Grafikkarte.
+// Das echte Glas dahinter folgt der sichtbaren Größe (glassFollow.ts).
+
+/** Gedämpfte Feder 0 → 1 (schwingt einmal kurz über 1 hinaus). */
+export function spring(t: number, damping: number, frequency: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return 1 - Math.exp(-damping * t) * Math.cos(frequency * t);
+}
+
+export interface BubbleFrame {
+  scaleX: number;
+  scaleY: number;
+  /** Abstand nach unten in px (0 = Endposition). */
+  y: number;
+  opacity: number;
+}
+
+/** Wie weit unter der Endposition die Blase startet (am Balken). */
+export const RISE_PX = 18;
+
+/** Öffnen: t von 0 bis 1 (linear, die Federung steckt hier drin). */
+export function bubbleIn(t: number): BubbleFrame {
+  const tall = spring(t, 8, 10); // Höhe schießt zuerst hoch …
+  const wide = spring((t - 0.06) / 0.94, 7, 7.5); // … die Breite folgt etwas später
+  return {
+    scaleX: 0.3 + 0.7 * wide,
+    scaleY: 0.2 + 0.8 * tall,
+    y: (1 - tall) * RISE_PX,
+    opacity: Math.min(1, t * 5),
+  };
+}
+
+/** Schließen: t von 1 bis 0, ohne Nachschwingen – zurück in den Tropfen. */
+export function bubbleOut(t: number): BubbleFrame {
+  const e = t * t; // erst langsam, dann schnell ins Dock
+  return { scaleX: 0.55 + 0.45 * e, scaleY: 0.3 + 0.7 * e, y: (1 - e) * RISE_PX, opacity: Math.min(1, t * 2.5) };
+}
+
+export function frameCss(f: BubbleFrame): string {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return `opacity: ${r(f.opacity)}; transform: translateY(${r(f.y)}px) scale(${r(f.scaleX)}, ${r(f.scaleY)});`;
+}
+
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Svelte-Übergang: `in:bubble|global`, `out:bubble|global={{ leave: true }}`. */
+export function bubble(_node: Element, { leave = false, duration }: { leave?: boolean; duration?: number } = {}) {
+  duration ??= leave ? 190 : 560;
+  if (reducedMotion()) return { duration: 120, css: (t: number) => `opacity: ${t};` };
+  const frame = leave ? bubbleOut : bubbleIn;
+  return { duration, css: (t: number) => frameCss(frame(t)) };
+}
+
+/** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */
+export const BUBBLE_FOLLOW_MS = 620;

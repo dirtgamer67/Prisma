@@ -100,6 +100,16 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
       }
       return rects;
     },
+    /** Panels, wie sie gerade zu sehen sind – mit Blasen-Bewegung (getBoundingClientRect beachtet transform). */
+    visibleRects(): BarRect[] {
+      const rects: BarRect[] = [];
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu]) {
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1) rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
+      }
+      return rects;
+    },
   };
 }
 

@@ -5,7 +5,7 @@
   // Zufall/Wiederholen gibt es nur, wenn die Firefox-Erweiterung sie meldet.
   import { liquidLight } from "../liquidLight";
   import { onMount } from "svelte";
-  import { cubicOut } from "svelte/easing";
+  import { bubble } from "../bubble";
   import LyricsOffset from "./LyricsOffset.svelte";
   import * as api from "../api";
   import { formatTime, positionAt } from "../mediaClock";
@@ -25,16 +25,6 @@
 
   const showOffset = $derived(lyrics.enabled && now.lines.length > 0);
 
-  /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). */
-  function extend(_node: Element, { duration = 220 } = {}) {
-    return {
-      duration,
-      easing: cubicOut,
-      css: (t: number) =>
-        `opacity: ${Math.min(1, t * 1.6)};` +
-        `transform: translateY(${(1 - t) * 40}px) scale(${0.94 + 0.06 * t});`,
-    };
-  }
 
   const media = $derived(now.media);
   const repeatTitle = { NONE: "Wiederholen aus", ALL: "Alle wiederholen", ONE: "Titel wiederholen" };
@@ -137,8 +127,8 @@
     use:liquidLight
     bind:this={element}
     style:--accent={accentCss(now.accent)}
-    in:extend|global
-    out:extend|global={{ duration: 160 }}
+    in:bubble|global
+    out:bubble|global={{ leave: true }}
     onintroend={onlayout}
   >
     <div class="controls">
@@ -275,6 +265,7 @@
     gap: 14px;
     width: 720px;
     height: 64px;
+    transform-origin: 50% 100%; /* Blase wächst aus dem Dock (bubble.ts) */
     padding: 0 12px;
     box-sizing: border-box;
     color: #fff;

@@ -2,7 +2,7 @@
   // Überlauf-Panel der Tray-Icons: alle Icons, die in Windows nicht angeheftet sind.
   // Liegt über dem Pfeil „^“ im Dock; ein Klick auf ein Icon schließt es (wie bei Windows).
   import { liquidLight } from "../liquidLight";
-  import { cubicOut } from "svelte/easing";
+  import { bubble } from "../bubble";
   import type { TrayState } from "../trayState.svelte";
   import TrayButton from "./TrayButton.svelte";
 
@@ -35,13 +35,6 @@
     return () => observer.disconnect();
   });
 
-  function extend(_node: Element, { duration = 200 } = {}) {
-    return {
-      duration,
-      easing: cubicOut,
-      css: (t: number) => `opacity: ${Math.min(1, t * 1.6)}; transform: translateY(${(1 - t) * 16}px) scale(${0.94 + 0.06 * t});`,
-    };
-  }
 </script>
 
 <div
@@ -50,8 +43,8 @@
   bind:this={element}
   style:left="{left}px"
   style:grid-template-columns="repeat({Math.min(items.length, COLUMNS)}, {CELL}px)"
-  in:extend|global
-  out:extend|global={{ duration: 140 }}
+  in:bubble|global
+  out:bubble|global={{ leave: true }}
   onintroend={onlayout}
 >
   {#each items as item (item.id)}

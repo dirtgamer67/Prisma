@@ -2,7 +2,7 @@
   // Glas-Kontextmenü über einem Dock-Icon (Rechtsklick). Ersetzt das graue Windows-Menü.
   // Liegt im Dock-Fenster wie die anderen Panels: Klick außerhalb oder auf einen Eintrag schließt es.
   import { liquidLight } from "../liquidLight";
-  import { cubicOut } from "svelte/easing";
+  import { bubble } from "../bubble";
   import type { MenuEntry } from "../dockMenu";
   import type { DockItem } from "../types";
 
@@ -26,13 +26,6 @@
     entry.run();
   }
 
-  function extend(_node: Element, { duration = 180 } = {}) {
-    return {
-      duration,
-      easing: cubicOut,
-      css: (t: number) => `opacity: ${Math.min(1, t * 1.6)}; transform: translateY(${(1 - t) * 12}px) scale(${0.94 + 0.06 * t});`,
-    };
-  }
 </script>
 
 <div
@@ -42,8 +35,8 @@
   bind:this={element}
   style:left="{left}px"
   style:width="{WIDTH}px"
-  in:extend|global
-  out:extend|global={{ duration: 120 }}
+  in:bubble|global
+  out:bubble|global={{ leave: true }}
   onintroend={onlayout}
 >
   <div class="head">

@@ -5,6 +5,8 @@
   import { dockPulse } from "../dockPulse";
   import { buildDockItems, normalizePath } from "../dockItems";
   import { createDockMotion, type MotionFrame } from "../dockMotion";
+  import { BUBBLE_FOLLOW_MS } from "../bubble";
+  import { createGlassFollow } from "../glassFollow";
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
   import { createNowPlaying } from "../nowPlaying.svelte";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
@@ -114,23 +116,39 @@
   });
 
   // --- Fensterregion: nur der Balken ist klickbar, beim Hovern das ganze Dock ---
+  /** Für Ereignisse (ResizeObserver, onintroend …) – deren Argumente zählen nicht. */
   function sendLayout() {
-    if (!bar) return;
+    void layout(false);
+  }
+
+  function layout(animating: boolean): Promise<void> {
+    if (!bar) return Promise.resolve();
+    animating ||= glassFollow.active(); // Meldungen mitten in der Blase nicht auf volle Größe springen lassen
     const rect = bar.getBoundingClientRect();
-    api
-      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, panelRects())
+    // Während einer Blasen-Animation folgt das Glas der sichtbaren Größe (glassFollow.ts).
+    const glass = animating ? [...panels.visibleRects(), ...previewRects()] : null;
+    return api
+      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, panelRects(), glass)
       .catch((err) => api.reportError("Dock-Layout", err));
   }
+  const glassFollow = createGlassFollow(layout);
+  onMount(() => () => glassFollow.stop());
+  // Panel auf/zu → das Glas begleitet die Blase.
+  $effect(() => {
+    void panels.visible;
+    glassFollow.follow(BUBBLE_FOLLOW_MS);
+  });
 
   /** Offene Panels über dem Balken, die klickbar sein müssen (Vorschau, Mini-Player, …). */
   function panelRects(): BarRect[] {
-    const rects = panels.rects();
+    return [...panels.rects(), ...previewRects()];
+  }
+
+  function previewRects(): BarRect[] {
     // bind:this setzt beim Ausblenden null – dann gibt es die Vorschau nicht mehr.
-    if (previewItem && previewElement) {
-      const r = previewElement.getBoundingClientRect();
-      rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
-    }
-    return rects;
+    if (!previewItem || !previewElement) return [];
+    const r = previewElement.getBoundingClientRect();
+    return [{ x: r.left, y: r.top, width: r.width, height: r.height }];
   }
 
   let shrinkTimer: ReturnType<typeof setTimeout> | undefined;

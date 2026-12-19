@@ -24,6 +24,8 @@ pub const GLASS_LABEL: &str = "glass";
 const DOCK_HEIGHT: f64 = 420.0;
 /// Untere Zone (logische Pixel), in der vergrößerte Icons und Namen Platz haben.
 const MAGNIFY_ZONE: f64 = 190.0;
+/// Luft um die Klickfläche der Panels für das Überschwingen der Blase (CSS-Pixel, bubble.ts).
+const PANEL_OVERSHOOT: f64 = 28.0;
 /// So viel Platz (logische Pixel) hält Prisma unten frei, wenn es die Taskleiste ersetzt:
 /// Balken 64 + Abstand unten 6 + Luft nach oben 6.
 pub const RESERVED_HEIGHT: f64 = 76.0;
@@ -91,7 +93,9 @@ pub fn forget(label: &str) {
 
 /// Wird von der Oberfläche aufgerufen, wenn sich der Balken ändert oder gehovert wird.
 /// `panels`: offene Panels über dem Balken (Fenster-Vorschau, Songtext), die klickbar sein müssen.
-pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expanded: bool, panels: Vec<BarRect>) -> Result<(), String> {
+/// `glass`: Panels, wie sie gerade zu sehen sind (Blasen-Animation) – das Glas folgt ihnen, die
+/// klickbare Fläche bleibt in voller Größe. `None` = Glas genau hinter `panels`.
+pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expanded: bool, panels: Vec<BarRect>, glass: Option<Vec<BarRect>>) -> Result<(), String> {
     let label = dock.label().to_string();
     if let Ok(mut last) = LAST_LAYOUT.lock() {
         last.insert(label.clone(), (bar, expanded, panels.clone()));
@@ -99,6 +103,7 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
     let hidden = docks::is_hidden(&label);
     // Ohne Maus darüber (und im Spielmodus) darf das Dock Speicher freigeben.
     crate::webview_memory::set_saving(dock, hidden || !expanded);
+    let glass_rects = glass;
     let glass = glass_window(app, &docks::glass_label(&label))?;
     let scale = dock.scale_factor().map_err(|e| format!("Skalierung: {e}"))?;
     let pos = dock.outer_position().map_err(|e| format!("Dock-Position: {e}"))?;
@@ -112,6 +117,10 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
     for (slot, p) in panel_rects.iter_mut().zip(&panels) {
         *slot = Some((px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height)));
     }
+    // Die Klickfläche bekommt rundum Luft: Panels schwingen beim Öffnen als Blase kurz über
+    // ihre Endgröße hinaus (bubble.ts) und würden sonst am Rand abgeschnitten.
+    let pad = px(PANEL_OVERSHOOT);
+    let region_panels = panel_rects.map(|r| r.map(|(l, t, r, b)| (l - pad, t - pad, r + pad, b + pad)));
 
     // Region nur setzen, wenn sie sich ändert: SetWindowRgn zeichnet das ganze
     // Fenster neu – bei jedem Bild der Hover-Animation wäre das viel zu teuer.
@@ -122,10 +131,10 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
             zone_top: size.height as i32 - px(MAGNIFY_ZONE),
             width: size.width as i32,
             height: size.height as i32,
-            panels: panel_rects,
+            panels: region_panels,
         }
     } else {
-        RegionShape::Bar { rect: (x - 2, y - 2, x + w + 2, y + h + 2), panels: panel_rects }
+        RegionShape::Bar { rect: (x - 2, y - 2, x + w + 2, y + h + 2), panels: region_panels }
     };
     let changed = LAST_REGION.lock().map(|mut last| last.insert(label, shape) != Some(shape)).unwrap_or(true);
 
@@ -141,7 +150,11 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
             .map_err(|e| format!("Glas positionieren: {e}"))?;
     }
     // Echtes Glas hinter den offenen Panels (Kontrollzentrum, Mini-Player, Menüs, Vorschau).
-    let rects: Vec<_> = panel_rects.iter().flatten().copied().collect();
+    let to_px = |p: &BarRect| (px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height));
+    let rects: Vec<_> = match &glass_rects {
+        Some(list) => list.iter().map(to_px).collect(),
+        None => panel_rects.iter().flatten().copied().collect(),
+    };
     let size = (size.width as i32, size.height as i32);
     if let Err(err) = crate::panel_glass::update(app, dock.label(), dock_hwnd, (pos.x, pos.y), size, &rects, scale, hidden) {
         log::error!("{err}");
@@ -166,7 +179,7 @@ pub fn set_visible(app: &AppHandle, label: &str, visible: bool) -> Result<(), St
     }
     let last = LAST_LAYOUT.lock().map_err(|_| "Layout gesperrt".to_string())?.get(label).cloned();
     match last {
-        Some((bar, expanded, panels)) => update_layout(app, &dock, bar, expanded, panels),
+        Some((bar, expanded, panels)) => update_layout(app, &dock, bar, expanded, panels, None),
         None => Ok(()), // Oberfläche hat noch kein Layout gemeldet
     }
 }

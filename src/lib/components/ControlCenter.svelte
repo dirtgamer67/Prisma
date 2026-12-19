@@ -4,7 +4,7 @@
   // Die App-Liste wird beim Öffnen frisch geladen (Windows meldet neue Ton-Sitzungen nicht von selbst).
   import { liquidLight } from "../liquidLight";
   import { onMount, tick } from "svelte";
-  import { cubicOut } from "svelte/easing";
+  import { bubble } from "../bubble";
   import * as api from "../api";
   import type { ControlState } from "../controlState.svelte";
   import { throttle, type Throttled } from "../throttle";
@@ -78,14 +78,6 @@
     return () => observer.disconnect();
   });
 
-  /** Aus dem Dock heraus nach oben ausfahren. */
-  function extend(_node: Element, { duration = 220 } = {}) {
-    return {
-      duration,
-      easing: cubicOut,
-      css: (t: number) => `opacity: ${Math.min(1, t * 1.6)}; transform: translateY(${(1 - t) * 30}px) scale(${0.95 + 0.05 * t});`,
-    };
-  }
 </script>
 
 <div
@@ -93,8 +85,8 @@
   use:liquidLight
   bind:this={element}
   style:right="{right}px"
-  in:extend|global
-  out:extend|global={{ duration: 160 }}
+  in:bubble|global
+  out:bubble|global={{ leave: true }}
   onintroend={onlayout}
 >
   <RadioTiles {control} {view} onview={(next) => (view = view === next ? null : next)} />
