@@ -77,6 +77,7 @@
           <SettingToggle label="Windows-Taskleiste ersetzen" hint="Notfall: Strg+Alt+Umschalt+T holt sie zurück" checked={settings.replaceTaskbar} onchange={(v) => set("replaceTaskbar", v, true)} />
           <SettingToggle label="Platz für das Dock freihalten" hint="Maximierte Fenster enden über dem Dock" checked={settings.reserveDockSpace} onchange={(v) => set("reserveDockSpace", v, true)} />
           <SettingToggle label="Tray-Icons im Dock" hint="Symbole der Programme neben der Uhr" checked={settings.trayIcons} onchange={(v) => set("trayIcons", v, true)} />
+          <SettingToggle label="Echtes Glas" hint="Glas bricht den Hintergrund am Rand – Prisma fehlt dann auf Screenshots" checked={settings.realGlass} onchange={(v) => set("realGlass", v, true)} />
         </div>
         {#if needsRestart}
           <p class="note">Diese Änderungen gelten nach dem nächsten Start von Prisma.</p>

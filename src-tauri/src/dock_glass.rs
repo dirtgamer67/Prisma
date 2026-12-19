@@ -16,7 +16,9 @@ pub fn create(app: &AppHandle, label: &str) -> Result<(), String> {
     let glass = tauri::window::WindowBuilder::new(app, label)
         .title("Prisma Glas")
         .decorations(false)
-        .transparent(true)
+        // Selbst gezeichnetes Glas (hyperglass) braucht eine Umleitungs-Bitmap – die haben
+        // durchsichtige Tauri-Fenster nicht (WS_EX_NOREDIRECTIONBITMAP, nur beim Anlegen wählbar).
+        .transparent(!crate::hyperglass::handles(label))
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)

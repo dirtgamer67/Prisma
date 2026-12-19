@@ -19,6 +19,7 @@ pub struct AppSettings {
     replace_taskbar: bool,
     reserve_dock_space: bool,
     tray_icons: bool,
+    real_glass: bool,
 }
 
 /// `async`: Ein Fenster mit WebView in einem synchronen Befehl zu erzeugen, blockiert unter
@@ -64,6 +65,7 @@ pub fn get_app_settings(state: State<'_, AppState>) -> AppSettings {
         replace_taskbar: s.replace_taskbar,
         reserve_dock_space: s.reserve_dock_space,
         tray_icons: s.tray_icons,
+        real_glass: s.real_glass,
     }
 }
 
@@ -78,6 +80,7 @@ pub fn set_app_setting(app: AppHandle, key: String, value: bool, state: State<'_
             "replaceTaskbar" => &mut s.replace_taskbar,
             "reserveDockSpace" => &mut s.reserve_dock_space,
             "trayIcons" => &mut s.tray_icons,
+            "realGlass" => &mut s.real_glass,
             other => return Err(format!("Unbekannte Einstellung: {other}")),
         };
         *slot = value;

@@ -17,6 +17,7 @@ use crate::theme::{Corners, Theme};
 /// Nach einer Änderung in den Einstellungen: an allen Gläsern (Docks, Panels, Popups, Einstellungen).
 pub fn apply(app: &AppHandle, theme: &Theme) {
     crate::panel_glass::configure(theme);
+    crate::hyperglass::configure(theme);
     for dock in crate::docks::labels() {
         for label in [crate::docks::glass_label(&dock), crate::panel_glass::label_for(&dock)] {
             apply_label(app, &label, theme);
@@ -40,6 +41,14 @@ fn apply_label(app: &AppHandle, label: &str, theme: &Theme) {
 
 /// Auch beim Erzeugen des Glas-Fensters (dock_window.rs).
 pub fn apply_to(glass: &Window, hwnd: HWND, theme: &Theme) {
+    if crate::hyperglass::handles(glass.label()) {
+        // Prisma zeichnet dieses Glas selbst (Bildschirm mitlesen) – kein Acrylic.
+        if let Err(err) = window_vibrancy::clear_acrylic(glass) {
+            log::warn!("Theme: Acrylic aus: {err}");
+        }
+        crate::hyperglass::prepare(hwnd);
+        return;
+    }
     match theme.blur_alpha() {
         // 0 %: Acrylic ganz aus – kein Weichzeichner, keine GPU-Arbeit dafür.
         None => {

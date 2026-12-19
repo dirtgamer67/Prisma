@@ -16,6 +16,7 @@ mod dock_window;
 mod docks;
 mod fullscreen;
 mod glass_theme;
+mod hyperglass;
 pub mod guard;
 mod icons;
 mod logging;
@@ -153,6 +154,15 @@ pub fn run() {
             if replace_taskbar {
                 // Erst das Sicherheitsnetz, dann die Taskleiste verstecken.
                 guard::start();
+            }
+            // Echtes Glas vor den Docks starten: deren Glas-Fenster fragen beim Anlegen danach.
+            let state = app.state::<AppState>();
+            let (real_glass, theme) = {
+                let s = crate::state::lock(&state.settings, "Einstellungen");
+                (s.real_glass, s.theme.clone())
+            };
+            if real_glass {
+                hyperglass::start(&theme);
             }
             docks::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());

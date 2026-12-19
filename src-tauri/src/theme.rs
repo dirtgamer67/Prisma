@@ -18,6 +18,15 @@ pub enum Corners {
 }
 
 impl Corners {
+    /// Eckenradius des Dock-Balkens in logischen Pixeln (gleich wie `--bar-radius` in theme.ts).
+    pub fn bar_radius(self) -> f64 {
+        match self {
+            Corners::Round => 8.0,
+            Corners::Small => 4.0,
+            Corners::Square => 0.0,
+        }
+    }
+
     /// Eckenradius der schwebenden Panels in logischen Pixeln (gleich wie `--panel-radius` in theme.ts).
     pub fn panel_radius(self) -> f64 {
         match self {

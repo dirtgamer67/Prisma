@@ -149,6 +149,11 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
         SetWindowPos(glass_hwnd, Some(dock_hwnd), pos.x + x, pos.y + y, w, h, show)
             .map_err(|e| format!("Glas positionieren: {e}"))?;
     }
+    if hidden {
+        crate::hyperglass::hide(glass_hwnd);
+    } else {
+        crate::hyperglass::set_bar(glass_hwnd, dock_hwnd, w, h, scale);
+    }
     // Echtes Glas hinter den offenen Panels (Kontrollzentrum, Mini-Player, Menüs, Vorschau).
     let to_px = |p: &BarRect| (px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height));
     let rects: Vec<_> = match &glass_rects {

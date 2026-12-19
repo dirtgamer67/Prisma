@@ -125,6 +125,7 @@ fn try_place(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
         SetWindowPos(glass_hwnd, Some(popup_hwnd), pos.x, pos.y, size.width as i32, size.height as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW)
             .map_err(|e| format!("positionieren: {e}"))?;
     }
+    crate::hyperglass::set_shape(glass_hwnd, popup_hwnd, &[(l, t, r, b)], d as f32 / 2.0);
     // Acrylic erst am sichtbaren Fenster frisch setzen – sonst bleibt es beim ersten Zeigen
     // hinter dem fokussierten Popup leer.
     crate::glass_theme::apply_to(&glass, glass_hwnd, &current_theme(app));
@@ -147,10 +148,11 @@ pub fn hide(app: &AppHandle, popup: &str) {
 /// und hält dessen `hide()` deshalb für überflüssig.
 fn hide_window(glass: &tauri::Window) {
     match glass.hwnd() {
-        // SAFETY: eigenes Fenster; der Rückgabewert sagt nur, ob es vorher sichtbar war.
-        Ok(handle) => unsafe {
-            let _ = ShowWindow(HWND(handle.0), SW_HIDE);
-        },
+        Ok(handle) => {
+            // SAFETY: eigenes Fenster; der Rückgabewert sagt nur, ob es vorher sichtbar war.
+            let _ = unsafe { ShowWindow(HWND(handle.0), SW_HIDE) };
+            crate::hyperglass::hide(HWND(handle.0));
+        }
         Err(err) => log::warn!("Fenster-Glas {} verstecken: {err}", glass.label()),
     }
 }

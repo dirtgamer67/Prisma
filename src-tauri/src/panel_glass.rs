@@ -87,6 +87,7 @@ pub fn update(app: &AppHandle, dock: &str, dock_hwnd: HWND, origin: (i32, i32), 
         None => {
             // SAFETY: eigenes Fenster; der Rückgabewert sagt nur, ob es vorher sichtbar war.
             let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+            crate::hyperglass::hide(hwnd);
             shapes.remove(&label);
         }
         Some(shape) => {
@@ -98,6 +99,7 @@ pub fn update(app: &AppHandle, dock: &str, dock_hwnd: HWND, origin: (i32, i32), 
                 SetWindowPos(hwnd, Some(dock_hwnd), shape.origin.0, shape.origin.1, shape.size.0, shape.size.1, SWP_NOACTIVATE | SWP_SHOWWINDOW)
                     .map_err(|e| format!("Panel-Glas positionieren: {e}"))?;
             }
+            crate::hyperglass::set_shape(hwnd, dock_hwnd, &shape.rects, shape.radius as f32);
             shapes.insert(label, shape);
         }
     }

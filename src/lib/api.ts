@@ -150,6 +150,7 @@ export interface AppSettings {
   replaceTaskbar: boolean;
   reserveDockSpace: boolean;
   trayIcons: boolean;
+  realGlass: boolean;
 }
 export const openSettingsWindow = () => invoke<void>("open_settings_window");
 export const closeSettingsWindow = () => invoke<void>("close_settings_window");

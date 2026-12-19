@@ -47,13 +47,16 @@ pub struct Settings {
     pub tray_icons: bool,
     /// Dock-Rand pulsiert zur Musik (hört per Loopback mit, nur solange Musik spielt).
     pub visualizer: bool,
+    /// Echtes Glas: Bildschirm mitlesen und das Glas selbst zeichnen (hyperglass/). Prisma ist
+    /// dann auf Screenshots/Aufnahmen nicht zu sehen. Gilt nach einem Neustart.
+    pub real_glass: bool,
     /// Optik des Docks (siehe theme.rs).
     pub theme: crate::theme::Theme,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true, visualizer: true, theme: crate::theme::Theme::default() }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true, visualizer: true, real_glass: true, theme: crate::theme::Theme::default() }
     }
 }
 
