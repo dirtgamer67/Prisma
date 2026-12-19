@@ -10,7 +10,7 @@ pub const START: Popup = Popup {
     route: "start",
     title: "Prisma Start",
     width: 620.0,
-    height: 640.0,
+    height: 680.0, // oben 40 px Luft fürs Überschwingen der Blase (StartMenu.svelte)
     opened_event: "start-opened",
 };
 /// Abstand zwischen Startmenü und Dock-Balken (CSS-Pixel).
