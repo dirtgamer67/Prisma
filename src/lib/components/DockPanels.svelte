@@ -12,6 +12,7 @@
   import MiniPlayer from "./MiniPlayer.svelte";
   import TrayOverflow from "./TrayOverflow.svelte";
   import TimerAlert from "./TimerAlert.svelte";
+  import VolumeBubble from "./VolumeBubble.svelte";
   import type { TimerState } from "../timerState.svelte";
 
   interface Props {
@@ -30,7 +31,7 @@
 </script>
 
 {#if panels.visible === "control"}
-  <ControlCenter {control} {timer} right={panels.controlRight} bind:element={panels.elements.control} {onlayout} />
+  <ControlCenter {control} {timer} request={panels.controlRequest} right={panels.controlRight} bind:element={panels.elements.control} {onlayout} />
 {/if}
 
 {#if panels.visible === "tray"}
@@ -47,6 +48,10 @@
     {onlayout}
     onclose={() => panels.close("menu")}
   />
+{/if}
+
+{#if panels.visible === "volume" && control.master}
+  <VolumeBubble master={control.master} right={panels.controlRight} bind:element={panels.elements.volume} {onlayout} />
 {/if}
 
 {#if panels.visible === "alarm"}

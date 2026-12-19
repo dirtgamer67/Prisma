@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  // Klick auf die Uhr öffnet den Kalender im Kontrollzentrum (wie bei Windows).
+  let { onclick }: { onclick?: () => void } = $props();
 
   let now = $state(new Date());
 
@@ -21,18 +23,25 @@
   );
 </script>
 
-<div class="clock" title={now.toLocaleDateString("de-DE", { dateStyle: "full" })}>
+<button class="clock" title={now.toLocaleDateString("de-DE", { dateStyle: "full" })} aria-label="Kalender" {onclick}>
   <span class="time">{time}</span>
   <span class="date">{date}</span>
-</div>
+</button>
 
 <style>
   .clock {
+    border: 0;
+    border-radius: 10px;
+    margin: auto 0;
+    height: 40px;
+    background: transparent;
+    font: inherit;
+    cursor: default;
+    transition: background 0.15s ease;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100%;
     padding: 0 10px;
     color: var(--text);
     text-shadow: var(--text-shadow);
@@ -46,5 +55,8 @@
   .date {
     font-size: 11px;
     opacity: 0.8;
+  }
+  .clock:hover {
+    background: rgba(255, 255, 255, 0.12);
   }
 </style>

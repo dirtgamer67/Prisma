@@ -4,7 +4,9 @@
 import * as api from "./api";
 import type { BarRect } from "./types";
 
-export type PanelName = "control" | "mini" | "tray" | "menu" | "alarm";
+export type PanelName = "control" | "mini" | "tray" | "menu" | "alarm" | "volume";
+/** Ansicht, mit der das Kontrollzentrum aufgehen soll (Klick auf Uhr = Kalender, Timer-Pille = Timer). */
+export type ControlView = "calendar" | "timer" | null;
 
 interface Options {
   /** Gerade verdeckt (Fenster-Vorschau offen) → kein Panel zeigen. */
@@ -26,6 +28,9 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
   let menuAnchor = $state(0);
   /** Timer abgelaufen: wie lang er war (für die Ablauf-Blase). */
   let alarmMs = $state(0);
+  /** Gewünschte Ansicht beim Öffnen; `n` zählt hoch, damit dieselbe Bitte erneut ankommt. */
+  let controlRequest = $state<{ view: ControlView; n: number }>({ view: null, n: 0 });
+  let volumeTimer: ReturnType<typeof setTimeout> | undefined;
 
   const visible = $derived(open !== null && !blocked() && (open !== "mini" || hasMedia()) ? open : null);
 
@@ -81,9 +86,29 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     close(name: PanelName) {
       if (open === name) open = null;
     },
-    toggleControl(barRight: number) {
+    get controlRequest() {
+      return controlRequest;
+    },
+    /** Kontrollzentrum auf/zu. Uhr/Timer-Pille schalten ein offenes Panel nur auf ihre Ansicht um;
+     *  das Lautsprecher-Symbol (ohne Ansicht) schließt immer. */
+    toggleControl(barRight: number, view: ControlView = null) {
+      if (open === "control" && (view === null || controlRequest.view === view)) {
+        open = null;
+        return;
+      }
       if (open !== "control") controlRight = Math.max(8, window.innerWidth - barRight);
-      toggle("control");
+      controlRequest = { view, n: controlRequest.n + 1 };
+      open = "control";
+    },
+    /** Mausrad auf dem Lautsprecher: kurz die Lautstärke-Blase zeigen (nur wenn sonst nichts offen ist). */
+    flashVolume(barRight: number) {
+      if (open !== null && open !== "volume") return;
+      controlRight = Math.max(8, window.innerWidth - barRight);
+      open = "volume";
+      clearTimeout(volumeTimer);
+      volumeTimer = setTimeout(() => {
+        if (open === "volume") open = null;
+      }, 1400);
     },
     /** Rechtsklick auf ein Icon: Menü dort öffnen; nochmal auf dasselbe Icon schließt es. */
     toggleMenu(path: string, centerX: number) {
@@ -105,7 +130,7 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
       // Alle Panels zählen, solange sie im DOM sind (auch beim Einfahren), mit ihrer Endgröße ohne
       // die Ausfahr-Bewegung (offset* ignoriert transform) – sonst bekäme Rust beim Öffnen ein
       // kleineres Rechteck, schnitte den Rand ab und legte das Glas (panel_glass.rs) daneben.
-      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm]) {
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume]) {
         if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
       }
       return rects;
@@ -113,7 +138,7 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     /** Panels, wie sie gerade zu sehen sind – mit Blasen-Bewegung (getBoundingClientRect beachtet transform). */
     visibleRects(): BarRect[] {
       const rects: BarRect[] = [];
-      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm]) {
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume]) {
         if (!el) continue;
         const r = el.getBoundingClientRect();
         if (r.width > 1 && r.height > 1) rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });

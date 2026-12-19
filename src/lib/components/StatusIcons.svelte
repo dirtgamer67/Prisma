@@ -5,7 +5,14 @@
   import NetIcon from "./NetIcon.svelte";
   import SpeakerIcon from "./SpeakerIcon.svelte";
 
-  let { control, open, ontoggle }: { control: ControlState; open: boolean; ontoggle: () => void } = $props();
+  interface Props {
+    control: ControlState;
+    open: boolean;
+    ontoggle: () => void;
+    /** Nach einer Änderung per Mausrad (Lautstärke-Blase zeigen). */
+    onvolume?: () => void;
+  }
+  let { control, open, ontoggle, onvolume }: Props = $props();
 
   const percent = $derived(control.master ? Math.round(control.master.volume * 100) : null);
   const title = $derived(
@@ -26,6 +33,7 @@
     event.preventDefault();
     const step = event.deltaY < 0 ? 0.02 : -0.02;
     control.setMaster({ volume: Math.min(1, Math.max(0, master.volume + step)), muted: false });
+    onvolume?.();
   }
 </script>
 

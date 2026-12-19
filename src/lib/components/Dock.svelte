@@ -14,6 +14,7 @@
   import type { BarRect, DockItem, PinnedApp, RunningState } from "../types";
   import Clock from "./Clock.svelte";
   import StatusIcons from "./StatusIcons.svelte";
+  import TimerPill from "./TimerPill.svelte";
   import TrayIcons from "./TrayIcons.svelte";
   import DockPanels from "./DockPanels.svelte";
   import { createDockPanels } from "../dockPanels.svelte";
@@ -366,8 +367,16 @@
       <span class="divider"></span>
       <MediaWidget {now} miniOpen={panels.open === "mini"} showLyrics={lyrics.enabled} ontoggleplayer={() => panels.toggle("mini")} />
       <TrayIcons {tray} open={panels.open === "tray"} ontoggle={panels.toggleTray} />
-      <StatusIcons {control} open={panels.open === "control"} ontoggle={() => panels.toggleControl(bar.getBoundingClientRect().right)} />
-      <Clock />
+      {#if timer.active}
+        <TimerPill {timer} onclick={() => panels.toggleControl(bar.getBoundingClientRect().right, "timer")} />
+      {/if}
+      <StatusIcons
+        {control}
+        open={panels.open === "control"}
+        ontoggle={() => panels.toggleControl(bar.getBoundingClientRect().right)}
+        onvolume={() => panels.flashVolume(bar.getBoundingClientRect().right)}
+      />
+      <Clock onclick={() => panels.toggleControl(bar.getBoundingClientRect().right, "calendar")} />
     </span>
   </div>
 </div>

@@ -22,12 +22,14 @@
   interface Props {
     control: ControlState;
     timer: TimerState;
+    /** Gewünschte Ansicht (Klick auf Uhr/Timer-Pille), siehe dockPanels.svelte.ts. */
+    request: { view: "calendar" | "timer" | null; n: number };
     /** Abstand des Panels vom rechten Fensterrand (rechts bündig mit dem Dock). */
     right: number;
     element?: HTMLDivElement;
     onlayout: () => void;
   }
-  let { control, timer, right, element = $bindable(), onlayout }: Props = $props();
+  let { control, timer, request, right, element = $bindable(), onlayout }: Props = $props();
 
   let apps = $state<AppVolume[]>([]);
   let icons = $state<Record<string, string>>({});
@@ -76,6 +78,9 @@
   type View = "wifi" | "bluetooth" | "calendar" | "timer";
   let view = $state<View | null>(null);
   const toggleView = (next: View) => (view = view === next ? null : next);
+  $effect(() => {
+    view = request.view; // bei jeder neuen Bitte (n zählt hoch)
+  });
 
   // Höhe ändert sich (Liste geladen, Ansicht gewechselt) → Rust muss den klickbaren Bereich anpassen.
   $effect(() => {
