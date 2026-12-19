@@ -13,7 +13,7 @@ export function spring(t: number, damping: number, frequency: number): number {
 }
 
 /** Dauer Öffnen/Schließen (PanelNeck.svelte zeichnet den Hals genauso lange). */
-export const BUBBLE_IN_MS = 720;
+export const BUBBLE_IN_MS = 1000;
 export const BUBBLE_OUT_MS = 420;
 
 /** Ohne Blase: Windows „Animationen“ aus oder Schalter „Blasen-Animation“ aus (Klasse an <html>). */
@@ -55,6 +55,8 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
       tick: (t: number) => {
         if (!leave && t >= 1) {
           node.style.removeProperty("clip-path");
+          node.style.removeProperty("scale");
+          node.style.removeProperty("translate");
           node.style.removeProperty("--content-o");
           node.classList.remove("morphing");
           return;
@@ -67,6 +69,9 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
         const b = leave ? morphOut(size, 1 - t) : morphIn(size, t);
         node.classList.add("morphing");
         node.style.clipPath = morphClip(b);
+        node.style.transformOrigin = `${size.anchor}px 100%`;
+        node.style.translate = b.lift > 0.05 ? `0 ${(-b.lift).toFixed(2)}px` : "";
+        node.style.scale = b.scaleX === 1 && b.scaleY === 1 ? "" : `${b.scaleX.toFixed(4)} ${b.scaleY.toFixed(4)}`;
         node.style.setProperty("--content-o", String(Math.round(b.content * 1000) / 1000));
       },
     };
@@ -74,4 +79,4 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
 }
 
 /** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */
-export const BUBBLE_FOLLOW_MS = 800;
+export const BUBBLE_FOLLOW_MS = 1080;

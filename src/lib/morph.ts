@@ -1,7 +1,8 @@
 // Glas-Morph (nach dem Vorbild des alten „Glass Dock“): Aus dem angeklickten Knopf wächst ein
 // LEERER Glas-Tropfen, wird zur Pille und verformt sich federnd zur Panel-Form; erst dann blendet
 // der Inhalt ein. Schließen: Inhalt zuerst weg, dann schrumpft die Form zurück in den Knopf.
-// Umgesetzt als clip-path: inset(…) am Panel – der Inhalt wird nie verzerrt. Reine Rechnung (getestet).
+// Umgesetzt als clip-path: inset(…) am Panel; nur beim Überschwingen über die Endgröße hinaus
+// streckt `scale` das Panel kurz wie Gelee. Reine Rechnung (getestet).
 
 
 export interface MorphBox {
@@ -15,6 +16,11 @@ export interface MorphBox {
   content: number;
   /** Trennung vom Balken für den Hals (neck.ts): 0 = verbunden, 1 = getrennt. */
   detach: number;
+  /** So weit schwebt die Form über ihrem Platz (CSS `translate`, px). */
+  lift: number;
+  /** Gelee-Überschwingen über die Panel-Größe hinaus (CSS `scale`, 1 = keins). */
+  scaleX: number;
+  scaleY: number;
 }
 
 export interface MorphSize {
@@ -29,7 +35,7 @@ export interface MorphSize {
 
 const DROP_W = 16; // Start: kleiner Tropfen über dem Knopf
 const DROP_H = 10;
-const LIFT_PX = 24; // so weit löst sich die Form unterwegs vom Balken
+const LIFT_PX = 30; // so weit löst sich die Form unterwegs vom Balken
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -45,41 +51,92 @@ const settle = (x: number) => {
 };
 
 /**
- * Form im Moment `t` (0..1). Höhe und Breite laufen beide weich, die Höhe etwas voraus – so wird
- * aus dem Tropfen von selbst eine Pille und dann das Panel, ohne Phasen-Knick. `wobble` = Nachfedern.
+ * Gedämpfte Feder 0 → 1, die in Ruhe startet (Geschwindigkeit 0 – kein Ruck) und über 1 hinaus
+ * schwingt. `zeta` = Dämpfung (kleiner = mehr Wackeln), `omega` = Tempo.
  */
-function shape(s: MorphSize, t: number, wobble: boolean) {
-  const hp = smooth(t / 0.74) + (wobble ? 0.045 * settle((t - 0.45) / 0.55) : 0);
-  const wp = smooth((t - 0.04) / 0.8) + (wobble ? 0.035 * settle((t - 0.55) / 0.45) : 0);
-  const w = lerp(DROP_W, s.width, wp);
-  const h = lerp(DROP_H, s.height, hp);
-  const a = Math.min(s.width - DROP_W / 2, Math.max(DROP_W / 2, s.anchor));
-  const cx = lerp(a, s.width / 2, smooth((t - 0.04) / 0.8));
-  const round = Math.min(w, h) / 2;
-  const radius = Math.min(round, lerp(round, s.radius, smooth((t - 0.2) / 0.6)));
-  // Die Form hebt sanft vom Balken ab und setzt sich wieder – dazwischen zieht sich der Hals (neck.ts).
-  const lift = s.fromTop ? 0 : Math.max(0, Math.min(LIFT_PX * Math.sin(Math.PI * smooth(t / 0.92)), s.height - h));
-  return { x: cx - w / 2, y: s.fromTop ? 0 : s.height - h - lift, w, h, r: radius };
+export function springIn(t: number, zeta: number, omega: number): number {
+  if (t <= 0) return 0;
+  const wd = omega * Math.sqrt(1 - zeta * zeta);
+  const v = 1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));
+  // letzte 15 % sanft genau auf 1 landen
+  return v + (1 - v) * smooth((t - 0.85) / 0.15);
 }
 
-function toBox(s: MorphSize, sh: { x: number; y: number; w: number; h: number; r: number }, content: number, detach: number): MorphBox {
+interface Shape {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+  lift: number;
+}
+
+/**
+ * Form im Moment `t` (0..1). Öffnen (`wobble`): Höhe und Breite sind Federn, die Breite startet
+ * etwas später – so schwingen sie gegeneinander wie Gelee. Schließen: ruhig und weich.
+ */
+function shape(s: MorphSize, t: number, wobble: boolean): Shape {
+  const hp = wobble ? smooth(t / 0.46) : smooth(t / 0.78);
+  const wp = wobble ? smooth((t - 0.07) / 0.45) : smooth((t - 0.04) / 0.8);
+  // Gelee: danach schwingt die Form 2–3 Mal abklingend nach, Höhe und Breite im Gegentakt.
+  const j = wobble ? jelly(t) : 0;
+  const w = lerp(DROP_W, s.width, wp) * (1 - JELLY_X * j);
+  const h = lerp(DROP_H, s.height, hp) * (1 + JELLY_Y * j);
+  const a = Math.min(s.width - DROP_W / 2, Math.max(DROP_W / 2, s.anchor));
+  const cx = lerp(a, s.width / 2, wobble ? springIn(t, 0.6, 8) : smooth((t - 0.04) / 0.8));
+  const round = Math.min(w, h) / 2;
+  const radius = Math.min(round, lerp(round, s.radius, smooth((t - 0.2) / 0.6)));
+  // Die Form hebt unterwegs vom Balken ab und plumpst zurück – dazwischen zieht sich der Hals.
+  const lift = s.fromTop ? 0 : liftAt(t, wobble);
+  return { x: cx - w / 2, y: s.fromTop ? 0 : s.height - h, w, h, r: radius, lift };
+}
+
+const JELLY_X = 0.09;
+const JELLY_Y = 0.12;
+
+/** Abklingendes Nachschwingen ab t = 0.36 (−1..1), endet genau bei t = 1 auf 0. */
+export function jelly(t: number): number {
+  const d = t - 0.36;
+  if (d <= 0) return 0;
+  const env = Math.exp(-4 * d) * (1 - smooth((t - 0.82) / 0.18)) * smooth(d / 0.06);
+  return env * Math.sin(2 * Math.PI * 2.6 * d);
+}
+
+/** Abheben: weich hoch, dann federnd zurück auf den Balken (beim Öffnen), sonst ein sanfter Bogen. */
+function liftAt(t: number, wobble: boolean): number {
+  if (!wobble) return LIFT_PX * Math.sin(Math.PI * smooth(t / 0.7));
+  if (t < 0.32) return LIFT_PX * smooth(t / 0.32);
+  return Math.max(0, LIFT_PX * (1 - springIn((t - 0.32) / 0.68, 0.38, 9)));
+}
+
+function toBox(s: MorphSize, sh: Shape, content: number, detach: number): MorphBox {
+  // Größer als das Panel geht per clip-path nicht – dann kurz strecken (Gelee).
+  const scaleX = sh.w > s.width ? sh.w / s.width : 1;
+  const scaleY = sh.h > s.height ? sh.h / s.height : 1;
+  const w = Math.min(sh.w, s.width);
+  const h = Math.min(sh.h, s.height);
+  const x = Math.min(Math.max(sh.x + (sh.w - w) / 2, 0), s.width - w);
+  const y = Math.min(Math.max(sh.y + (sh.h - h), 0), s.height - h);
   return {
-    top: sh.y,
-    right: s.width - (sh.x + sh.w),
-    bottom: s.height - (sh.y + sh.h),
-    left: sh.x,
-    radius: sh.r,
+    top: y,
+    right: s.width - (x + w),
+    bottom: s.height - (y + h),
+    left: x,
+    radius: Math.min(sh.r, w / 2, h / 2),
     content,
     detach,
+    lift: sh.lift,
+    scaleX,
+    scaleY,
   };
 }
 
-const DONE = (s: MorphSize): MorphBox => ({ top: 0, right: 0, bottom: 0, left: 0, radius: s.radius, content: 1, detach: 1 });
+const DONE = (s: MorphSize): MorphBox => ({ top: 0, right: 0, bottom: 0, left: 0, radius: s.radius, content: 1, detach: 1, lift: 0, scaleX: 1, scaleY: 1 });
 
 /** Öffnen, t = 0..1. */
 export function morphIn(s: MorphSize, t: number): MorphBox {
   if (t >= 1) return DONE(s);
-  return toBox(s, shape(s, t, true), smooth((t - 0.6) / 0.38), smooth(t / 0.78));
+  return toBox(s, shape(s, t, true), smooth((t - 0.42) / 0.35), smooth(t / 0.6));
 }
 
 /** Schließen, u = 0..1 (0 = noch offen): Inhalt zuerst weg, dann schrumpft die Form weich zurück. */

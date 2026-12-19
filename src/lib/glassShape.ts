@@ -30,6 +30,8 @@ function keyframes(node: HTMLElement, anchor: number | undefined, fromTop: boole
     const b = morphIn(size, i / SAMPLES);
     return {
       clipPath: `inset(${b.top}px ${b.right}px ${b.bottom}px ${b.left}px round ${b.radius}px)`,
+      scale: `${b.scaleX} ${b.scaleY}`,
+      translate: `0 ${-b.lift}px`,
       "--content-o": String(b.content),
     };
   });

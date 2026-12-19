@@ -10,6 +10,7 @@
   let { panels }: { panels: DockPanels } = $props();
 
   let fillPath: SVGPathElement;
+  let shinePath: SVGPathElement;
   let edgePath: SVGPathElement;
   let run = 0;
   let shown: HTMLElement | undefined;
@@ -35,6 +36,7 @@
         }
       }
       fillPath.setAttribute("d", paths.fill);
+      shinePath.setAttribute("d", paths.fill);
       edgePath.setAttribute("d", paths.edges);
       if (t < 1) requestAnimationFrame(frame);
     };
@@ -55,8 +57,25 @@
 </script>
 
 <svg class="neck" aria-hidden="true">
-  <!-- gleiche Tönung wie das Panel, darüber ein heller Glas-Schimmer (Linse) -->
+  <defs>
+    <!-- Glasröhre: helle Ränder, dunklere Mitte, leichte Kaustik – wie die dicke Kante der Panels -->
+    <linearGradient id="neck-shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.42" />
+      <stop offset="0.16" stop-color="#fff" stop-opacity="0.1" />
+      <stop offset="0.5" stop-color="#000" stop-opacity="0.12" />
+      <stop offset="0.84" stop-color="#fff" stop-opacity="0.1" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0.36" />
+    </linearGradient>
+    <!-- Lichtkante läuft oben und unten weich aus (keine harten Spitzen) -->
+    <linearGradient id="neck-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0" />
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0.75" />
+      <stop offset="0.65" stop-color="#fff" stop-opacity="0.75" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
   <path bind:this={fillPath} class="fill" d="" />
+  <path bind:this={shinePath} class="shine" d="" />
   <path bind:this={edgePath} class="edge" d="" />
 </svg>
 
@@ -74,10 +93,14 @@
     fill: var(--panel-bg);
     filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.25));
   }
+  .shine {
+    fill: url(#neck-shine);
+  }
   .edge {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.6);
-    stroke-width: 1.2;
+    stroke: url(#neck-edge);
+    stroke-width: 1.4;
+    stroke-linecap: round;
     filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
   }
 </style>
