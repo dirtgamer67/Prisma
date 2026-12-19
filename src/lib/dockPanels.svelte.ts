@@ -92,15 +92,10 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     /** Klickbare Rechtecke der Panels (für die Fensterregion in Rust). */
     rects(): BarRect[] {
       const rects: BarRect[] = [];
-      // Mini-Player zählt, solange er im DOM ist – auch beim Einfahren, sonst würde er abgeschnitten.
-      const mini = elements.mini;
-      if (mini) {
-        const r = mini.getBoundingClientRect();
-        rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
-      }
-      // Kontrollzentrum und Tray-Überlauf: Endgröße ohne die Ausfahr-Bewegung (offset* ignoriert
-      // transform) – sonst bekäme Rust beim Öffnen ein kleineres Rechteck und schnitte den Rand ab.
-      for (const el of [elements.control, elements.tray, elements.menu]) {
+      // Alle Panels zählen, solange sie im DOM sind (auch beim Einfahren), mit ihrer Endgröße ohne
+      // die Ausfahr-Bewegung (offset* ignoriert transform) – sonst bekäme Rust beim Öffnen ein
+      // kleineres Rechteck, schnitte den Rand ab und legte das Glas (panel_glass.rs) daneben.
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu]) {
         if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
       }
       return rects;

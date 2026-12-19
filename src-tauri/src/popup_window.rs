@@ -43,7 +43,12 @@ pub fn create(app: &AppHandle, popup: &Popup) -> Result<(), String> {
         .visible(false)
         .additional_browser_args(crate::wallpaper::BROWSER_ARGS)
         .build()
-        .map(|window| crate::webview_memory::set_saving(&window, true)) // unsichtbar, bis es aufgeht
+        .map(|window| {
+            if let Err(err) = crate::window_glass::create_for_popup(app, popup.label) {
+                log::error!("{err}");
+            }
+            crate::webview_memory::set_saving(&window, true); // unsichtbar, bis es aufgeht
+        })
         .map_err(|e| format!("{}: {e}", popup.title))
 }
 
@@ -72,6 +77,7 @@ pub fn toggle(app: &AppHandle, popup: &Popup, placement: Placement) -> Result<()
     }
     crate::webview_memory::set_saving(&window, false);
     window.show().map_err(|e| format!("{} zeigen: {e}", popup.title))?;
+    crate::window_glass::place(app, &window); // Glas genau hinter das Panel
     window.set_focus().map_err(|e| format!("{} Fokus: {e}", popup.title))?;
     app.emit_to(popup.label, popup.opened_event, ()).map_err(|e| format!("{} geöffnet melden: {e}", popup.title))
 }
@@ -110,6 +116,7 @@ pub fn hide(app: &AppHandle, popup: &Popup) -> Result<(), String> {
         list.push((popup.label, Instant::now()));
     }
     window.hide().map_err(|e| format!("{} verstecken: {e}", popup.title))?;
+    crate::window_glass::hide(app, popup.label);
     crate::webview_memory::set_saving(&window, true);
     Ok(())
 }

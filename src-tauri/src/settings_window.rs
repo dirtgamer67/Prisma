@@ -42,9 +42,7 @@ pub async fn open_settings_window(app: AppHandle) -> Result<(), String> {
         .additional_browser_args(crate::wallpaper::BROWSER_ARGS)
         .build()
         .map_err(|e| format!("Einstellungsfenster: {e}"))?;
-    if let Err(err) = window_vibrancy::apply_acrylic(&window, Some((18, 18, 26, 150))) {
-        log::warn!("Einstellungen ohne Acrylic: {err}");
-    }
+    crate::window_glass::prepare_settings(&app, &window);
     log::info!("Einstellungen geöffnet");
     Ok(())
 }

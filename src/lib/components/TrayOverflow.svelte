@@ -1,6 +1,7 @@
 <script lang="ts">
   // Überlauf-Panel der Tray-Icons: alle Icons, die in Windows nicht angeheftet sind.
   // Liegt über dem Pfeil „^“ im Dock; ein Klick auf ein Icon schließt es (wie bei Windows).
+  import { liquidLight } from "../liquidLight";
   import { cubicOut } from "svelte/easing";
   import type { TrayState } from "../trayState.svelte";
   import TrayButton from "./TrayButton.svelte";
@@ -44,7 +45,8 @@
 </script>
 
 <div
-  class="overflow"
+  class="overflow lg"
+  use:liquidLight
   bind:this={element}
   style:left="{left}px"
   style:grid-template-columns="repeat({Math.min(items.length, COLUMNS)}, {CELL}px)"
@@ -63,12 +65,7 @@
     bottom: 82px;
     display: grid;
     padding: 8px;
-    border-radius: 14px;
-    background: rgba(18, 18, 28, 0.92);
-    /* Kein Außenschatten (die Fensterregion würde ihn abschneiden), siehe MiniPlayer. */
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    /* Glas: Klasse „lg“ (styles/material.css), Unschärfe dahinter: panel_glass.rs. */
     pointer-events: auto;
     transform-origin: bottom center;
   }

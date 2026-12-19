@@ -2,6 +2,7 @@
   // Fenster-Vorschau über einem Dock-Icon: eine Karte pro Fenster.
   // Die Karten sind nur Rahmen – das eigentliche Bild (live!) malt Windows über
   // den DWM genau in die Platzhalter, deren Position wir an Rust melden.
+  import { liquidLight } from "../liquidLight";
   import { tick } from "svelte";
   import * as api from "../api";
   import type { DockItem, ThumbRect, WindowPreview } from "../types";
@@ -71,7 +72,8 @@
 </script>
 
 <div
-  class="preview"
+  class="preview lg"
+  use:liquidLight
   role="menu"
   tabindex="-1"
   aria-label="Fenster von {item.name}"
@@ -114,11 +116,8 @@
     display: flex;
     gap: 6px;
     padding: 8px;
-    border-radius: 12px;
-    background: rgba(28, 28, 38, 0.9);
-    /* Kein Außenschatten: Windows zeigt nur das Rechteck des Panels (Fensterregion),
-       ein Schatten darüber hinaus würde hart abgeschnitten (eckige dunkle Ecken). */
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    /* Glas: Klasse „lg“ (styles/material.css), Unschärfe dahinter: panel_glass.rs.
+       Kein Außenschatten: die Fensterregion würde ihn hart abschneiden. */
     pointer-events: auto;
     color: #fff;
     font: 12px "Segoe UI Variable Text", "Segoe UI", sans-serif;
@@ -128,7 +127,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 6px;
-    border-radius: 8px;
+    border-radius: calc(var(--panel-radius) - 8px); /* konzentrisch zum Panel (Abstand 8 px) */
     cursor: default;
     outline: none;
   }

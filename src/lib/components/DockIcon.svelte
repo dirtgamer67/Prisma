@@ -85,8 +85,10 @@
     bottom: calc(100% + 6px);
     left: 50%;
     padding: 3px 8px;
-    border-radius: 6px;
-    background: rgba(20, 20, 28, 0.8);
+    /* Glas-Optik wie die Panels (ohne Unschärfe: zu klein und bewegt sich mit dem Icon). */
+    border-radius: calc(var(--panel-radius) / 2.4);
+    background: color-mix(in srgb, var(--panel-bg), rgb(16 16 22) 45%);
+    box-shadow: var(--lg-rim);
     color: var(--text);
     font-size: 11px;
     white-space: nowrap;

@@ -14,18 +14,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::theme::{Corners, Theme};
 
-/// Nach einer Änderung in den Einstellungen: an den Gläsern aller Docks.
+/// Nach einer Änderung in den Einstellungen: an allen Gläsern (Docks, Panels, Popups, Einstellungen).
 pub fn apply(app: &AppHandle, theme: &Theme) {
+    crate::panel_glass::configure(theme);
     for dock in crate::docks::labels() {
-        let label = crate::docks::glass_label(&dock);
-        let Some(glass) = app.get_window(&label) else {
-            log::error!("Theme: Glas-Fenster {label} fehlt");
-            continue;
-        };
-        match glass.hwnd() {
-            Ok(handle) => apply_to(&glass, HWND(handle.0), theme),
-            Err(err) => log::error!("Theme: Glas-Handle {label}: {err}"),
+        for label in [crate::docks::glass_label(&dock), crate::panel_glass::label_for(&dock)] {
+            apply_label(app, &label, theme);
         }
+    }
+    for label in crate::window_glass::glass_labels() {
+        apply_label(app, &label, theme);
+    }
+    crate::window_glass::apply(app, theme);
+}
+
+fn apply_label(app: &AppHandle, label: &str, theme: &Theme) {
+    let Some(glass) = app.get_window(label) else {
+        return; // Popup-Glas entsteht erst beim ersten Öffnen
+    };
+    match glass.hwnd() {
+        Ok(handle) => apply_to(&glass, HWND(handle.0), theme),
+        Err(err) => log::error!("Theme: Glas-Handle {label}: {err}"),
     }
 }
 

@@ -101,7 +101,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background: rgba(12, 12, 18, 0.35);
+    background: var(--window-bg); /* Acrylic dahinter: window_glass.rs */
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     font-size: 13px;
     user-select: none;

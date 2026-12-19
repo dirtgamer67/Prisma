@@ -1,0 +1,111 @@
+/* Liquid-Glass-Material für alle schwebenden Flächen: Panels über dem Dock, Menüs, Tooltip,
+   Suche, Startmenü, Einstellungen und die Karten im Musik-Modus.
+
+   Nach Apples Liquid-Glass-Regeln (Skill „apple-design“, liquid-glass.md):
+   - Glas nur auf der schwebenden Bedien-Ebene – Inhalte (Listen, Cover, Songtext) bekommen keins.
+   - Zwei Varianten: „Normal“ (mehr Deckkraft, für Text) und „Klar“ (über Video/Bildern).
+   - Antworten auf „Transparenz reduzieren“, „Mehr Kontrast“ und „Bewegung reduzieren“.
+   Die echte Unschärfe macht Windows (Acrylic hinter dem Panel: panel_glass.rs, window_glass.rs);
+   hier liegen Tönung, Lichtkante, Glas-Dicke und Lichtfleck. Werte kommen aus theme.ts. */
+
+:root {
+  --panel-radius: 18px;
+  --panel-bg: rgba(24, 24, 32, 0.69);
+  --window-bg: rgba(24, 24, 32, 0.69);
+  --scene-bg: rgba(24, 24, 32, 0.34);
+  --scene-filter: blur(24px) saturate(1.6);
+  --fill-hover: rgba(255, 255, 255, 0.1);
+  --fill-active: rgba(255, 255, 255, 0.16);
+  /* Lichtkante: feiner heller Rand + Glanzlinie oben. */
+  --lg-rim: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.lg {
+  border-radius: var(--panel-radius);
+  background: var(--lg-bg, var(--panel-bg));
+  box-shadow: var(--lg-rim), var(--lg-glow, 0 0 #0000);
+  isolation: isolate; /* der Lichtfleck (::before) bleibt hinter dem Inhalt */
+}
+.lg-window {
+  --lg-bg: var(--window-bg);
+}
+/* Klares Glas über Video (Musik-Modus): hier kann CSS selbst weichzeichnen. */
+.lg-clear {
+  --lg-bg: var(--scene-bg);
+  backdrop-filter: var(--scene-filter);
+}
+
+/* „Lichteffekte“: Glas wirkt dick (Licht oben, Schatten unten, helle Seitenkanten) … */
+:root.liquid .lg {
+  --lg-rim:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 18px 24px -18px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    inset 0 -16px 22px -16px rgba(0, 0, 0, 0.32),
+    inset 8px 0 12px -10px rgba(255, 255, 255, 0.22),
+    inset -8px 0 12px -10px rgba(255, 255, 255, 0.22);
+}
+/* … und ein Lichtfleck spiegelt sich unter der Maus (--lx/--ly setzt liquidLight.ts). */
+:root.liquid .lg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(260px 180px at var(--lx, 30%) var(--ly, 0%), rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%);
+  opacity: 0.5;
+  transition: opacity 0.3s ease;
+}
+:root.liquid .lg:hover::before {
+  opacity: 1;
+}
+
+/* Gemeinsame Rückmeldung für Einträge auf Glas (Hover/Drücken). */
+.lg-item:hover {
+  background: var(--fill-hover);
+}
+.lg-item:active {
+  background: var(--fill-active);
+}
+
+/* Tastatur-Fokus sichtbar (Suche, Startmenü, Einstellungen). */
+:where(button, a, [role="button"], [role="menuitem"], [role="option"], [tabindex="0"]):focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 2px;
+}
+
+/* Barrierefreiheit: Windows-Einstellung „Transparenzeffekte“ aus oder Prisma-Schalter. */
+:root.reduce-transparency .lg-clear {
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .lg,
+  .lg-window,
+  .lg-clear {
+    --lg-bg: rgba(22, 22, 30, 0.97);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .lg,
+  :root.liquid .lg {
+    --lg-bg: rgba(14, 14, 20, 0.97);
+    --lg-rim: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.liquid .lg::before,
+  :root.liquid .bar::before,
+  :root.liquid .dock-icon img,
+  :root.liquid .dock-icon .placeholder {
+    transition: none;
+  }
+  :root.liquid .dock-icon:active img,
+  :root.liquid .dock-icon:active .placeholder {
+    transform: none;
+  }
+}

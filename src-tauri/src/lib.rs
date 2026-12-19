@@ -22,6 +22,7 @@ mod logging;
 mod bluetooth;
 mod network;
 mod outside_click;
+mod panel_glass;
 mod popup_window;
 mod power;
 mod shortcut;
@@ -53,6 +54,7 @@ mod tray_host;
 mod tray_promotion;
 mod wallpaper;
 mod win32;
+mod window_glass;
 mod window_filter;
 mod window_tracker;
 
@@ -77,6 +79,7 @@ pub fn run() {
         .plugin(logging::plugin())
         .invoke_handler(tauri::generate_handler![
             commands::get_dock_state,
+            window_glass::set_glass_shape,
             commands::get_icon,
             commands::activate_app,
             commands::quit_app,

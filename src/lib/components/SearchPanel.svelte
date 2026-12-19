@@ -1,6 +1,8 @@
 <script lang="ts">
   // Schnellsuche: Apps, Dateien, Rechner, Einheiten, Websuche.
   // Tippen filtert, ↑/↓ wählt, Enter öffnet (bzw. kopiert das Rechenergebnis), Esc oder Klick daneben schließt.
+  import { liquidLight } from "../liquidLight";
+  import { glassShape } from "../glassShape";
   import { onMount, tick } from "svelte";
   import * as api from "../api";
   import { activate, step } from "../search/activate";
@@ -61,7 +63,7 @@
 <!-- Klick auf die durchsichtige Fläche um das Panel schließt die Suche. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && close()}>
-  <div class="panel">
+  <div class="panel lg lg-window" use:glassShape use:liquidLight>
     <div class="field">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
@@ -85,12 +87,9 @@
     display: flex;
     flex-direction: column;
     max-height: 100%;
-    border-radius: 18px;
+    position: relative;
     color: #fff;
-    background: rgba(18, 18, 28, 0.94);
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    /* Glas: Klassen „lg lg-window“ (styles/material.css); Fensterform + Acrylic: window_glass.rs. */
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     overflow: hidden;
   }

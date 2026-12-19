@@ -62,6 +62,7 @@ pub fn prepare(app: &AppHandle, dock: &WebviewWindow, monitor: &Monitor, glass_l
     });
     place(dock, monitor)?;
     dock_glass::create(app, glass_label)?;
+    crate::panel_glass::create(app, dock.label())?;
     Ok(hwnd)
 }
 
@@ -138,6 +139,12 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
         let show = if hidden { SWP_NOACTIVATE } else { SWP_NOACTIVATE | SWP_SHOWWINDOW };
         SetWindowPos(glass_hwnd, Some(dock_hwnd), pos.x + x, pos.y + y, w, h, show)
             .map_err(|e| format!("Glas positionieren: {e}"))?;
+    }
+    // Echtes Glas hinter den offenen Panels (Kontrollzentrum, Mini-Player, Menüs, Vorschau).
+    let rects: Vec<_> = panel_rects.iter().flatten().copied().collect();
+    let size = (size.width as i32, size.height as i32);
+    if let Err(err) = crate::panel_glass::update(app, dock.label(), dock_hwnd, (pos.x, pos.y), size, &rects, scale, hidden) {
+        log::error!("{err}");
     }
     Ok(())
 }

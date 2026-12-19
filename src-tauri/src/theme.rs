@@ -17,6 +17,25 @@ pub enum Corners {
     Square,
 }
 
+impl Corners {
+    /// Eckenradius der schwebenden Panels in logischen Pixeln (gleich wie `--panel-radius` in theme.ts).
+    pub fn panel_radius(self) -> f64 {
+        match self {
+            Corners::Round => 18.0,
+            Corners::Small => 10.0,
+            Corners::Square => 0.0,
+        }
+    }
+}
+
+/// Apples zwei Glas-Varianten: „Normal“ deckt mehr (gut lesbar), „Klar“ lässt mehr durch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GlassVariant {
+    Regular,
+    Clear,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Theme {
@@ -31,12 +50,33 @@ pub struct Theme {
     pub corners: Corners,
     /// Liquid-Glass-Effekte: Lichtfleck unter der Maus, Glas-Dicke, Icons federn beim Klick.
     pub light: bool,
+    /// Echtes Glas hinter den Panels über dem Dock (Kontrollzentrum, Mini-Player, Menüs, Vorschau).
+    pub panels: bool,
+    /// Glas für die Fenster: Suche, Startmenü, Einstellungen.
+    pub windows: bool,
+    /// Glas-Karten im Musik-Modus (Warteschlange).
+    pub scene: bool,
+    pub variant: GlassVariant,
+    /// Barrierefreiheit: alle Flächen fast deckend, keine Unschärfe.
+    pub reduce_transparency: bool,
 }
 
 impl Default for Theme {
     fn default() -> Self {
         // Entspricht der Optik vor den Themes.
-        Self { tint: "#181820".into(), strength: 0.35, blur: 1.0, sheen: 0.5, corners: Corners::Round, light: true }
+        Self {
+            tint: "#181820".into(),
+            strength: 0.35,
+            blur: 1.0,
+            sheen: 0.5,
+            corners: Corners::Round,
+            light: true,
+            panels: true,
+            windows: true,
+            scene: true,
+            variant: GlassVariant::Regular,
+            reduce_transparency: false,
+        }
     }
 }
 
@@ -58,6 +98,16 @@ impl Theme {
     pub fn acrylic_rgba(&self) -> (u8, u8, u8, u8) {
         let (r, g, b) = parse_hex(&self.tint).unwrap_or((24, 24, 32));
         (r, g, b, 1)
+    }
+
+    /// Echtes Glas (Acrylic) hinter den Panels über dem Dock?
+    pub fn panel_glass(&self) -> bool {
+        self.panels && !self.reduce_transparency && self.blur_alpha().is_some()
+    }
+
+    /// Echtes Glas (Acrylic) für Suche, Startmenü und Einstellungen?
+    pub fn window_glass(&self) -> bool {
+        self.windows && !self.reduce_transparency && self.blur_alpha().is_some()
     }
 
     /// Durchsichtigkeit des Glas-Fensters (0..255), `None` = Acrylic ganz aus.
@@ -113,7 +163,8 @@ mod tests {
 
     #[test]
     fn bringt_kaputte_werte_in_ordnung() {
-        let broken = Theme { tint: "rot".into(), strength: 7.0, blur: -1.0, sheen: f32::NAN, corners: Corners::Small, light: false }.sanitize();
+        let broken =
+            Theme { tint: "rot".into(), strength: 7.0, blur: -1.0, sheen: f32::NAN, corners: Corners::Small, ..Theme::default() }.sanitize();
         assert_eq!(broken.blur, 0.0);
         assert_eq!(broken.tint, Theme::default().tint);
         assert_eq!(broken.strength, 1.0);
@@ -134,5 +185,17 @@ mod tests {
     fn fehlende_felder_nehmen_standardwerte() {
         let theme: Theme = serde_json::from_str(r##"{"tint":"#102030"}"##).expect("gültig");
         assert_eq!((theme.tint.as_str(), theme.corners, theme.light), ("#102030", Corners::Round, true));
+        assert!(theme.panels && theme.windows && theme.scene && !theme.reduce_transparency);
+        assert_eq!(theme.variant, GlassVariant::Regular);
+    }
+
+    #[test]
+    fn glas_nur_mit_unschaerfe_und_ohne_reduzierte_transparenz() {
+        assert!(Theme::default().panel_glass() && Theme::default().window_glass());
+        assert!(!Theme { blur: 0.0, ..Theme::default() }.panel_glass());
+        assert!(!Theme { reduce_transparency: true, ..Theme::default() }.window_glass());
+        assert!(!Theme { panels: false, ..Theme::default() }.panel_glass());
+        assert!(Theme { panels: false, ..Theme::default() }.window_glass());
+        assert_eq!(Corners::Small.panel_radius(), 10.0);
     }
 }

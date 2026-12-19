@@ -2,6 +2,7 @@
   // Kontrollzentrum über dem Dock (Klick auf Netz/Lautsprecher neben der Uhr):
   // WLAN und Bluetooth an/aus, Gesamtlautstärke und Lautstärke pro App.
   // Die App-Liste wird beim Öffnen frisch geladen (Windows meldet neue Ton-Sitzungen nicht von selbst).
+  import { liquidLight } from "../liquidLight";
   import { onMount, tick } from "svelte";
   import { cubicOut } from "svelte/easing";
   import * as api from "../api";
@@ -88,7 +89,8 @@
 </script>
 
 <div
-  class="center"
+  class="center lg"
+  use:liquidLight
   bind:this={element}
   style:right="{right}px"
   in:extend|global
@@ -153,13 +155,9 @@
     max-height: 326px;
     padding: 12px;
     box-sizing: border-box;
-    border-radius: 18px;
     color: #fff;
-    background: rgba(18, 18, 28, 0.92);
-    /* Kein Außenschatten (die Fensterregion würde ihn abschneiden), siehe MiniPlayer. */
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    /* Glas: Klasse „lg“ (styles/material.css), Unschärfe dahinter: panel_glass.rs.
+       Kein Außenschatten (die Fensterregion würde ihn abschneiden). */
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     font-size: 13px;
     pointer-events: auto;

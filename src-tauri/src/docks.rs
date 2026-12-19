@@ -190,6 +190,7 @@ fn remove_secondary(app: &AppHandle, number: usize) {
     {
         log::error!("Glas zu {label} schließen: {err}");
     }
+    crate::panel_glass::destroy(app, &label);
 }
 
 fn start_display_watcher(app: AppHandle) {

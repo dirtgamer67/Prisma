@@ -3,6 +3,7 @@
   // Zufall · Zurück · Play/Pause · Weiter · Wiederholen | Cover, Titel, Fortschritt |
   // Songtext früher/später · Songtext an/aus · Musik-Modus an/aus · Einfahren.
   // Zufall/Wiederholen gibt es nur, wenn die Firefox-Erweiterung sie meldet.
+  import { liquidLight } from "../liquidLight";
   import { onMount } from "svelte";
   import { cubicOut } from "svelte/easing";
   import LyricsOffset from "./LyricsOffset.svelte";
@@ -24,14 +25,14 @@
 
   const showOffset = $derived(lyrics.enabled && now.lines.length > 0);
 
-  /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). translateX(-50%) hält ihn mittig. */
+  /** Aus dem Dock heraus nach oben ausfahren (und wieder hinein). */
   function extend(_node: Element, { duration = 220 } = {}) {
     return {
       duration,
       easing: cubicOut,
       css: (t: number) =>
         `opacity: ${Math.min(1, t * 1.6)};` +
-        `transform: translateX(-50%) translateY(${(1 - t) * 40}px) scale(${0.94 + 0.06 * t});`,
+        `transform: translateY(${(1 - t) * 40}px) scale(${0.94 + 0.06 * t});`,
     };
   }
 
@@ -132,7 +133,8 @@
 
 {#if media}
   <div
-    class="mini"
+    class="mini lg"
+    use:liquidLight
     bind:this={element}
     style:--accent={accentCss(now.accent)}
     in:extend|global
@@ -266,7 +268,7 @@
 <style>
   .mini {
     position: fixed;
-    left: 50%;
+    left: calc(50% - 360px); /* mittig ohne transform – offsetLeft ist dann die Endposition (Glas) */
     bottom: 82px;
     display: flex;
     align-items: center;
@@ -275,20 +277,13 @@
     height: 64px;
     padding: 0 12px;
     box-sizing: border-box;
-    border-radius: 18px;
     color: #fff;
-    background:
-      linear-gradient(100deg, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
-      rgba(18, 18, 28, 0.9);
-    /* Kein Außenschatten: Windows zeigt nur das Rechteck des Panels (Fensterregion),
-       ein Schatten darüber hinaus würde hart abgeschnitten (eckige dunkle Ecken). */
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
+    /* Glas (styles/material.css) mit einem Hauch Cover-Farbe; Unschärfe dahinter: panel_glass.rs.
+       Kein Außenschatten: die Fensterregion würde ihn hart abschneiden. */
+    --lg-bg: linear-gradient(100deg, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%), var(--panel-bg);
+    --lg-glow: inset 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     pointer-events: auto;
-    transform: translateX(-50%);
   }
   button {
     position: relative;

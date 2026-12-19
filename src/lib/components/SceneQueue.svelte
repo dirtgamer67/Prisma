@@ -90,7 +90,9 @@
   /* Laufendes Lied: Glas-Karte in der Akzentfarbe mit Leuchten. */
   li.current {
     padding: 0.9vh 0.8vw;
-    background: color-mix(in srgb, var(--accent) 32%, rgb(20 10 30 / 0.55));
+    /* Klares Glas über dem Video (Theme „Musik-Modus“): Unschärfe per CSS, Tönung aus dem Theme. */
+    background: color-mix(in srgb, var(--accent) 30%, var(--scene-bg));
+    backdrop-filter: var(--scene-filter);
     border-color: color-mix(in srgb, var(--accent) 80%, white);
     box-shadow:
       0 0 2.4vh color-mix(in srgb, var(--accent) 55%, transparent),

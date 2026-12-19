@@ -60,10 +60,12 @@
     min-width: 160px;
     margin: 0;
     padding: 6px;
-    border-radius: 12px;
+    border-radius: calc(var(--panel-radius) * 0.67);
     list-style: none;
-    background: rgba(32, 32, 44, 0.98);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    /* Glas über dem Startmenü: hier kann CSS selbst weichzeichnen. */
+    background: var(--window-bg);
+    backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: var(--lg-rim);
   }
   ul button {
     width: 100%;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import "$lib/styles/glass.css";
   import "$lib/styles/liquid.css";
+  import "$lib/styles/material.css";
   import { getTheme, onThemeChanged, reportError } from "$lib/api";
   import { themeVars, type Theme } from "$lib/theme";
 
@@ -10,6 +11,7 @@
   function applyTheme(theme: Theme) {
     for (const [name, value] of Object.entries(themeVars(theme))) document.documentElement.style.setProperty(name, value);
     document.documentElement.classList.toggle("liquid", theme.light);
+    document.documentElement.classList.toggle("reduce-transparency", theme.reduceTransparency);
   }
   $effect(() => {
     getTheme().then(applyTheme).catch((err) => reportError("Theme laden", err));

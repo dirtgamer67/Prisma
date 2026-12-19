@@ -2,6 +2,8 @@
 // hier wird daraus CSS (gilt in allen Fenstern, siehe routes/+layout.svelte).
 
 export type Corners = "round" | "small" | "square";
+/** Apples zwei Glas-Varianten: „regular“ deckt mehr (Text gut lesbar), „clear“ lässt mehr durch. */
+export type GlassVariant = "regular" | "clear";
 
 export interface Theme {
   /** Tönung des Glases, „#rrggbb“. */
@@ -15,22 +17,48 @@ export interface Theme {
   corners: Corners;
   /** Liquid-Glass-Effekte (Lichtfleck, Glas-Dicke, Federn beim Klick) – gilt über die Klasse `liquid` an <html>. */
   light: boolean;
+  /** Echtes Glas hinter den Panels über dem Dock (panel_glass.rs). */
+  panels: boolean;
+  /** Glas für Suche, Startmenü, Einstellungen (window_glass.rs). */
+  windows: boolean;
+  /** Glas-Karten im Musik-Modus (CSS-Unschärfe über dem Video). */
+  scene: boolean;
+  variant: GlassVariant;
+  /** Barrierefreiheit: alle Flächen fast deckend, keine Unschärfe. */
+  reduceTransparency: boolean;
 }
 
-export const DEFAULT_THEME: Theme = { tint: "#181820", strength: 0.35, blur: 1, sheen: 0.5, corners: "round", light: true };
+/** Aussehen einer Vorlage (ohne Schalter – die behält der Nutzer beim Wechseln). */
+export type Look = Pick<Theme, "tint" | "strength" | "blur" | "sheen" | "corners">;
+
+export const DEFAULT_THEME: Theme = {
+  tint: "#181820",
+  strength: 0.35,
+  blur: 1,
+  sheen: 0.5,
+  corners: "round",
+  light: true,
+  panels: true,
+  windows: true,
+  scene: true,
+  variant: "regular",
+  reduceTransparency: false,
+};
 
 /** Fertige Vorlagen für die Einstellungen. */
-export const PRESETS: { name: string; theme: Theme }[] = [
-  { name: "Prisma", theme: DEFAULT_THEME },
-  { name: "Klar", theme: { tint: "#202030", strength: 0.05, blur: 0, sheen: 0.7, corners: "round", light: true } },
-  { name: "Nacht", theme: { tint: "#07070b", strength: 0.8, blur: 1, sheen: 0.3, corners: "round", light: true } },
-  { name: "Ozean", theme: { tint: "#0b2a4a", strength: 0.45, blur: 1, sheen: 0.55, corners: "round", light: true } },
-  { name: "Sakura", theme: { tint: "#4a1c33", strength: 0.42, blur: 0.7, sheen: 0.6, corners: "round", light: true } },
-  { name: "Wald", theme: { tint: "#123a24", strength: 0.42, blur: 1, sheen: 0.45, corners: "small", light: true } },
-  { name: "Kante", theme: { tint: "#141414", strength: 1, blur: 0, sheen: 0.25, corners: "square", light: true } },
+export const PRESETS: { name: string; theme: Look }[] = [
+  { name: "Prisma", theme: { tint: "#181820", strength: 0.35, blur: 1, sheen: 0.5, corners: "round" } },
+  { name: "Klar", theme: { tint: "#202030", strength: 0.05, blur: 0, sheen: 0.7, corners: "round" } },
+  { name: "Nacht", theme: { tint: "#07070b", strength: 0.8, blur: 1, sheen: 0.3, corners: "round" } },
+  { name: "Ozean", theme: { tint: "#0b2a4a", strength: 0.45, blur: 1, sheen: 0.55, corners: "round" } },
+  { name: "Sakura", theme: { tint: "#4a1c33", strength: 0.42, blur: 0.7, sheen: 0.6, corners: "round" } },
+  { name: "Wald", theme: { tint: "#123a24", strength: 0.42, blur: 1, sheen: 0.45, corners: "small" } },
+  { name: "Kante", theme: { tint: "#141414", strength: 1, blur: 0, sheen: 0.25, corners: "square" } },
 ];
 
 const RADIUS: Record<Corners, number> = { round: 8, small: 4, square: 0 };
+/** Ecken der schwebenden Panels – gleich wie `Corners::panel_radius` in theme.rs (Glas-Form). */
+const PANEL_RADIUS: Record<Corners, number> = { round: 18, small: 10, square: 0 };
 
 const round3 = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
 
@@ -49,17 +77,37 @@ const sheenTop = (sheen: number) => (sheen <= 0.5 ? sheen * 0.24 : 0.12 + (sheen
  */
 export function themeVars(theme: Theme): Record<string, string> {
   const sheen = Math.min(1, Math.max(0, theme.sheen));
+  const rgb = rgbOf(theme.tint);
+  const blurOn = theme.blur > 0.004; // wie `blur_alpha` in theme.rs
+  const scene = theme.scene && !theme.reduceTransparency;
   return {
     "--bar-radius": `${RADIUS[theme.corners] ?? RADIUS.round}px`,
+    "--panel-radius": `${PANEL_RADIUS[theme.corners] ?? PANEL_RADIUS.round}px`,
+    "--panel-bg": `rgba(${rgb}, ${surfaceAlpha(theme, theme.panels && blurOn)})`,
+    "--window-bg": `rgba(${rgb}, ${surfaceAlpha(theme, theme.windows && blurOn)})`,
+    // Musik-Modus: immer „Klar“ (Glas über Video, Apples Regel), Unschärfe per CSS in der Seite.
+    "--scene-bg": `rgba(${rgb}, ${scene ? round3(0.2 + theme.strength * 0.4) : 0.55})`,
+    "--scene-filter": scene && blurOn ? `blur(${Math.round(6 + theme.blur * 18)}px) saturate(1.6)` : "none",
     "--glass-edge": `rgba(255, 255, 255, ${round3(sheen * 0.44)})`,
     "--glass-sheen": `linear-gradient(180deg, rgba(255, 255, 255, ${round3(sheenTop(sheen))}), rgba(255, 255, 255, ${round3(sheen * 0.04)}))`,
     "--glass-tint": `rgba(${rgbOf(theme.tint)}, ${round3(theme.strength)})`,
   };
 }
 
+/**
+ * Deckkraft einer Glasfläche mit Text. Echtes Glas dahinter: „Normal“ 0,55–0,95, „Klar“ 0,28–0,78
+ * (je nach „Farbe deckt“). Ohne Glas fast deckend, damit Text auf jedem Hintergrund lesbar bleibt.
+ */
+export function surfaceAlpha(theme: Theme, glass: boolean): number {
+  if (theme.reduceTransparency) return 0.97;
+  if (!glass) return 0.94;
+  const strength = Math.min(1, Math.max(0, theme.strength));
+  return round3(theme.variant === "clear" ? 0.28 + strength * 0.5 : 0.55 + strength * 0.4);
+}
+
 /** Ist das Theme genau eine Vorlage? (für die Markierung in den Einstellungen; Lichteffekte zählen nicht) */
-export function presetName(theme: Theme): string | null {
-  const same = (a: Theme, b: Theme) =>
+export function presetName(theme: Look): string | null {
+  const same = (a: Look, b: Look) =>
     a.tint.toLowerCase() === b.tint.toLowerCase() &&
     Math.abs(a.strength - b.strength) < 0.005 &&
     Math.abs(a.blur - b.blur) < 0.005 &&

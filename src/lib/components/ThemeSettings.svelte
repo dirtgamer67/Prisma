@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Reiter „Darstellung“: Vorlagen, Glas-Tönung, Deckkraft, Glanz, Ecken. Wirkt sofort im Dock.
+  // Reiter „Darstellung“: Vorlagen, Glas-Tönung, Deckkraft, Glanz, Ecken, Liquid Glass. Wirkt sofort.
   import * as api from "../api";
-  import { DEFAULT_THEME, presetName, PRESETS, type Corners, type Theme } from "../theme";
+  import { DEFAULT_THEME, presetName, PRESETS, type Corners, type GlassVariant, type Theme } from "../theme";
   import { throttle } from "../throttle";
   import SettingToggle from "./SettingToggle.svelte";
 
@@ -26,13 +26,18 @@
     { value: "small", label: "Klein" },
     { value: "square", label: "Eckig" },
   ];
+
+  const VARIANTS: { value: GlassVariant; label: string }[] = [
+    { value: "regular", label: "Normal" },
+    { value: "clear", label: "Klar" },
+  ];
 </script>
 
 <section>
   <h2>Vorlagen</h2>
   <div class="presets">
     {#each PRESETS as preset (preset.name)}
-      <button type="button" class="preset" class:active={active === preset.name} onclick={() => change({ ...preset.theme, light: theme.light })}>
+      <button type="button" class="preset" class:active={active === preset.name} onclick={() => change({ ...preset.theme })}>
         <span
           class="swatch"
           style:background="color-mix(in srgb, {preset.theme.tint} {Math.round(20 + preset.theme.strength * 80)}%, #9aa4b8)"
@@ -71,6 +76,22 @@
       {/each}
     </div>
   </div>
+
+  <h2>Liquid Glass</h2>
+  <div class="field">
+    <span>Variante</span>
+    <div class="segments">
+      {#each VARIANTS as variant (variant.value)}
+        <button type="button" class:active={theme.variant === variant.value} onclick={() => change({ variant: variant.value })}>{variant.label}</button>
+      {/each}
+    </div>
+    <span></span>
+  </div>
+  <p class="note">„Normal“ deckt mehr und ist gut lesbar, „Klar“ lässt mehr vom Hintergrund durch.</p>
+  <SettingToggle label="Panels über dem Dock" hint="Kontrollzentrum, Mini-Player, Menüs, Fenster-Vorschau, Tray" checked={theme.panels} onchange={(panels) => change({ panels })} />
+  <SettingToggle label="Fenster" hint="Suche, Startmenü und dieses Einstellungsfenster" checked={theme.windows} onchange={(windows) => change({ windows })} />
+  <SettingToggle label="Musik-Modus" hint="Laufendes Lied als klare Glas-Karte über dem Video" checked={theme.scene} onchange={(scene) => change({ scene })} />
+  <SettingToggle label="Transparenz reduzieren" hint="Alle Flächen fast deckend – am besten lesbar" checked={theme.reduceTransparency} onchange={(reduceTransparency) => change({ reduceTransparency })} />
 
   <h2>Effekte</h2>
   <SettingToggle label="Lichteffekte" hint="Licht folgt der Maus, Glas wirkt dick, Icons federn beim Klick" checked={theme.light} onchange={(light) => change({ light })} />
@@ -124,6 +145,11 @@
     align-items: center;
     gap: 12px;
     padding: 8px 0;
+  }
+  .note {
+    margin: -2px 0 6px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
   }
   .value {
     text-align: right;

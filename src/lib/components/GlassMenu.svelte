@@ -1,6 +1,7 @@
 <script lang="ts">
   // Glas-Kontextmenü über einem Dock-Icon (Rechtsklick). Ersetzt das graue Windows-Menü.
   // Liegt im Dock-Fenster wie die anderen Panels: Klick außerhalb oder auf einen Eintrag schließt es.
+  import { liquidLight } from "../liquidLight";
   import { cubicOut } from "svelte/easing";
   import type { MenuEntry } from "../dockMenu";
   import type { DockItem } from "../types";
@@ -35,7 +36,8 @@
 </script>
 
 <div
-  class="menu"
+  class="menu lg"
+  use:liquidLight
   role="menu"
   bind:this={element}
   style:left="{left}px"
@@ -68,13 +70,8 @@
     flex-direction: column;
     padding: 6px;
     box-sizing: border-box;
-    border-radius: 14px;
     color: #fff;
-    background: rgba(18, 18, 28, 0.92);
-    /* Kein Außenschatten (die Fensterregion würde ihn abschneiden), siehe MiniPlayer. */
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    /* Glas: Klasse „lg“ (styles/material.css), Unschärfe dahinter: panel_glass.rs. */
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     font-size: 13px;
     pointer-events: auto;
