@@ -4,8 +4,9 @@
   // setzt die Pfade direkt am SVG (kein Svelte-Zustand pro Bild).
   import { bubblesOff, BUBBLE_IN_MS, BUBBLE_OUT_MS } from "../bubble";
   import type { DockPanels } from "../dockPanels.svelte";
-  import { clippedRect } from "../morph";
-  import { detachIn, detachOut, neckPaths } from "../neck";
+  import { wobbleBar } from "../dockJelly";
+  import { clippedShape } from "../morph";
+  import { BREAK_AT, detachIn, detachOut, neckPaths } from "../neck";
 
   let { panels }: { panels: DockPanels } = $props();
 
@@ -19,20 +20,27 @@
     const id = ++run;
     const duration = leave ? BUBBLE_OUT_MS : BUBBLE_IN_MS;
     const start = performance.now();
+    let wobbled = false;
     const frame = (now: number) => {
       if (id !== run) return;
       const t = Math.min(1, (now - start) / duration);
       const el = getEl();
       const bar = document.querySelector(".bar");
       let paths = { fill: "", edges: "" };
-      if (el?.isConnected && bar) {
-        const p = clippedRect(el);
+      if (el?.isConnected && bar instanceof HTMLElement) {
+        const p = clippedShape(el);
         const b = bar.getBoundingClientRect();
         if (p.width > 0 && b.width > 0) {
           // unter der Mitte der Form (die über dem angeklickten Knopf beginnt)
           const cx = Math.min(b.right - 20, Math.max(b.left + 20, p.x + p.width / 2));
-          const geometry = { cx, top: p.y + p.height, bottom: b.top, width: p.width };
-          paths = neckPaths(geometry, leave ? detachOut(t) : detachIn(t));
+          const geometry = { cx, top: p.y + p.height, bottom: b.top, width: p.width, radius: p.radius };
+          const progress = leave ? detachOut(t) : detachIn(t);
+          paths = neckPaths(geometry, progress);
+          // Das Dock wackelt mit: wenn der Tropfen abreißt bzw. am Ende eingesogen wird.
+          if (!wobbled && (leave ? t >= 0.97 : progress >= BREAK_AT)) {
+            wobbled = true;
+            wobbleBar(bar, cx - b.left);
+          }
         }
       }
       fillPath.setAttribute("d", paths.fill);

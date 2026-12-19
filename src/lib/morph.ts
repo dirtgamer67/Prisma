@@ -167,20 +167,34 @@ export function trackMorph(el: Element, size: MorphSize, duration: number, leave
 
 /** Sichtbarer Teil eines Panels (Form des laufenden Morphs), in Bildschirm-Pixeln. */
 export function clippedRect(el: Element): { x: number; y: number; width: number; height: number } {
+  const { radius: _, ...rect } = clippedShape(el);
+  return rect;
+}
+
+/** Wie `clippedRect`, dazu der Eckenradius der sichtbaren Form (für den Hals). */
+export function clippedShape(el: Element): { x: number; y: number; width: number; height: number; radius: number } {
   const r = el.getBoundingClientRect();
   const m = running.get(el);
   const t = m ? (performance.now() - m.start) / m.duration : 1;
   if (!m || t >= 1) {
     if (m && !m.leave) running.delete(el);
-    if (m?.leave) return { x: r.left, y: r.top, width: 0, height: 0 }; // zugegangen
-    return { x: r.left, y: r.top, width: r.width, height: r.height };
+    const radius = m?.size.radius ?? 0;
+    if (m?.leave) return { x: r.left, y: r.top, width: 0, height: 0, radius }; // zugegangen
+    return { x: r.left, y: r.top, width: r.width, height: r.height, radius };
   }
   const b = m.leave ? morphOut(m.size, t) : morphIn(m.size, t);
-  // Bildschirm-Pixel pro CSS-Pixel des Panels (falls es skaliert ist)
-  const k = m.size.width > 0 ? r.width / m.size.width : 1;
-  const x = r.left + b.left * k;
-  const y = r.top + b.top * k;
-  return { x, y, width: Math.max(0, r.right - b.right * k - x), height: Math.max(0, r.bottom - b.bottom * k - y) };
+  // Bildschirm-Pixel pro CSS-Pixel des Panels – waagrecht und senkrecht getrennt (Gelee-scale).
+  const kx = m.size.width > 0 ? r.width / m.size.width : 1;
+  const ky = m.size.height > 0 ? r.height / m.size.height : 1;
+  const x = r.left + b.left * kx;
+  const y = r.top + b.top * ky;
+  return {
+    x,
+    y,
+    width: Math.max(0, r.right - b.right * kx - x),
+    height: Math.max(0, r.bottom - b.bottom * ky - y),
+    radius: b.radius * Math.min(kx, ky),
+  };
 }
 
 /** x-Mitte des zuletzt im Dock angeklickten Knopfs (für das Panel, das daraufhin aufgeht). */
