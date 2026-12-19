@@ -3,7 +3,7 @@
 // Beim Zeigen des Fensters geht das Panel als Glas-Blase auf (bubble.ts); das Glas folgt dabei
 // Bild für Bild der sichtbaren Größe – nie zwei Meldungen gleichzeitig.
 
-import { bubbleIn, frameCss } from "./bubble";
+import { bubbleIn, bubblesOff, frameCss } from "./bubble";
 import { reportError, setGlassShape } from "./api";
 
 export interface GlassShapeOptions {
@@ -34,7 +34,7 @@ export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 
 
   let animation: Animation | null = null;
   const pop = () => {
-    const still = duration <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = duration <= 0 || bubblesOff();
     if (still) {
       void send();
       return;

@@ -59,6 +59,8 @@ pub struct Theme {
     pub variant: GlassVariant,
     /// Barrierefreiheit: alle Flächen fast deckend, keine Unschärfe.
     pub reduce_transparency: bool,
+    /// Panels, Startmenü und Suche gehen als Glas-Blase auf (sonst nur Einblenden).
+    pub bubbles: bool,
 }
 
 impl Default for Theme {
@@ -76,6 +78,7 @@ impl Default for Theme {
             scene: true,
             variant: GlassVariant::Regular,
             reduce_transparency: false,
+            bubbles: true,
         }
     }
 }

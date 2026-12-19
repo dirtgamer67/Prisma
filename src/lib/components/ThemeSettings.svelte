@@ -90,11 +90,12 @@
   <p class="note">„Normal“ deckt mehr und ist gut lesbar, „Klar“ lässt mehr vom Hintergrund durch.</p>
   <SettingToggle label="Panels über dem Dock" hint="Kontrollzentrum, Mini-Player, Menüs, Fenster-Vorschau, Tray" checked={theme.panels} onchange={(panels) => change({ panels })} />
   <SettingToggle label="Fenster" hint="Suche, Startmenü und dieses Einstellungsfenster" checked={theme.windows} onchange={(windows) => change({ windows })} />
-  <SettingToggle label="Musik-Modus" hint="Laufendes Lied als klare Glas-Karte über dem Video" checked={theme.scene} onchange={(scene) => change({ scene })} />
+  <SettingToggle label="Musik-Modus" hint="Glas-Uhr und klare Glas-Karten über dem Video" checked={theme.scene} onchange={(scene) => change({ scene })} />
   <SettingToggle label="Transparenz reduzieren" hint="Alle Flächen fast deckend – am besten lesbar" checked={theme.reduceTransparency} onchange={(reduceTransparency) => change({ reduceTransparency })} />
 
   <h2>Effekte</h2>
   <SettingToggle label="Lichteffekte" hint="Licht folgt der Maus, Glas wirkt dick, Icons federn beim Klick" checked={theme.light} onchange={(light) => change({ light })} />
+  <SettingToggle label="Blasen-Animation" hint="Panels, Startmenü und Suche lösen sich wie eine Glas-Blase vom Dock" checked={theme.bubbles} onchange={(bubbles) => change({ bubbles })} />
 </section>
 
 <style>

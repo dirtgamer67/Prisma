@@ -26,6 +26,8 @@ export interface Theme {
   variant: GlassVariant;
   /** Barrierefreiheit: alle Flächen fast deckend, keine Unschärfe. */
   reduceTransparency: boolean;
+  /** Panels, Startmenü und Suche gehen als Glas-Blase auf (bubble.ts); aus = nur Einblenden. */
+  bubbles: boolean;
 }
 
 /** Aussehen einer Vorlage (ohne Schalter – die behält der Nutzer beim Wechseln). */
@@ -43,6 +45,7 @@ export const DEFAULT_THEME: Theme = {
   scene: true,
   variant: "regular",
   reduceTransparency: false,
+  bubbles: true,
 };
 
 /** Fertige Vorlagen für die Einstellungen. */

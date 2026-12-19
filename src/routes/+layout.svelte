@@ -12,6 +12,7 @@
     for (const [name, value] of Object.entries(themeVars(theme))) document.documentElement.style.setProperty(name, value);
     document.documentElement.classList.toggle("liquid", theme.light);
     document.documentElement.classList.toggle("reduce-transparency", theme.reduceTransparency);
+    document.documentElement.classList.toggle("no-bubbles", !theme.bubbles);
   }
   $effect(() => {
     getTheme().then(applyTheme).catch((err) => reportError("Theme laden", err));

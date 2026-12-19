@@ -45,12 +45,15 @@ export function frameCss(f: BubbleFrame): string {
   return `opacity: ${r(f.opacity)}; transform: translateY(${r(f.y)}px) scale(${r(f.scaleX)}, ${r(f.scaleY)});`;
 }
 
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Ohne Blase: Windows „Animationen“ aus oder Schalter „Blasen-Animation“ aus (Klasse an <html>). */
+export const bubblesOff = () =>
+  (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+  (typeof document !== "undefined" && document.documentElement.classList.contains("no-bubbles"));
 
 /** Svelte-Übergang: `in:bubble|global`, `out:bubble|global={{ leave: true }}`. */
 export function bubble(_node: Element, { leave = false, duration }: { leave?: boolean; duration?: number } = {}) {
   duration ??= leave ? 190 : 560;
-  if (reducedMotion()) return { duration: 120, css: (t: number) => `opacity: ${t};` };
+  if (bubblesOff()) return { duration: 120, css: (t: number) => `opacity: ${t};` };
   const frame = leave ? bubbleOut : bubbleIn;
   return { duration, css: (t: number) => frameCss(frame(t)) };
 }
