@@ -21,7 +21,7 @@ use crate::{appbar, dock_glass, docks, taskbar, thumbnails, win32};
 pub const DOCK_LABEL: &str = "main";
 pub const GLASS_LABEL: &str = "glass";
 /// Höhe des Dock-Fensters (logische Pixel) – inklusive Platz für Fenster-Vorschau.
-const DOCK_HEIGHT: f64 = 420.0;
+const DOCK_HEIGHT: f64 = 480.0;
 /// Untere Zone (logische Pixel), in der vergrößerte Icons und Namen Platz haben.
 const MAGNIFY_ZONE: f64 = 190.0;
 /// Luft um die Klickfläche der Panels für das Überschwingen der Blase (CSS-Pixel, bubble.ts).

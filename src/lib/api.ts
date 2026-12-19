@@ -206,3 +206,22 @@ export const wifiConnect = (ssid: string, password?: string) => invoke<ConnectOu
 export const wifiDisconnect = () => invoke<void>("wifi_disconnect");
 export const bluetoothDevices = () => invoke<BtDevice[]>("bluetooth_devices");
 export const bluetoothPair = (id: string) => invoke<boolean>("bluetooth_pair", { id });
+
+// --- Timer (timer.rs) ---
+export interface TimerInfo {
+  durationMs: number;
+  remainingMs: number;
+  running: boolean;
+  /** Ende als Unix-Zeit (ms), solange er läuft. */
+  endsAtMs: number | null;
+}
+export type TimerAction = "start" | "pause" | "resume" | "reset" | "add";
+export const getTimer = () => invoke<TimerInfo>("get_timer");
+export const timerAction = (action: TimerAction, ms?: number) => invoke<TimerInfo>("timer_action", { action, ms: ms ?? null });
+export function onTimerChanged(callback: (info: TimerInfo) => void): Promise<UnlistenFn> {
+  return listen<TimerInfo>("timer-changed", (event) => callback(event.payload));
+}
+/** Timer abgelaufen (Länge in ms). */
+export function onTimerDone(callback: (durationMs: number) => void): Promise<UnlistenFn> {
+  return listen<number>("timer-done", (event) => callback(event.payload));
+}

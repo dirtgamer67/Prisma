@@ -54,6 +54,7 @@ mod tray_host;
 mod tray_promotion;
 mod wallpaper;
 mod win32;
+mod timer;
 mod window_glass;
 mod window_filter;
 mod window_tracker;
@@ -80,6 +81,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_dock_state,
             window_glass::set_glass_shape,
+            timer::get_timer,
+            timer::timer_action,
             commands::get_icon,
             commands::activate_app,
             commands::quit_app,
@@ -153,6 +156,7 @@ pub fn run() {
             }
             docks::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
+            timer::start(app.handle().clone());
             // Tray-Icons nur, wenn wir die Taskleiste ersetzen (sonst zeigt Windows sie ja selbst).
             crate::audio_capture::set_dock_enabled(app.handle(), visualizer);
             if replace_taskbar && tray_icons {

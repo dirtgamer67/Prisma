@@ -19,6 +19,8 @@
   import { createDockPanels } from "../dockPanels.svelte";
   import { createTrayState } from "../trayState.svelte";
   import { createControlState } from "../controlState.svelte";
+  import { createTimerState } from "../timerState.svelte";
+  import { playChime } from "../chime";
   import MediaWidget from "./MediaWidget.svelte";
   import DockIcon from "./DockIcon.svelte";
   import PreviewPanel from "./PreviewPanel.svelte";
@@ -98,6 +100,20 @@
   const control = createControlState();
   const tray = createTrayState();
   onMount(() => () => tray.destroy());
+  const timer = createTimerState();
+  onMount(() => {
+    // Abgelaufen: Gong + Glas-Blase nur im Haupt-Dock (sonst klänge es pro Bildschirm einmal).
+    const stop = api.isMainDock()
+      ? api.onTimerDone((ms) => {
+          playChime();
+          panels.openAlarm(ms);
+        })
+      : null;
+    return () => {
+      timer.destroy();
+      stop?.then((unlisten) => unlisten()).catch((err) => api.reportError("Timer-Ende abmelden", err));
+    };
+  });
   // Kontrollzentrum, Mini-Player, Tray-Überlauf – immer höchstens eins offen.
   const panels = createDockPanels({ blocked: () => previewItem !== null, hasMedia: () => now.media !== null });
 
@@ -308,7 +324,7 @@
   />
 {/if}
 
-<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} {menu} onlayout={sendLayout} />
+<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} {menu} {timer} onlayout={sendLayout} />
 
 <div class="dock">
   <div

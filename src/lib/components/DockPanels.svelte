@@ -11,6 +11,8 @@
   import GlassMenu from "./GlassMenu.svelte";
   import MiniPlayer from "./MiniPlayer.svelte";
   import TrayOverflow from "./TrayOverflow.svelte";
+  import TimerAlert from "./TimerAlert.svelte";
+  import type { TimerState } from "../timerState.svelte";
 
   interface Props {
     panels: DockPanels;
@@ -21,13 +23,14 @@
     lyrics: SettingSwitch;
     /** Glas-Menü: Icon, für das es offen ist, samt Bild und Einträgen. */
     menu: { item: DockItem; icon: string | undefined; entries: MenuEntry[] } | null;
+    timer: TimerState;
     onlayout: () => void;
   }
-  let { panels, control, tray, now, musicMode, lyrics, menu, onlayout }: Props = $props();
+  let { panels, control, tray, now, musicMode, lyrics, menu, timer, onlayout }: Props = $props();
 </script>
 
 {#if panels.visible === "control"}
-  <ControlCenter {control} right={panels.controlRight} bind:element={panels.elements.control} {onlayout} />
+  <ControlCenter {control} {timer} right={panels.controlRight} bind:element={panels.elements.control} {onlayout} />
 {/if}
 
 {#if panels.visible === "tray"}
@@ -44,6 +47,10 @@
     {onlayout}
     onclose={() => panels.close("menu")}
   />
+{/if}
+
+{#if panels.visible === "alarm"}
+  <TimerAlert {timer} durationMs={panels.alarmMs} bind:element={panels.elements.alarm} {onlayout} onclose={() => panels.close("alarm")} />
 {/if}
 
 {#if panels.visible === "mini"}

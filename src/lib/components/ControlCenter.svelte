@@ -10,6 +10,10 @@
   import { throttle, type Throttled } from "../throttle";
   import type { AppVolume } from "../types";
   import BluetoothList from "./BluetoothList.svelte";
+  import CalendarView from "./CalendarView.svelte";
+  import TimerView from "./TimerView.svelte";
+  import ToolTiles from "./ToolTiles.svelte";
+  import type { TimerState } from "../timerState.svelte";
   import RadioTiles from "./RadioTiles.svelte";
   import WifiList from "./WifiList.svelte";
   import SpeakerIcon from "./SpeakerIcon.svelte";
@@ -17,12 +21,13 @@
 
   interface Props {
     control: ControlState;
+    timer: TimerState;
     /** Abstand des Panels vom rechten Fensterrand (rechts bündig mit dem Dock). */
     right: number;
     element?: HTMLDivElement;
     onlayout: () => void;
   }
-  let { control, right, element = $bindable(), onlayout }: Props = $props();
+  let { control, timer, right, element = $bindable(), onlayout }: Props = $props();
 
   let apps = $state<AppVolume[]>([]);
   let icons = $state<Record<string, string>>({});
@@ -67,8 +72,10 @@
     return sender;
   }
 
-  // Liste der WLAN-Netze / Bluetooth-Geräte statt der Lautstärke (Pfeil an der Kachel).
-  let view = $state<"wifi" | "bluetooth" | null>(null);
+  // Statt der Lautstärke: WLAN-Netze, Bluetooth-Geräte, Kalender oder Timer (Pfeil an der Kachel).
+  type View = "wifi" | "bluetooth" | "calendar" | "timer";
+  let view = $state<View | null>(null);
+  const toggleView = (next: View) => (view = view === next ? null : next);
 
   // Höhe ändert sich (Liste geladen, Ansicht gewechselt) → Rust muss den klickbaren Bereich anpassen.
   $effect(() => {
@@ -89,9 +96,14 @@
   out:bubble|global={{ leave: true }}
   onintroend={onlayout}
 >
-  <RadioTiles {control} {view} onview={(next) => (view = view === next ? null : next)} />
+  <RadioTiles {control} view={view === "wifi" || view === "bluetooth" ? view : null} onview={toggleView} />
+  <ToolTiles {timer} {view} onview={toggleView} />
 
-  {#if view === "wifi"}
+  {#if view === "calendar"}
+    <CalendarView />
+  {:else if view === "timer"}
+    <TimerView {timer} />
+  {:else if view === "wifi"}
     <WifiList wifiOn={control.network?.wifiOn ?? null} />
   {:else if view === "bluetooth"}
     <BluetoothList bluetoothOn={control.network?.bluetoothOn ?? null} />
@@ -130,10 +142,12 @@
 
   {/if}
 
+  {#if view !== "calendar" && view !== "timer"}
   <div class="links">
     <button onclick={() => api.openSettings("sound").catch((err) => api.reportError("Einstellungen öffnen", err))}>Sound-Einstellungen</button>
     <button onclick={() => api.openSettings("network").catch((err) => api.reportError("Einstellungen öffnen", err))}>Netzwerk</button>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -144,7 +158,7 @@
     flex-direction: column;
     gap: 10px;
     width: 360px;
-    max-height: 326px;
+    max-height: 392px; /* Dock-Fenster 480 px hoch (dock_window.rs) */
     padding: 12px;
     box-sizing: border-box;
     color: #fff;
