@@ -3,7 +3,7 @@
 // blendet der Inhalt ein; beim Schließen umgekehrt (Rechnung: morph.ts). Nur clip-path und eine
 // CSS-Variable – der Inhalt wird nie verzerrt. Das echte Glas dahinter folgt (glassFollow.ts).
 
-import { morphAnchor, morphCss, morphIn, morphOut, type MorphSize } from "./morph";
+import { morphAnchor, morphClip, morphIn, morphOut, trackMorph, type MorphSize } from "./morph";
 
 /** Gedämpfte Feder 0 → 1 (schwingt einmal kurz über 1 hinaus). */
 export function spring(t: number, damping: number, frequency: number): number {
@@ -13,8 +13,8 @@ export function spring(t: number, damping: number, frequency: number): number {
 }
 
 /** Dauer Öffnen/Schließen (PanelNeck.svelte zeichnet den Hals genauso lange). */
-export const BUBBLE_IN_MS = 560;
-export const BUBBLE_OUT_MS = 320;
+export const BUBBLE_IN_MS = 720;
+export const BUBBLE_OUT_MS = 420;
 
 /** Ohne Blase: Windows „Animationen“ aus oder Schalter „Blasen-Animation“ aus (Klasse an <html>). */
 export const bubblesOff = () =>
@@ -37,15 +37,41 @@ export function morphSize(node: HTMLElement, anchorX: number | null, fromTop = f
 /** Svelte-Übergang: `in:bubble|global`, `out:bubble|global={{ leave: true }}`. */
 export function bubble(node: HTMLElement, { leave = false, duration }: { leave?: boolean; duration?: number } = {}) {
   duration ??= leave ? BUBBLE_OUT_MS : BUBBLE_IN_MS;
-  if (bubblesOff()) return { duration: 120, css: (t: number) => `opacity: ${t};` };
-  const size = morphSize(node, morphAnchor());
-  // Svelte: t läuft beim Öffnen 0 → 1, beim Schließen 1 → 0.
-  return {
-    duration,
-    css: (t: number) => morphCss(leave ? morphOut(size, 1 - t) : morphIn(size, t)),
-    tick: (t: number) => node.classList.toggle("morphing", leave || t < 1),
+  const fade = { duration: 120, css: (t: number) => `opacity: ${t};` };
+  if (bubblesOff()) return fade;
+  const anchor = morphAnchor();
+  const ms = duration;
+  // Erst messen, wenn das Panel wirklich im Layout steht (Svelte ruft die Funktion kurz danach
+  // auf) – direkt beim Einhängen kann es noch 0 px breit sein, daraus wurde ein dünner „Strich“.
+  return () => {
+    const size = morphSize(node, anchor);
+    if (size.width < 2 || size.height < 2) return fade;
+    trackMorph(node, size, ms, leave);
+    const anchorX = size.anchor + node.getBoundingClientRect().left; // Knopf in Bildschirm-x
+    // Svelte: t läuft beim Öffnen 0 → 1, beim Schließen 1 → 0. Die Form wird in jedem Bild direkt
+    // gesetzt (kein vorberechnetes CSS-keyframes – daraus wurde am Anfang ein dünner Strich).
+    return {
+      duration: ms,
+      tick: (t: number) => {
+        if (!leave && t >= 1) {
+          node.style.removeProperty("clip-path");
+          node.style.removeProperty("--content-o");
+          node.classList.remove("morphing");
+          return;
+        }
+        // Panels können während des Öffnens noch wachsen (Kontrollzentrum lädt die App-Liste
+        // nach) – darum jedes Bild neu messen, sonst passt die Form nicht mehr zum Panel.
+        size.width = node.offsetWidth;
+        size.height = node.offsetHeight;
+        size.anchor = anchorX - node.getBoundingClientRect().left;
+        const b = leave ? morphOut(size, 1 - t) : morphIn(size, t);
+        node.classList.add("morphing");
+        node.style.clipPath = morphClip(b);
+        node.style.setProperty("--content-o", String(Math.round(b.content * 1000) / 1000));
+      },
+    };
   };
 }
 
 /** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */
-export const BUBBLE_FOLLOW_MS = 640;
+export const BUBBLE_FOLLOW_MS = 800;

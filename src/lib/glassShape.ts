@@ -5,7 +5,7 @@
 
 import { bubblesOff, morphSize } from "./bubble";
 import { reportError, setGlassShape } from "./api";
-import { clippedRect, morphIn } from "./morph";
+import { clippedRect, morphIn, trackMorph } from "./morph";
 
 export interface GlassShapeOptions {
   /** x des Knopfs in px vom linken Panel-Rand (Standard: Mitte). */
@@ -19,12 +19,13 @@ export interface GlassShapeOptions {
   opened?: (callback: () => void) => Promise<() => void>;
 }
 
-const SAMPLES = 32;
+const SAMPLES = 60;
 
 /** Schlüsselbilder für element.animate – derselbe Morph wie bei den Dock-Panels. */
-function keyframes(node: HTMLElement, anchor: number | undefined, fromTop: boolean): Keyframe[] {
+function keyframes(node: HTMLElement, anchor: number | undefined, fromTop: boolean, duration: number): Keyframe[] {
   const left = node.getBoundingClientRect().left;
   const size = morphSize(node, anchor === undefined ? null : left + anchor, fromTop);
+  trackMorph(node, size, duration, false);
   return Array.from({ length: SAMPLES + 1 }, (_, i) => {
     const b = morphIn(size, i / SAMPLES);
     return {
@@ -49,7 +50,7 @@ export function glassShape(node: HTMLElement, { anchor, fromTop = false, duratio
     }
     animation?.cancel();
     node.classList.add("morphing");
-    const running = node.animate(keyframes(node, anchor, fromTop), { duration, easing: "linear" });
+    const running = node.animate(keyframes(node, anchor, fromTop, duration), { duration, easing: "linear" });
     const done = () => {
       if (animation === running) node.classList.remove("morphing");
     };

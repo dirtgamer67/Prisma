@@ -22,7 +22,7 @@ export interface NeckPaths {
 }
 
 /** Bis hier wird die Taille schmaler; danach ist sie gerissen und die Nasen schrumpfen. */
-export const BREAK_AT = 0.62;
+export const BREAK_AT = 0.8;
 
 const r = (v: number) => Math.round(v * 10) / 10;
 
@@ -31,13 +31,15 @@ const r = (v: number) => Math.round(v * 10) / 10;
  */
 export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   const h = Math.max(4, g.bottom - g.top);
-  const base = Math.min(g.width * 0.34, 110) / 2; // halbe Breite der Brücke an der schmalsten Stelle (am Anfang)
-  const fillet = Math.min(30, h * 1.6 + 8); // wie weit der Hals oben/unten ausläuft
+  // halbe Breite der Brücke (am Anfang): mindestens so breit wie die Pille, beim großen Panel bis 160 px
+  const base = Math.min(Math.max(g.width * 0.85, 40), 220) / 2;
+  const fillet = Math.min(44, h * 2.2 + 14); // wie weit der Hals oben/unten weich ausläuft
   const { cx, top: y1, bottom: y0 } = { cx: g.cx, top: g.top, bottom: g.bottom };
   if (p >= 1 || g.width <= 0) return { fill: "", edges: "" };
 
   if (p < BREAK_AT) {
-    const a = base * Math.pow(1 - p / BREAK_AT, 0.75); // Taille wird schmaler
+    const q = p / BREAK_AT;
+    const a = base * (1 - q * q * (3 - 2 * q)) ** 0.6; // Taille wird weich (smoothstep) schmaler, bleibt lange dick
     const ym = (y1 + y0) / 2;
     const side = (s: number) => {
       // s = -1 links, +1 rechts; von oben nach unten
@@ -76,13 +78,19 @@ export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   return { fill: `${upper.fill} ${lower.fill}`, edges: `${upper.edges} ${lower.edges}` };
 }
 
-/** Öffnen: Trennung aus dem Fortschritt (0..1, wie morph.ts): Der Hals hält die Pille am Balken,
- *  reißt, sobald sie zum Panel aufgeht, bis 60 % sind die Reste weg. */
+/** Öffnen: Trennung aus dem Fortschritt (0..1, wie morph.ts): Der Hals hält die Form lange am
+ *  Balken, wird beim Aufgehen zur Taille, reißt und ist bei 85 % weg – alles ohne Ruck. */
 export function detachIn(t: number): number {
-  return Math.min(1, Math.max(0, t / 0.6));
+  return smooth(t / 0.85);
 }
 
 /** Schließen (t läuft 0 → 1): sobald die Form zur Pille geschrumpft ist, verbindet sie sich wieder (wie morph.ts). */
 export function detachOut(t: number): number {
-  return Math.min(1, Math.max(0, 1 - (t - 0.45) / 0.4));
+  return 1 - smooth((t - 0.35) / 0.5);
+}
+
+/** Weicher Übergang 0 → 1 (smootherstep: Anfang und Ende ohne Ruck). */
+function smooth(x: number): number {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }

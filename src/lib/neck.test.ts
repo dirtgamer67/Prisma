@@ -24,7 +24,8 @@ describe("neckPaths", () => {
   });
   it("Fortschritt aus der Animation", () => {
     expect(detachIn(0)).toBe(0);
-    expect(detachIn(0.6)).toBe(1);
+    expect(detachIn(0.85)).toBe(1);
+    expect(detachIn(0.425)).toBeCloseTo(0.5, 2); // weich, in der Mitte genau halb
     expect(detachOut(0)).toBe(1);
     expect(detachOut(1)).toBe(0);
   });
