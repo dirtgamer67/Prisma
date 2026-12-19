@@ -3,7 +3,7 @@
 // blendet der Inhalt ein; beim Schließen umgekehrt (Rechnung: morph.ts). Nur clip-path und eine
 // CSS-Variable – der Inhalt wird nie verzerrt. Das echte Glas dahinter folgt (glassFollow.ts).
 
-import { morphAnchor, morphClip, morphIn, morphOut, setMorphProgress, trackMorph, type MorphBox, type MorphSize } from "./morph";
+import { cancelPendingMorph, morphAnchor, morphClip, morphIn, morphOut, pendingMorph, setMorphProgress, trackMorph, type MorphBox, type MorphSize } from "./morph";
 
 /** Gedämpfte Feder 0 → 1 (schwingt einmal kurz über 1 hinaus). */
 export function spring(t: number, damping: number, frequency: number): number {
@@ -41,11 +41,15 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
   if (bubblesOff()) return fade;
   const anchor = morphAnchor();
   const ms = duration;
+  if (!leave) pendingMorph(node); // bis zum Vermessen kein Glas in voller Größe melden
   // Erst messen, wenn das Panel wirklich im Layout steht (Svelte ruft die Funktion kurz danach
   // auf) – direkt beim Einhängen kann es noch 0 px breit sein, daraus wurde ein dünner „Strich“.
   return () => {
     const size = morphSize(node, anchor);
-    if (size.width < 2 || size.height < 2) return fade;
+    if (size.width < 2 || size.height < 2) {
+      cancelPendingMorph(node);
+      return fade;
+    }
     trackMorph(node, size, ms, leave);
     const anchorX = size.anchor + node.getBoundingClientRect().left; // Knopf in Bildschirm-x
     // Svelte: t läuft beim Öffnen 0 → 1, beim Schließen 1 → 0. Die Form wird in jedem Bild direkt

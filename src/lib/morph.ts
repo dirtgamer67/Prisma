@@ -161,8 +161,23 @@ export function morphCss(b: MorphBox): string {
  *  animierten clip-path aus getComputedStyle ist unzuverlässig). */
 const running = new WeakMap<Element, { size: MorphSize; start: number; duration: number; leave: boolean; progress?: number }>();
 
+/** Panels, deren Öffnen angekündigt, aber noch nicht vermessen ist (bubble.ts misst erst kurz
+ *  danach). Bis dahin ist von ihnen nichts zu sehen – sonst meldete das Glas für ein Bild das
+ *  volle Panel (Aufblitzen vor der Blase). */
+const pending = new WeakSet<Element>();
+
+export function pendingMorph(el: Element) {
+  pending.add(el);
+}
+
+/** Ankündigung zurücknehmen (Panel geht ohne Blase auf). */
+export function cancelPendingMorph(el: Element) {
+  pending.delete(el);
+}
+
 /** Morph eines Elements beginnt jetzt (bubble.ts, glassShape.ts). */
 export function trackMorph(el: Element, size: MorphSize, duration: number, leave: boolean) {
+  pending.delete(el);
   running.set(el, { size, start: performance.now(), duration, leave });
 }
 
@@ -190,6 +205,7 @@ export function clippedRect(el: Element): { x: number; y: number; width: number;
 /** Wie `clippedRect`, dazu der Eckenradius der sichtbaren Form (für den Hals). */
 export function clippedShape(el: Element): { x: number; y: number; width: number; height: number; radius: number } {
   const r = el.getBoundingClientRect();
+  if (pending.has(el)) return { x: r.left + r.width / 2, y: r.bottom, width: 0, height: 0, radius: 0 };
   const m = running.get(el);
   const t = m ? (m.progress ?? (performance.now() - m.start) / m.duration) : 1;
   if (!m || t >= 1) {

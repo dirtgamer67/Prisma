@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { morphCss, morphIn, morphOut, springIn, clippedShape, morphProgress, setMorphProgress, trackMorph } from "./morph";
+import { morphCss, morphIn, morphOut, springIn, clippedShape, morphProgress, setMorphProgress, trackMorph, pendingMorph, cancelPendingMorph } from "./morph";
 
 const size = { width: 300, height: 400, anchor: 250, radius: 18 };
 
@@ -48,5 +48,15 @@ describe("gemeinsamer Fortschritt", () => {
     expect(clippedShape(el).width).toBeGreaterThan(0);
     setMorphProgress(el, 1); // Schließen fertig → nichts mehr zu sehen
     expect(clippedShape(el).width).toBe(0);
+  });
+});
+
+describe("angekündigter Morph", () => {
+  it("zeigt nichts, bis das Panel vermessen ist", () => {
+    const el = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 }) } as unknown as Element;
+    pendingMorph(el);
+    expect(clippedShape(el).width).toBe(0);
+    cancelPendingMorph(el);
+    expect(clippedShape(el).width).toBe(200);
   });
 });
