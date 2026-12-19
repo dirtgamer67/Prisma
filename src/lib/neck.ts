@@ -31,8 +31,8 @@ const r = (v: number) => Math.round(v * 10) / 10;
  */
 export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   const h = Math.max(4, g.bottom - g.top);
-  const base = Math.min(g.width * 0.6, 190) / 2; // halbe Breite der Brücke an der schmalsten Stelle (am Anfang)
-  const fillet = Math.min(22, h * 1.4 + 6); // wie weit der Hals oben/unten ausläuft
+  const base = Math.min(g.width * 0.34, 110) / 2; // halbe Breite der Brücke an der schmalsten Stelle (am Anfang)
+  const fillet = Math.min(30, h * 1.6 + 8); // wie weit der Hals oben/unten ausläuft
   const { cx, top: y1, bottom: y0 } = { cx: g.cx, top: g.top, bottom: g.bottom };
   if (p >= 1 || g.width <= 0) return { fill: "", edges: "" };
 

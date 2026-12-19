@@ -23,11 +23,11 @@ export interface BubbleFrame {
 export const RISE_PX = 26;
 
 /** Dauer Öffnen/Schließen (PanelNeck.svelte zeichnet den Hals genauso lange). */
-export const BUBBLE_IN_MS = 640;
+export const BUBBLE_IN_MS = 760;
 export const BUBBLE_OUT_MS = 340;
 
 /** Wie hoch die Blase über ihr Ziel hinausgezogen wird (dabei reißt der Hals, neck.ts). */
-export const PULL_PX = 16;
+export const PULL_PX = 10;
 const PULL_END = 0.7;
 
 /**
@@ -46,8 +46,8 @@ export function riseIn(t: number): number {
 
 /** Öffnen: t von 0 bis 1 (linear, die Federung steckt hier drin). */
 export function bubbleIn(t: number): BubbleFrame {
-  const tall = spring(t, 8, 10); // Höhe schießt zuerst hoch …
-  const wide = spring((t - 0.06) / 0.94, 7, 7.5); // … die Breite folgt etwas später
+  const tall = spring(t, 5, 6); // Höhe wächst zuerst …
+  const wide = spring((t - 0.06) / 0.94, 4.5, 5.5); // … die Breite folgt etwas später
   return {
     scaleX: 0.3 + 0.7 * wide,
     scaleY: 0.2 + 0.8 * tall,
@@ -81,4 +81,4 @@ export function bubble(_node: Element, { leave = false, duration }: { leave?: bo
 }
 
 /** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */
-export const BUBBLE_FOLLOW_MS = 700;
+export const BUBBLE_FOLLOW_MS = 820;

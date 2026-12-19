@@ -53,12 +53,7 @@
 </script>
 
 <svg class="neck" aria-hidden="true">
-  <defs>
-    <linearGradient id="neck-fill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" style="stop-color: color-mix(in srgb, var(--panel-bg) 85%, rgb(255 255 255 / 0.5))" />
-      <stop offset="1" style="stop-color: color-mix(in srgb, var(--panel-bg) 65%, rgb(255 255 255 / 0.55))" />
-    </linearGradient>
-  </defs>
+  <!-- gleiche Tönung wie das Panel, darüber ein heller Glas-Schimmer (Linse) -->
   <path bind:this={fillPath} class="fill" d="" />
   <path bind:this={edgePath} class="edge" d="" />
 </svg>
@@ -74,12 +69,13 @@
     z-index: 5;
   }
   .fill {
-    fill: url(#neck-fill);
+    fill: var(--panel-bg);
+    filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.25));
   }
   .edge {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.8);
-    stroke-width: 1.5;
+    stroke: rgba(255, 255, 255, 0.6);
+    stroke-width: 1.2;
     filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
   }
 </style>
