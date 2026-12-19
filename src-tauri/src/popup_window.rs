@@ -108,6 +108,7 @@ fn just_hidden(label: &str) -> bool {
 
 pub fn hide(app: &AppHandle, popup: &Popup) -> Result<(), String> {
     let window = window(app, popup)?;
+    crate::window_glass::hide(app, popup.label); // auch wenn das Popup schon zu ist (Nachzügler)
     if !window.is_visible().unwrap_or(false) {
         return Ok(());
     }
@@ -116,7 +117,6 @@ pub fn hide(app: &AppHandle, popup: &Popup) -> Result<(), String> {
         list.push((popup.label, Instant::now()));
     }
     window.hide().map_err(|e| format!("{} verstecken: {e}", popup.title))?;
-    crate::window_glass::hide(app, popup.label);
     crate::webview_memory::set_saving(&window, true);
     Ok(())
 }

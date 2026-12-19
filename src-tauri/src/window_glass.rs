@@ -14,7 +14,7 @@ use std::sync::{LazyLock, Mutex};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
-use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_SHOWWINDOW};
+use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, ShowWindow, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE};
 
 use crate::dock_window::BarRect;
 use crate::state::AppState;
@@ -110,7 +110,8 @@ fn try_place(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
     let glass = app.get_window(&label).ok_or_else(|| format!("{label} fehlt"))?;
     let shape = SHAPES.lock().ok().and_then(|map| map.get(window.label()).copied());
     let Some((l, t, r, b, d)) = shape.filter(|_| ENABLED.load(Ordering::Relaxed)) else {
-        return glass.hide().map_err(|e| format!("verstecken: {e}"));
+        hide_window(&glass);
+        return Ok(());
     };
     let pos = window.outer_position().map_err(|e| format!("Position: {e}"))?;
     let size = window.outer_size().map_err(|e| format!("Größe: {e}"))?;
@@ -127,15 +128,30 @@ fn try_place(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
     // Acrylic erst am sichtbaren Fenster frisch setzen – sonst bleibt es beim ersten Zeigen
     // hinter dem fokussierten Popup leer.
     crate::glass_theme::apply_to(&glass, glass_hwnd, &current_theme(app));
+    // Nachzügler: Die Seite meldet ihre Form auch beim Schließen noch einmal – war das Popup
+    // inzwischen zu, darf sein Glas nicht allein stehen bleiben.
+    if !window.is_visible().unwrap_or(false) {
+        hide_window(&glass);
+    }
     Ok(())
 }
 
 /// Popup versteckt: sein Glas auch.
 pub fn hide(app: &AppHandle, popup: &str) {
-    if let Some(glass) = app.get_window(&glass_label(popup))
-        && let Err(err) = glass.hide()
-    {
-        log::warn!("Fenster-Glas {popup} verstecken: {err}");
+    if let Some(glass) = app.get_window(&glass_label(popup)) {
+        hide_window(&glass);
+    }
+}
+
+/// Direkt über Windows verstecken: Tauri hat das Glas nie selbst gezeigt (SetWindowPos oben)
+/// und hält dessen `hide()` deshalb für überflüssig.
+fn hide_window(glass: &tauri::Window) {
+    match glass.hwnd() {
+        // SAFETY: eigenes Fenster; der Rückgabewert sagt nur, ob es vorher sichtbar war.
+        Ok(handle) => unsafe {
+            let _ = ShowWindow(HWND(handle.0), SW_HIDE);
+        },
+        Err(err) => log::warn!("Fenster-Glas {} verstecken: {err}", glass.label()),
     }
 }
 
