@@ -18,6 +18,7 @@ mod fullscreen;
 mod glass_theme;
 mod hyperglass;
 pub mod guard;
+mod apps_folder;
 mod icons;
 mod logging;
 mod neck_glass;
@@ -183,6 +184,7 @@ pub fn run() {
             if let Err(err) = wallpaper::create(app.handle()) {
                 log::error!("Musikvideo-Ebene: {err}");
             }
+            apps_folder::refresh_in_background(); // „Alle Apps“ vorlesen: erste Suche ohne Wartezeit
             if let Err(err) = search_window::create(app.handle()) {
                 log::error!("Schnellsuche: {err}");
             }

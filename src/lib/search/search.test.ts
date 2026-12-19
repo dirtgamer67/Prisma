@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculate, formatNumber } from "./calc";
 import { best, score } from "./rank";
-import { buildResults } from "./results";
+import { buildResults, isGame } from "./results";
 import { convert } from "./units";
 import type { SearchEntry } from "../types";
 
@@ -77,5 +77,20 @@ describe("buildResults", () => {
   });
   it("leere Suche = keine Ergebnisse", () => {
     expect(buildResults("  ", entries)).toEqual([]);
+  });
+});
+
+describe("Apps und Spiele aus „Alle Apps“", () => {
+  it("Steam-/Epic-Spiele heißen „Spiel“, Store-Apps „App“ – vor den Dateien", () => {
+    expect(isGame("shell:AppsFolder\\steam://rungameid/1030300")).toBe(true);
+    expect(isGame("com.epicgames.launcher://apps/abc?action=launch")).toBe(true);
+    expect(isGame("shell:AppsFolder\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")).toBe(false);
+    const entries: SearchEntry[] = [
+      { name: "Hollow Knight Notizen.txt", path: "C:\\Users\\x\\Documents\\Hollow Knight Notizen.txt", kind: "file", folder: null },
+      { name: "Hollow Knight", path: "shell:AppsFolder\\steam://rungameid/367520", kind: "app", folder: null },
+    ];
+    const results = buildResults("hollow", entries);
+    expect(results.map((r) => r.subtitle).slice(0, 1)).toEqual(["Spiel"]);
+    expect(results.map((r) => r.kind)).toEqual(["app", "file", "web"]);
   });
 });

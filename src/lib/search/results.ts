@@ -12,6 +12,11 @@ export type SearchResult =
 export const MAX_APPS = 6;
 export const MAX_FILES = 5;
 
+/** Spiele aus Steam/Epic (Startmenü-Liste von Windows oder ihre Verknüpfungen). */
+export function isGame(path: string): boolean {
+  return /steam:\/\/rungameid\/|com\.epicgames\.launcher:\/\/apps\//i.test(path);
+}
+
 export function buildResults(query: string, entries: SearchEntry[]): SearchResult[] {
   const q = query.trim();
   if (!q) return [];
@@ -30,7 +35,7 @@ export function buildResults(query: string, entries: SearchEntry[]): SearchResul
   const apps = entries.filter((e) => e.kind === "app");
   const files = entries.filter((e) => e.kind === "file");
   for (const app of best(apps, q, (e) => e.name, MAX_APPS)) {
-    results.push({ kind: "app", title: app.name, subtitle: "App", path: app.path });
+    results.push({ kind: "app", title: app.name, subtitle: isGame(app.path) ? "Spiel" : "App", path: app.path });
   }
   for (const file of best(files, q, (e) => e.name, MAX_FILES)) {
     results.push({ kind: "file", title: file.name, subtitle: file.folder ?? "Datei", path: file.path });

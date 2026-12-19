@@ -22,6 +22,9 @@ pub const ICON_SIZE: u32 = 128;
 pub fn icon_data_url(path: &str) -> Result<String, String> {
     // Verknüpfungen (.lnk) löst die Shell über COM auf – ohne Anmeldung des Threads schlägt das oft fehl.
     crate::audio_volume::ensure_com();
+    if path.starts_with(crate::apps_folder::PREFIX) {
+        return crate::apps_folder::icon_data_url(path, ICON_SIZE as i32); // Store-App, Spiel
+    }
     let hicon = extract(path)?;
     let url = hicon_data_url(hicon).map_err(|e| format!("Icon von {path}: {e}"));
     // SAFETY: Icon stammt von uns und wird genau einmal freigegeben.
@@ -39,6 +42,32 @@ pub fn hicon_data_url(hicon: HICON) -> Result<String, String> {
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(png)
     ))
+}
+
+/// Bitmap mit vormultipliziertem Alpha (so liefert die Shell ihre Bilder) als PNG-data-URL.
+pub fn premultiplied_bitmap_data_url(bitmap: HBITMAP) -> Result<String, String> {
+    let mut info = BITMAP::default();
+    // SAFETY: `info` ist groß genug, Größe wird mitgegeben.
+    let ok = unsafe { GetObjectW(HGDIOBJ(bitmap.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut info as *mut BITMAP as *mut c_void)) };
+    if ok == 0 {
+        return Err("GetObjectW fehlgeschlagen".into());
+    }
+    let (width, height) = (info.bmWidth, info.bmHeight.abs());
+    let bgra = read_bits(bitmap, width, height)?;
+    let rgba = unpremultiply(&bgra);
+    let png = encode_png(width as u32, height as u32, &rgba)?;
+    Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)))
+}
+
+/// BGRA mit vormultipliziertem Alpha → normales RGBA.
+fn unpremultiply(bgra: &[u8]) -> Vec<u8> {
+    let mut rgba = Vec::with_capacity(bgra.len());
+    for p in bgra.as_chunks::<4>().0 {
+        let a = p[3] as u32;
+        let un = |c: u8| (c as u32 * 255 + a / 2).checked_div(a).map_or(0, |v| v.min(255) as u8);
+        rgba.extend_from_slice(&[un(p[2]), un(p[1]), un(p[0]), p[3]]);
+    }
+    rgba
 }
 
 fn extract(path: &str) -> Result<HICON, String> {
@@ -180,6 +209,13 @@ mod tests {
         let url = icon_data_url(r"C:\Windows\explorer.exe").unwrap();
         assert!(url.starts_with("data:image/png;base64,"));
         assert!(url.len() > 200);
+    }
+
+    #[test]
+    fn vormultipliziertes_alpha_wird_zurueckgerechnet() {
+        // halb durchsichtiges Rot (BGRA vormultipliziert: Rot 128 bei Alpha 128) → volles Rot
+        assert_eq!(unpremultiply(&[0, 0, 128, 128]), vec![255, 0, 0, 128]);
+        assert_eq!(unpremultiply(&[0, 0, 0, 0]), vec![0, 0, 0, 0]);
     }
 
     #[test]

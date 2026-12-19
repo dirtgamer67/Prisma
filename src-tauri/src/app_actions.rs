@@ -43,7 +43,9 @@ pub fn activate(path: &str, windows: &[isize], last_foreground: Option<isize>) -
 
 pub fn launch(path: &str) -> Result<(), String> {
     let file = to_wide(path);
-    let dir = Path::new(path).parent().map(|d| to_wide(&d.to_string_lossy()));
+    // Apps aus „Alle Apps“ (shell:AppsFolder\…) haben keinen Ordner – ein falscher Arbeitsordner
+    // ließe ShellExecute scheitern.
+    let dir = if path.starts_with(crate::apps_folder::PREFIX) { None } else { Path::new(path).parent().map(|d| to_wide(&d.to_string_lossy())) };
     let dir_ptr = dir.as_ref().map_or(PCWSTR::null(), |d| PCWSTR(d.as_ptr()));
     // SAFETY: Alle Texte sind nullterminiert und leben bis nach dem Aufruf.
     let result = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(file.as_ptr()), PCWSTR::null(), dir_ptr, SW_SHOWNORMAL) };

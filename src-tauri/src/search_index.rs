@@ -1,4 +1,5 @@
-//! Was die Schnellsuche finden kann: Apps aus den Startmenü-Ordnern und Dateien
+//! Was die Schnellsuche finden kann: Apps (Startmenü-Verknüpfungen, Verknüpfungen auf dem Desktop,
+//! dazu „Alle Apps“ von Windows mit Store-Apps und Spielen – `apps_folder.rs`) und Dateien
 //! (zuletzt benutzt + Desktop/Dokumente/Downloads, begrenzt in Tiefe und Anzahl).
 //! Wird bei jedem Öffnen der Suche frisch gelesen – das dauert nur Millisekunden,
 //! und so braucht es keinen Hintergrund-Dienst, der Ordner beobachtet.
@@ -12,7 +13,7 @@ use windows::core::GUID;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
     FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Programs,
-    FOLDERID_Recent, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+    FOLDERID_PublicDesktop, FOLDERID_Recent, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
 };
 
 /// Höchstens so viele Dateien – sonst wird die Liste träge.
@@ -42,18 +43,32 @@ pub fn all() -> Vec<SearchEntry> {
 
 fn apps() -> Vec<SearchEntry> {
     let mut found = Vec::new();
-    for id in [&FOLDERID_Programs, &FOLDERID_CommonPrograms] {
+    // Verknüpfungen zuerst (bei gleichem Namen gewinnen sie – ihr Icon ist am zuverlässigsten).
+    // .url = Spiele von Steam/Epic; auf dem Desktop liegen oft genau die Spiel-Verknüpfungen.
+    let folders = [(&FOLDERID_Programs, 6), (&FOLDERID_CommonPrograms, 6), (&FOLDERID_Desktop, 0), (&FOLDERID_PublicDesktop, 0)];
+    for (id, depth) in folders {
         if let Some(dir) = known_folder(id) {
-            walk(&dir, 6, &mut |path| {
+            walk(&dir, depth, &mut |path| {
                 let name = stem(path);
-                if has_ext(path, "lnk") && is_listed_app(&name) {
+                if is_shortcut(path) && is_listed_app(&name) {
                     found.push(SearchEntry { name, path: path.to_string_lossy().into(), kind: "app", folder: None });
                 }
                 found.len() < MAX_FILES
             });
         }
     }
+    // Store-Apps und alles andere, was das Windows-Startmenü unter „Alle Apps“ zeigt.
+    found.extend(
+        crate::apps_folder::cached()
+            .into_iter()
+            .filter(|(name, _)| is_listed_app(name))
+            .map(|(name, path)| SearchEntry { name, path, kind: "app", folder: None }),
+    );
     dedupe(found)
+}
+
+fn is_shortcut(path: &Path) -> bool {
+    has_ext(path, "lnk") || has_ext(path, "url")
 }
 
 fn files() -> Vec<SearchEntry> {
@@ -74,7 +89,7 @@ fn files() -> Vec<SearchEntry> {
     for id in [&FOLDERID_Desktop, &FOLDERID_Documents, &FOLDERID_Downloads] {
         if let Some(dir) = known_folder(id) {
             walk(&dir, MAX_DEPTH, &mut |path| {
-                if !has_ext(path, "lnk") && !has_ext(path, "ini") {
+                if !is_shortcut(path) && !has_ext(path, "ini") {
                     push(path, &mut found);
                 }
                 found.len() < MAX_FILES
