@@ -34,6 +34,11 @@ describe("neckPaths", () => {
     const y = Number(neckPaths(pill, 0.2).fill.match(/-?[\d.]+/g)![1]);
     expect(y).toBeLessThan(100); // über der tiefsten Stelle, weil die Ecken rund sind
   });
+  it("verlässt die runde Ecke nach unten, nicht seitlich in die Form", () => {
+    const pill = { cx: 200, top: 100, bottom: 130, width: 40, radius: 20 };
+    const n = neckPaths(pill, 0.2).fill.match(/-?[\d.]+/g)!.map(Number);
+    expect(n[3]).toBeGreaterThan(n[1]); // erster Kontrollpunkt liegt tiefer als der Startpunkt
+  });
   it("Fortschritt aus der Animation", () => {
     expect(detachIn(0)).toBe(0);
     expect(detachIn(BREAK_TIME)).toBe(BREAK_AT);

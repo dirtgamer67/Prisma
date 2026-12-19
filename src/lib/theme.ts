@@ -83,10 +83,13 @@ export function themeVars(theme: Theme): Record<string, string> {
   const rgb = rgbOf(theme.tint);
   const blurOn = theme.blur > 0.004; // wie `blur_alpha` in theme.rs
   const scene = theme.scene && !theme.reduceTransparency;
+  // Dock und Panels in genau derselben Farbe – sonst passt die Blasen-Animation (Panel wächst
+  // aus dem Balken) nicht zusammen. „Farbe deckt“ und „Normal/Klar“ stellen beides gemeinsam ein.
+  const panelBg = `rgba(${rgb}, ${surfaceAlpha(theme, theme.panels && blurOn)})`;
   return {
     "--bar-radius": `${RADIUS[theme.corners] ?? RADIUS.round}px`,
     "--panel-radius": `${PANEL_RADIUS[theme.corners] ?? PANEL_RADIUS.round}px`,
-    "--panel-bg": `rgba(${rgb}, ${surfaceAlpha(theme, theme.panels && blurOn)})`,
+    "--panel-bg": panelBg,
     "--window-bg": `rgba(${rgb}, ${surfaceAlpha(theme, theme.windows && blurOn)})`,
     // Musik-Modus: immer „Klar“ (Glas über Video, Apples Regel), Unschärfe per CSS in der Seite.
     "--scene-bg": `rgba(${rgb}, ${scene ? round3(0.2 + theme.strength * 0.4) : 0.55})`,
@@ -95,7 +98,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--scene-glass": scene ? "1" : "0",
     "--glass-edge": `rgba(255, 255, 255, ${round3(sheen * 0.44)})`,
     "--glass-sheen": `linear-gradient(180deg, rgba(255, 255, 255, ${round3(sheenTop(sheen))}), rgba(255, 255, 255, ${round3(sheen * 0.04)}))`,
-    "--glass-tint": `rgba(${rgbOf(theme.tint)}, ${round3(theme.strength)})`,
+    "--glass-tint": panelBg,
   };
 }
 

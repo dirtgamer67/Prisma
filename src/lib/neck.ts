@@ -67,12 +67,19 @@ export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
     const a = aMin + (topEnd * 0.64 - aMin) * (1 - q * q * q) ** 0.8;
     const ym = g.top + h * (0.5 + 0.12 * q); // Taille rutscht zum Balken hin
     const yt = formY(topEnd);
+    // Der Hals verlässt die Form entlang ihres Randes (Tangente an der runden Ecke) – so schneidet
+    // er nicht seitlich in die Form hinein und beide wirken wie ein Stück.
+    const into = topEnd - (half - rr);
+    const [tx, ty] = into > 0 && rr > 0 ? [Math.sqrt(Math.max(0, rr * rr - into * into)) / rr, into / rr] : [1, 0];
+    const reach = Math.max(2, (topEnd - a) * 0.45);
+    const c1x = (sgn: number) => x(sgn * (topEnd - tx * reach));
+    const c1y = r(yt + ty * reach);
     const side = (sgn: number) =>
-      `C ${x(sgn * (a + (topEnd - a) * 0.3))} ${r(yt)} ${x(sgn * a)} ${r(ym - (ym - yt) * 0.55)} ${x(sgn * a)} ${r(ym)}` +
+      `C ${c1x(sgn)} ${c1y} ${x(sgn * a)} ${r(ym - (ym - yt) * 0.55)} ${x(sgn * a)} ${r(ym)}` +
       ` C ${x(sgn * a)} ${r(ym + (barY - ym) * 0.55)} ${x(sgn * (a + (botEnd - a) * 0.3))} ${r(barY)} ${x(sgn * botEnd)} ${r(barY)}`;
     const sideUp = (sgn: number) =>
       `C ${x(sgn * (a + (botEnd - a) * 0.3))} ${r(barY)} ${x(sgn * a)} ${r(ym + (barY - ym) * 0.55)} ${x(sgn * a)} ${r(ym)}` +
-      ` C ${x(sgn * a)} ${r(ym - (ym - yt) * 0.55)} ${x(sgn * (a + (topEnd - a) * 0.3))} ${r(yt)} ${x(sgn * topEnd)} ${r(yt)}`;
+      ` C ${x(sgn * a)} ${r(ym - (ym - yt) * 0.55)} ${c1x(sgn)} ${c1y} ${x(sgn * topEnd)} ${r(yt)}`;
     const fill = `M ${x(-topEnd)} ${r(yt)} ${side(-1)} L ${x(botEnd)} ${r(barY)} ${sideUp(1)}${formEdge(topEnd)} Z`;
     const edges = `M ${x(-topEnd)} ${r(yt)} ${side(-1)} M ${x(topEnd)} ${r(yt)} ${side(1)}`;
     return { fill, edges };

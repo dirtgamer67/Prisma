@@ -7,7 +7,7 @@ describe("themeVars", () => {
       "--bar-radius": "8px",
       "--glass-edge": "rgba(255, 255, 255, 0.22)",
       "--glass-sheen": "linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02))",
-      "--glass-tint": "rgba(24, 24, 32, 0.35)",
+      "--glass-tint": "rgba(24, 24, 32, 0.69)",
     });
   });
 
@@ -16,8 +16,8 @@ describe("themeVars", () => {
     expect(themeVars({ ...DEFAULT_THEME, sheen: 5 })["--glass-edge"]).toBe("rgba(255, 255, 255, 0.44)");
     expect(themeVars({ ...DEFAULT_THEME, sheen: 1 })["--glass-sheen"]).toContain("0.45");
     expect(themeVars({ ...DEFAULT_THEME, sheen: 0 })["--glass-edge"]).toBe("rgba(255, 255, 255, 0)");
-    expect(themeVars({ ...DEFAULT_THEME, strength: 1, tint: "#ff0000" })["--glass-tint"]).toBe("rgba(255, 0, 0, 1)");
-    expect(themeVars({ ...DEFAULT_THEME, tint: "kaputt" })["--glass-tint"]).toBe("rgba(24, 24, 32, 0.35)");
+    expect(themeVars({ ...DEFAULT_THEME, strength: 1, tint: "#ff0000" })["--glass-tint"]).toBe("rgba(255, 0, 0, 0.95)");
+    expect(themeVars({ ...DEFAULT_THEME, tint: "kaputt" })["--glass-tint"]).toBe("rgba(24, 24, 32, 0.69)");
   });
 });
 

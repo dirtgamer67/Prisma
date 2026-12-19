@@ -9,7 +9,7 @@
   --glass-edge: rgba(255, 255, 255, 0.22);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02));
   /* Tönung des Balkens (liegt über dem Acrylic, bleibt auch ohne Unschärfe), siehe theme.ts */
-  --glass-tint: rgba(24, 24, 32, 0.35);
+  --glass-tint: rgba(24, 24, 32, 0.69); /* = --panel-bg (theme.ts) */
 
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
