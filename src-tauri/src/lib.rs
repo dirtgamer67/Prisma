@@ -20,6 +20,7 @@ mod hyperglass;
 pub mod guard;
 mod icons;
 mod logging;
+mod neck_glass;
 mod bluetooth;
 mod network;
 mod outside_click;

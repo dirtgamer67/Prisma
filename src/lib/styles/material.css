@@ -16,8 +16,33 @@
 }
 /* Nur während des Morphs (Klasse setzt bubble.ts/glassShape.ts); filter statt opacity, damit
    eigene Deckkraft-Regeln der Inhalte erhalten bleiben (beide multiplizieren sich). */
-.morphing > * {
+.morphing > :not(.morph-body) {
   filter: opacity(var(--content-o, 1));
+}
+/* Während des Morphs trägt nicht das Panel selbst das Glas, sondern ein Körper genau in der
+   sichtbaren Form (bubble.ts setzt Lage und Ecken) – so liegt die Lichtkante rundum an der Blase
+   (am Panel-Rand wäre sie vom clip-path abgeschnitten, nur unten sichtbar geblieben). */
+.lg.morphing {
+  background: transparent;
+  box-shadow: none;
+}
+:root.liquid .lg.morphing::after {
+  display: none;
+}
+.morph-body {
+  position: absolute;
+  z-index: -2; /* unter dem Lichtfleck (::before) und dem Inhalt */
+  pointer-events: none;
+  background: var(--lg-bg, var(--panel-bg));
+}
+.morph-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--lg-rim);
+  /* Lücke, wo der Hals ansetzt (PanelNeck.svelte) */
+  -webkit-mask-image: var(--neck-mask, none);
+  mask-image: var(--neck-mask, none);
 }
 
 :root {
@@ -69,6 +94,7 @@
 /* Spiegelnde Glaskante als eigener Ring (Maske lässt nur den Rand stehen): hell oben links und
    unten rechts, dazwischen fast unsichtbar – unten bricht sich das Licht in Regenbogenfarben. */
 :root.liquid .lg::after,
+:root.liquid .morph-rim::after,
 :root.liquid .glass-rim {
   content: "";
   position: absolute;

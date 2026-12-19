@@ -95,7 +95,15 @@ pub fn forget(label: &str) {
 /// `panels`: offene Panels über dem Balken (Fenster-Vorschau, Songtext), die klickbar sein müssen.
 /// `glass`: Panels, wie sie gerade zu sehen sind (Blasen-Animation) – das Glas folgt ihnen, die
 /// klickbare Fläche bleibt in voller Größe. `None` = Glas genau hinter `panels`.
-pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expanded: bool, panels: Vec<BarRect>, glass: Option<Vec<BarRect>>) -> Result<(), String> {
+pub fn update_layout(
+    app: &AppHandle,
+    dock: &WebviewWindow,
+    bar: BarRect,
+    expanded: bool,
+    panels: Vec<BarRect>,
+    glass: Option<Vec<BarRect>>,
+    neck: Option<crate::neck_glass::NeckScene>,
+) -> Result<(), String> {
     let label = dock.label().to_string();
     if let Ok(mut last) = LAST_LAYOUT.lock() {
         last.insert(label.clone(), (bar, expanded, panels.clone()));
@@ -152,7 +160,9 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
     if hidden {
         crate::hyperglass::hide(glass_hwnd);
     } else {
-        crate::hyperglass::set_bar(glass_hwnd, dock_hwnd, w, h, scale);
+        // Mit Hals zeichnet auch das Balken-Glas die verschmolzene Form (Fenster liegt bei x, y).
+        let bar_neck = neck.as_ref().map(|n| crate::neck_glass::to_px(n, scale, (x, y)));
+        crate::hyperglass::set_bar(glass_hwnd, dock_hwnd, w, h, scale, bar_neck);
     }
     // Echtes Glas hinter den offenen Panels (Kontrollzentrum, Mini-Player, Menüs, Vorschau).
     let to_px = |p: &BarRect| (px(p.x), px(p.y), px(p.x + p.width), px(p.y + p.height));
@@ -161,7 +171,8 @@ pub fn update_layout(app: &AppHandle, dock: &WebviewWindow, bar: BarRect, expand
         None => panel_rects.iter().flatten().copied().collect(),
     };
     let size = (size.width as i32, size.height as i32);
-    if let Err(err) = crate::panel_glass::update(app, dock.label(), dock_hwnd, (pos.x, pos.y), size, &rects, scale, hidden) {
+    let panel_neck = neck.as_ref().map(|n| crate::neck_glass::to_px(n, scale, (0, 0)));
+    if let Err(err) = crate::panel_glass::update(app, dock.label(), dock_hwnd, (pos.x, pos.y), size, &rects, panel_neck, scale, hidden) {
         log::error!("{err}");
     }
     Ok(())
@@ -184,7 +195,7 @@ pub fn set_visible(app: &AppHandle, label: &str, visible: bool) -> Result<(), St
     }
     let last = LAST_LAYOUT.lock().map_err(|_| "Layout gesperrt".to_string())?.get(label).cloned();
     match last {
-        Some((bar, expanded, panels)) => update_layout(app, &dock, bar, expanded, panels, None),
+        Some((bar, expanded, panels)) => update_layout(app, &dock, bar, expanded, panels, None, None),
         None => Ok(()), // Oberfläche hat noch kein Layout gemeldet
     }
 }

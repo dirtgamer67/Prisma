@@ -43,7 +43,10 @@ pub fn paint_window(raw: isize, wanted: &Wanted, back: &Backdrop, surfaces: &mut
         Some(entry) if entry.0.width == width && entry.0.height == height => entry,
         _ => (layered::Surface::new(width, height)?, None),
     };
-    let area = render::bounds(&wanted.rects, width, height);
+    // Mit Hals: auch dessen Bereich (samt Stück Balken) gehört zur Form.
+    let mut rects = wanted.rects.clone();
+    rects.extend(wanted.neck.as_ref().map(super::merge::bounds));
+    let area = render::bounds(&rects, width, height);
     let dirty = match (area, last) {
         (Some(a), Some(b)) => Some((a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))),
         (one, other) => one.or(other),
@@ -51,7 +54,7 @@ pub fn paint_window(raw: isize, wanted: &Wanted, back: &Backdrop, surfaces: &mut
     if let Some(dirty) = dirty {
         let scale = if dpi > 0 { dpi as f32 / 96.0 } else { 1.0 };
         let look = Look { band: 34.0 * scale, strength: 1.15, saturation: 1.4, chroma: 0.2 };
-        let target = Target { origin: (rect.left, rect.top), width, height, rects: &wanted.rects, radius: wanted.radius };
+        let target = Target { origin: (rect.left, rect.top), width, height, rects: &wanted.rects, radius: wanted.radius, neck: wanted.neck.as_ref() };
         render::paint(back, &target, &look, surface.pixels(), dirty);
         surface.present(hwnd, dirty)?;
     }

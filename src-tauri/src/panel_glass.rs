@@ -34,6 +34,8 @@ struct Shape {
     /// Eckenradius in physischen Pixeln.
     radius: i32,
     rects: Vec<PxRect>,
+    /// Hals zum Balken (nur echtes Glas, nur während der Blasen-Animation) und seine Fläche.
+    neck: Option<(crate::hyperglass::merge::Neck, PxRect)>,
 }
 
 /// "main" → "pglass", "dock-3" → "pglass-3"
@@ -72,17 +74,33 @@ pub fn destroy(app: &AppHandle, dock: &str) {
 /// Nach jeder Layout-Meldung eines Docks: Glas hinter die offenen Panels legen oder verstecken.
 /// `origin`/`size`: Dock-Fenster auf dem Bildschirm; `rects`: Panels in Fenster-Pixeln.
 #[allow(clippy::too_many_arguments)]
-pub fn update(app: &AppHandle, dock: &str, dock_hwnd: HWND, origin: (i32, i32), size: (i32, i32), rects: &[PxRect], scale: f64, hidden: bool) -> Result<(), String> {
+/// `neck`: Hals zum Balken in Fenster-Pixeln – nur das echte Glas zeichnet ihn (Acrylic kennt nur
+/// die Fensterregion, ein Rechteck dort sähe man).
+pub fn update(
+    app: &AppHandle,
+    dock: &str,
+    dock_hwnd: HWND,
+    origin: (i32, i32),
+    size: (i32, i32),
+    rects: &[PxRect],
+    neck: Option<crate::hyperglass::merge::Neck>,
+    scale: f64,
+    hidden: bool,
+) -> Result<(), String> {
     let label = label_for(dock);
+    let window = app.get_window(&label).ok_or_else(|| format!("Panel-Glas {label} fehlt"))?;
+    let hwnd = HWND(window.hwnd().map_err(|e| format!("Panel-Glas-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
     let radius = (f64::from(f32::from_bits(RADIUS.load(Ordering::Relaxed))) * scale).round() as i32;
-    let wanted = wanted_shape(ENABLED.load(Ordering::Relaxed) && !hidden, origin, size, radius, rects);
+    let neck = neck.filter(|_| crate::hyperglass::is_real(hwnd)).and_then(|n| crate::neck_glass::panel_area(&n).map(|area| (n, area)));
+    let mut wanted = wanted_shape(ENABLED.load(Ordering::Relaxed) && !hidden, origin, size, radius, rects);
+    if let Some(shape) = wanted.as_mut() {
+        shape.neck = neck;
+    }
 
     let mut shapes = SHAPES.lock().map_err(|_| "Panel-Glas gesperrt".to_string())?;
     if shapes.get(&label) == wanted.as_ref() {
         return Ok(()); // nichts geändert (auch: weiterhin versteckt)
     }
-    let window = app.get_window(&label).ok_or_else(|| format!("Panel-Glas {label} fehlt"))?;
-    let hwnd = HWND(window.hwnd().map_err(|e| format!("Panel-Glas-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
     match wanted {
         None => {
             // SAFETY: eigenes Fenster; der Rückgabewert sagt nur, ob es vorher sichtbar war.
@@ -99,7 +117,7 @@ pub fn update(app: &AppHandle, dock: &str, dock_hwnd: HWND, origin: (i32, i32), 
                 SetWindowPos(hwnd, Some(dock_hwnd), shape.origin.0, shape.origin.1, shape.size.0, shape.size.1, SWP_NOACTIVATE | SWP_SHOWWINDOW)
                     .map_err(|e| format!("Panel-Glas positionieren: {e}"))?;
             }
-            crate::hyperglass::set_shape(hwnd, dock_hwnd, &shape.rects, shape.radius as f32);
+            crate::hyperglass::set_shape_with_neck(hwnd, dock_hwnd, &shape.rects, shape.radius as f32, shape.neck.map(|(n, _)| n));
             shapes.insert(label, shape);
         }
     }
@@ -109,7 +127,7 @@ pub fn update(app: &AppHandle, dock: &str, dock_hwnd: HWND, origin: (i32, i32), 
 /// Welche Form das Glas haben soll; `None` = verstecken (aus, Spielmodus oder kein Panel offen).
 fn wanted_shape(visible: bool, origin: (i32, i32), size: (i32, i32), radius: i32, rects: &[PxRect]) -> Option<Shape> {
     let rects: Vec<PxRect> = rects.iter().copied().filter(|(l, t, r, b)| r > l && b > t).collect();
-    (visible && !rects.is_empty()).then(|| Shape { origin, size, radius: radius.max(0), rects })
+    (visible && !rects.is_empty()).then(|| Shape { origin, size, radius: radius.max(0), rects, neck: None })
 }
 
 /// Vereinigung abgerundeter Rechtecke. Gehört danach dem Fenster (SetWindowRgn).
@@ -121,6 +139,13 @@ fn region(shape: &Shape) -> HRGN {
         for &(l, t, r, b) in &shape.rects {
             // CreateRoundRectRgn schließt rechts/unten aus – deshalb +1.
             let part = if diameter > 0 { CreateRoundRectRgn(l, t, r + 1, b + 1, diameter, diameter) } else { CreateRectRgn(l, t, r, b) };
+            CombineRgn(Some(total), Some(total), Some(part), RGN_OR);
+            let _ = DeleteObject(part.into());
+        }
+        // Der Hals: ein schlichtes Rechteck genügt – das echte Glas macht außerhalb der Form
+        // jeden Bildpunkt durchsichtig.
+        if let Some((_, (l, t, r, b))) = shape.neck {
+            let part = CreateRectRgn(l, t, r, b);
             CombineRgn(Some(total), Some(total), Some(part), RGN_OR);
             let _ = DeleteObject(part.into());
         }

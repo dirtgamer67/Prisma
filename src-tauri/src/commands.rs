@@ -92,8 +92,18 @@ pub fn unpin_app(path: String, state: State<'_, AppState>) -> Result<Vec<PinnedA
 
 #[tauri::command]
 /// `glass`: nur während einer Panel-Animation – wo das Glas gerade sein soll (sonst = `panels`).
-pub fn set_dock_layout(app: AppHandle, window: WebviewWindow, bar: BarRect, expanded: bool, panels: Vec<BarRect>, glass: Option<Vec<BarRect>>) -> Result<(), String> {
-    logged(dock_window::update_layout(&app, &window, bar, expanded, panels, glass))
+/// `neck`: Hals zwischen Panel und Balken in diesem Bild (nur während der Blasen-Animation).
+#[allow(clippy::too_many_arguments)]
+pub fn set_dock_layout(
+    app: AppHandle,
+    window: WebviewWindow,
+    bar: BarRect,
+    expanded: bool,
+    panels: Vec<BarRect>,
+    glass: Option<Vec<BarRect>>,
+    neck: Option<crate::neck_glass::NeckScene>,
+) -> Result<(), String> {
+    logged(dock_window::update_layout(&app, &window, bar, expanded, panels, glass, neck))
 }
 
 /// Titel und Größen der Fenster für die Vorschau.

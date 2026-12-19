@@ -7,6 +7,8 @@
     scale: number;
     shift: number;
     launching: boolean;
+    /** Ein Panel über dem Balken ist offen: Namensschild nicht zeigen (läge sonst darüber). */
+    quiet?: boolean;
     element?: HTMLButtonElement;
     onactivate: () => void;
     onmenu: (event: MouseEvent) => void;
@@ -14,7 +16,7 @@
     onhover: (inside: boolean) => void;
   }
 
-  let { item, icon, scale, shift, launching, element = $bindable(), onactivate, onmenu, onhover }: Props = $props();
+  let { item, icon, scale, shift, launching, quiet = false, element = $bindable(), onactivate, onmenu, onhover }: Props = $props();
 </script>
 
 <button
@@ -23,6 +25,7 @@
   class:running={item.running}
   class:active={item.active}
   class:launching
+  class:quiet
   aria-label={item.name}
   onclick={onactivate}
   onpointerenter={() => onhover(true)}
@@ -97,7 +100,7 @@
     pointer-events: none;
     transition: opacity 120ms ease;
   }
-  .dock-icon:hover .label {
+  .dock-icon:not(.quiet):hover .label {
     opacity: 1;
   }
   .dock-icon:active .visual img {

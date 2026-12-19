@@ -111,7 +111,10 @@
     background: rgba(255, 255, 255, 0.12);
   }
   .danger {
-    color: #ff8a8a;
+    /* Kräftiger mit leichtem Schatten: auf hellem Glas war das Blassrot kaum lesbar. */
+    color: #ff5c5c;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   }
   .danger:hover {
     background: rgba(255, 90, 90, 0.18);

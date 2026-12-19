@@ -37,6 +37,8 @@ pub struct Target<'a> {
     pub height: usize,
     pub rects: &'a [PxRect],
     pub radius: f32,
+    /// Hals zum Dock-Balken (nur beim Panel-Glas während der Blasen-Animation).
+    pub neck: Option<&'a super::merge::Neck>,
 }
 
 impl Backdrop {
@@ -139,7 +141,11 @@ pub fn paint(back: &Backdrop, target: &Target, look: &Look, out: &mut [u8], area
             let i = (y * target.width + x) * 4;
             let Some(px) = out.get_mut(i..i + 4) else { return };
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-            let (d, nx, ny) = distance(target.rects, target.radius, fx, fy);
+            let mut field = distance(target.rects, target.radius, fx, fy);
+            if let Some(neck) = target.neck {
+                field = super::merge::combine(field, neck, fx, fy);
+            }
+            let (d, nx, ny) = field;
             let alpha = (0.5 - d).clamp(0.0, 1.0);
             if alpha <= 0.0 {
                 px.copy_from_slice(&[0, 0, 0, 0]);
@@ -205,7 +211,7 @@ mod tests {
         let back = split();
         // Glas rechts neben der Grenze (x 104..180): sein linker Rand sieht nach links ins Rot.
         let rects = [(0, 0, 76, 60)];
-        let target = Target { origin: (104, 20), width: 76, height: 60, rects: &rects, radius: 8.0 };
+        let target = Target { origin: (104, 20), width: 76, height: 60, rects: &rects, radius: 8.0, neck: None };
         let look = Look { band: 20.0, strength: 0.6, saturation: 1.0, chroma: 0.12 };
         let mut out = vec![0u8; 76 * 60 * 4];
         paint(&back, &target, &look, &mut out, (0, 0, 76, 60));
@@ -219,7 +225,7 @@ mod tests {
     fn ausserhalb_durchsichtig() {
         let back = split();
         let rects = [(10, 10, 30, 30)];
-        let target = Target { origin: (0, 0), width: 40, height: 40, rects: &rects, radius: 4.0 };
+        let target = Target { origin: (0, 0), width: 40, height: 40, rects: &rects, radius: 4.0, neck: None };
         let mut out = vec![9u8; 40 * 40 * 4];
         paint(&back, &target, &Look { band: 8.0, strength: 0.5, saturation: 1.2, chroma: 0.12 }, &mut out, (0, 0, 40, 40));
         assert_eq!(&out[0..4], &[0, 0, 0, 0]);

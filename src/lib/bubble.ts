@@ -3,7 +3,7 @@
 // blendet der Inhalt ein; beim Schließen umgekehrt (Rechnung: morph.ts). Nur clip-path und eine
 // CSS-Variable – der Inhalt wird nie verzerrt. Das echte Glas dahinter folgt (glassFollow.ts).
 
-import { morphAnchor, morphClip, morphIn, morphOut, trackMorph, type MorphSize } from "./morph";
+import { morphAnchor, morphClip, morphIn, morphOut, trackMorph, type MorphBox, type MorphSize } from "./morph";
 
 /** Gedämpfte Feder 0 → 1 (schwingt einmal kurz über 1 hinaus). */
 export function spring(t: number, damping: number, frequency: number): number {
@@ -58,7 +58,9 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
           node.style.removeProperty("scale");
           node.style.removeProperty("translate");
           node.style.removeProperty("--content-o");
+          node.style.removeProperty("--neck-mask");
           node.classList.remove("morphing");
+          node.querySelector(":scope > .morph-body")?.remove();
           return;
         }
         // Panels können während des Öffnens noch wachsen (Kontrollzentrum lädt die App-Liste
@@ -73,9 +75,29 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
         node.style.translate = b.lift > 0.05 ? `0 ${(-b.lift).toFixed(2)}px` : "";
         node.style.scale = b.scaleX === 1 && b.scaleY === 1 ? "" : `${b.scaleX.toFixed(4)} ${b.scaleY.toFixed(4)}`;
         node.style.setProperty("--content-o", String(Math.round(b.content * 1000) / 1000));
+        placeBody(node, size, b);
       },
     };
   };
+}
+
+/** Glas-Körper genau in der sichtbaren Form (Klassen in material.css): trägt Tönung und
+ *  Lichtkante, solange das Panel selbst vom clip-path beschnitten ist. */
+function placeBody(node: HTMLElement, size: MorphSize, b: MorphBox) {
+  let body = node.querySelector<HTMLElement>(":scope > .morph-body");
+  if (!body) {
+    body = document.createElement("span");
+    body.className = "morph-body";
+    body.setAttribute("aria-hidden", "true");
+    body.innerHTML = '<span class="morph-rim"></span>';
+    node.prepend(body);
+  }
+  const r = (v: number) => `${Math.round(v * 10) / 10}px`;
+  body.style.left = r(b.left);
+  body.style.top = r(b.top);
+  body.style.width = r(Math.max(0, size.width - b.left - b.right));
+  body.style.height = r(Math.max(0, size.height - b.top - b.bottom));
+  body.style.borderRadius = r(b.radius);
 }
 
 /** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */

@@ -9,6 +9,7 @@
 
 mod capture;
 mod layered;
+pub mod merge;
 mod paint;
 mod render;
 mod screens;
@@ -73,6 +74,7 @@ struct Shared {
 pub(super) struct Wanted {
     pub(super) rects: Vec<PxRect>,
     pub(super) radius: f32,
+    pub(super) neck: Option<merge::Neck>,
 }
 
 /// Beim Start: Aufnahmen aller Bildschirme und Zeichen-Thread starten. Klappt das nicht
@@ -136,7 +138,7 @@ pub fn prepare(hwnd: HWND) {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & !(WS_EX_NOREDIRECTIONBITMAP.0 as isize);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style & !(WS_EX_LAYERED.0 as isize));
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
-        if let Err(err) = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) {
+        if std::env::var_os("PRISMA_DEBUG_CAPTURE").is_none() && let Err(err) = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) {
             log::error!("Glas aus der Aufnahme nehmen: {err}");
         }
     }
@@ -163,6 +165,11 @@ pub fn configure(theme: &Theme) {
 /// `content`: das Prisma-Fenster vor dem Glas (Dock, Suche, Startmenü). Es wird ebenfalls aus
 /// der Aufnahme genommen – sonst stünden seine Icons verschwommen im eigenen Glas.
 pub fn set_shape(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32) {
+    set_shape_with_neck(hwnd, content, rects, radius, None);
+}
+
+/// Wie `set_shape`, dazu der Hals zum Dock-Balken (Panel-Glas während der Blasen-Animation).
+pub fn set_shape_with_neck(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32, neck: Option<merge::Neck>) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
     }
@@ -172,13 +179,13 @@ pub fn set_shape(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32) {
         if !shared.prepared.contains(&win32::to_raw(hwnd)) {
             return; // Acrylic-Glas (echtes Glas aus oder Fenster noch nicht vorbereitet)
         }
-        if shared.excluded.insert(win32::to_raw(content)) {
+        if shared.excluded.insert(win32::to_raw(content)) && std::env::var_os("PRISMA_DEBUG_CAPTURE").is_none() {
             // SAFETY: eigenes Fenster; ändert nur, ob es in Bildschirmaufnahmen erscheint.
             if let Err(err) = unsafe { SetWindowDisplayAffinity(content, WDA_EXCLUDEFROMCAPTURE) } {
                 log::error!("Prisma-Fenster aus der Aufnahme nehmen: {err}");
             }
         }
-        shared.windows.insert(win32::to_raw(hwnd), Wanted { rects: rects.to_vec(), radius });
+        shared.windows.insert(win32::to_raw(hwnd), Wanted { rects: rects.to_vec(), radius, neck });
         shared.reshaped.insert(win32::to_raw(hwnd));
         shared.last_shape = Some(std::time::Instant::now());
         shared.dirty = true;
@@ -187,9 +194,15 @@ pub fn set_shape(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32) {
 }
 
 /// Glas unter dem Dock-Balken: ganzes Fenster, Ecken wie der Balken.
-pub fn set_bar(hwnd: HWND, dock: HWND, width: i32, height: i32, scale: f64) {
+/// `neck`: Hals zum Panel in Fenster-Pixeln dieses Glases (nur während der Blasen-Animation).
+pub fn set_bar(hwnd: HWND, dock: HWND, width: i32, height: i32, scale: f64, neck: Option<merge::Neck>) {
     let radius = f32::from_bits(BAR_RADIUS.load(Ordering::Relaxed)) * scale as f32;
-    set_shape(hwnd, dock, &[(0, 0, width, height)], radius);
+    set_shape_with_neck(hwnd, dock, &[(0, 0, width, height)], radius, neck);
+}
+
+/// Zeichnet Prisma dieses Glas-Fenster selbst (sonst Acrylic)?
+pub fn is_real(hwnd: HWND) -> bool {
+    ACTIVE.load(Ordering::Relaxed) && SHARED.0.lock().map(|shared| shared.prepared.contains(&win32::to_raw(hwnd))).unwrap_or(false)
 }
 
 /// Glas-Fenster versteckt: nicht mehr zeichnen.

@@ -1,52 +1,92 @@
 <script lang="ts">
-  // Zeichnet beim Öffnen/Schließen eines Panels den flüssigen Hals zwischen Balken und Panel
-  // (Geometrie: neck.ts). Läuft nur während der Blasen-Animation per requestAnimationFrame,
-  // setzt die Pfade direkt am SVG (kein Svelte-Zustand pro Bild).
+  // Zeichnet beim Öffnen/Schließen eines Panels den flüssigen Hals zwischen Balken und Panel.
+  // Panel, Hals und Balken sind dabei EINE Form (glassMerge.ts, Ablauf: neckFlow.ts): hier wird
+  // nur der Hals selbst gezeichnet; wo er ansetzt, blenden Panel und Balken ihre Lichtkante aus
+  // (CSS-Variable --neck-mask), seine eigene Lichtkante führt sie weiter. Läuft nur während der
+  // Blasen-Animation per requestAnimationFrame und setzt die Pfade direkt am SVG.
   import { bubblesOff, BUBBLE_IN_MS, BUBBLE_OUT_MS } from "../bubble";
   import type { DockPanels } from "../dockPanels.svelte";
   import { wobbleBar } from "../dockJelly";
   import { clippedShape } from "../morph";
-  import { BREAK_AT, detachIn, detachOut, neckPaths } from "../neck";
+  import { neckOutline, type RoundBox } from "../glassMerge";
+  import { neckState } from "../neckFlow";
+  import { setNeckScene } from "../neckScene";
 
   let { panels }: { panels: DockPanels } = $props();
 
   let fillPath: SVGPathElement;
-  let shinePath: SVGPathElement;
-  let edgePath: SVGPathElement;
+  let rimPath: SVGPathElement;
   let run = 0;
   let shown: HTMLElement | undefined;
+
+  /** Lücke in der Lichtkante: weiche Ellipse über dem Fuß des Halses (x in px des Elements). */
+  //  `reach` = wie weit der Hals herausragt: kleine Nasen öffnen die Kante nur ein wenig.
+  function footMask(from: number, to: number, atBottom: boolean, reach: number): string {
+    const rx = Math.max(4, (to - from) / 2 + 7);
+    const at = `${((from + to) / 2).toFixed(1)}px ${atBottom ? "100%" : "0%"}`;
+    const keep = (1 - Math.min(1, reach / 8)).toFixed(3);
+    return `radial-gradient(${rx.toFixed(1)}px 10px at ${at}, rgb(0 0 0 / ${keep}) 45%, #000 100%)`;
+  }
+
+  function setMask(el: Element | null, foot: [number, number] | null, atBottom: boolean, reach = 0) {
+    if (!(el instanceof HTMLElement)) return;
+    if (!foot || reach < 0.5) {
+      el.style.removeProperty("--neck-mask");
+      return;
+    }
+    // Die Maske wirkt am Rand-Element (beim Panel der Glas-Körper aus bubble.ts) – daran messen.
+    const target = el.querySelector<HTMLElement>(":scope > .morph-body > .morph-rim") ?? el;
+    const r = target.getBoundingClientRect();
+    const k = target.offsetWidth > 0 ? r.width / target.offsetWidth : 1; // Gelee-scale des Panels
+    el.style.setProperty("--neck-mask", footMask((foot[0] - r.left) / k, (foot[1] - r.left) / k, atBottom, reach));
+  }
 
   function animate(getEl: () => HTMLElement | undefined, leave: boolean) {
     const id = ++run;
     const duration = leave ? BUBBLE_OUT_MS : BUBBLE_IN_MS;
     const start = performance.now();
+    let wasConnected = false;
     let wobbled = false;
-    const frame = (now: number) => {
+    let lastPanel: HTMLElement | undefined;
+    const clear = () => {
+      fillPath.setAttribute("d", "");
+      rimPath.setAttribute("d", "");
+      setNeckScene(null);
+      setMask(document.querySelector(".bar"), null, false);
+      if (lastPanel) setMask(lastPanel, null, true);
+    };
+    const frame = () => {
       if (id !== run) return;
-      const t = Math.min(1, (now - start) / duration);
+      const t = Math.min(1, (performance.now() - start) / duration);
       const el = getEl();
       const bar = document.querySelector(".bar");
-      let paths = { fill: "", edges: "" };
-      if (el?.isConnected && bar instanceof HTMLElement) {
-        const p = clippedShape(el);
-        const b = bar.getBoundingClientRect();
-        if (p.width > 0 && b.width > 0) {
-          // unter der Mitte der Form (die über dem angeklickten Knopf beginnt)
-          const cx = Math.min(b.right - 20, Math.max(b.left + 20, p.x + p.width / 2));
-          const geometry = { cx, top: p.y + p.height, bottom: b.top, width: p.width, radius: p.radius };
-          const progress = leave ? detachOut(t) : detachIn(t);
-          paths = neckPaths(geometry, progress);
-          // Das Dock wackelt mit: wenn der Tropfen abreißt bzw. am Ende eingesogen wird.
-          if (!wobbled && (leave ? t >= 0.97 : progress >= BREAK_AT)) {
-            wobbled = true;
-            wobbleBar(bar, cx - b.left);
-          }
-        }
+      if (!el?.isConnected || !(bar instanceof HTMLElement)) {
+        clear();
+        return;
       }
-      fillPath.setAttribute("d", paths.fill);
-      shinePath.setAttribute("d", paths.fill);
-      edgePath.setAttribute("d", paths.edges);
+      lastPanel = el;
+      const p = clippedShape(el);
+      const b = bar.getBoundingClientRect();
+      const barBox: RoundBox = { x: b.left, y: b.top, width: b.width, height: b.height, radius: parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0 };
+      const state = neckState({ x: p.x, y: p.y, width: p.width, height: p.height, radius: p.radius }, barBox, t, leave);
+      if (!state) {
+        clear();
+      } else {
+        const outline = neckOutline(state.scene);
+        fillPath.setAttribute("d", outline.fill);
+        rimPath.setAttribute("d", outline.rim);
+        setNeckScene(state.scene);
+        setMask(bar, outline.barFoot, false, outline.barReach);
+        setMask(el, outline.panelFoot, true, outline.panelReach);
+        // Das Dock wackelt mit: wenn der Hals reißt bzw. am Ende eingesogen wird.
+        if (!wobbled && (leave ? t >= 0.97 : wasConnected && !state.connected)) {
+          wobbled = true;
+          wobbleBar(bar, state.scene.lower.x - b.left);
+        }
+        wasConnected = state.connected;
+      }
       if (t < 1) requestAnimationFrame(frame);
+      else clear();
     };
     requestAnimationFrame(frame);
   }
@@ -66,25 +106,22 @@
 
 <svg class="neck" aria-hidden="true">
   <defs>
-    <!-- Glasröhre: helle Ränder, dunklere Mitte, leichte Kaustik – wie die dicke Kante der Panels -->
-    <linearGradient id="neck-shine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.42" />
-      <stop offset="0.16" stop-color="#fff" stop-opacity="0.1" />
-      <stop offset="0.5" stop-color="#000" stop-opacity="0.12" />
-      <stop offset="0.84" stop-color="#fff" stop-opacity="0.1" />
-      <stop offset="1" stop-color="#fff" stop-opacity="0.36" />
-    </linearGradient>
-    <!-- Lichtkante läuft oben und unten weich aus (keine harten Spitzen) -->
-    <linearGradient id="neck-edge" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0" />
-      <stop offset="0.35" stop-color="#fff" stop-opacity="0.75" />
-      <stop offset="0.65" stop-color="#fff" stop-opacity="0.75" />
-      <stop offset="1" stop-color="#fff" stop-opacity="0" />
-    </linearGradient>
+    <!-- Lichtkante wie am Panel: dunkle Fuge innen, heller Rand, weiches Innenlicht.
+         Alles innerhalb der Fläche (clipPath), damit es nahtlos an die Kanten von Panel und
+         Balken anschließt. -->
+    <clipPath id="neck-inside">
+      <use href="#neck-fill" />
+    </clipPath>
+    <filter id="neck-soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
   </defs>
-  <path bind:this={fillPath} class="fill" d="" />
-  <path bind:this={shinePath} class="shine" d="" />
-  <path bind:this={edgePath} class="edge" d="" />
+  <path id="neck-fill" bind:this={fillPath} class="fill" d="" />
+  <g clip-path="url(#neck-inside)">
+    <use href="#neck-rim" class="glow" />
+    <use href="#neck-rim" class="groove" />
+    <path id="neck-rim" bind:this={rimPath} class="edge" d="" />
+  </g>
 </svg>
 
 <style>
@@ -97,18 +134,31 @@
     overflow: visible;
     z-index: 5;
   }
+  /* Gleiche Farbe wie Panel und Balken (--glass-tint = --panel-bg, theme.ts). */
   .fill {
     fill: var(--panel-bg);
-    filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.25));
   }
-  .shine {
-    fill: url(#neck-shine);
-  }
-  .edge {
+  .edge,
+  .glow,
+  .groove {
     fill: none;
-    stroke: url(#neck-edge);
-    stroke-width: 1.4;
     stroke-linecap: round;
-    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
+    stroke-linejoin: round;
+  }
+  /* 1 px heller Rand (die Hälfte des Strichs liegt außerhalb und wird abgeschnitten) */
+  .edge {
+    stroke: rgb(255 255 255 / 0.34);
+    stroke-width: 2.2;
+  }
+  /* dunkle Fuge direkt innerhalb der Kante = Glas-Dicke */
+  .groove {
+    stroke: rgb(0 0 0 / 0.14);
+    stroke-width: 5;
+  }
+  /* Licht sammelt sich innen an der Kante (wie die Linse am Panel-Rand) */
+  .glow {
+    stroke: rgb(255 255 255 / 0.22);
+    stroke-width: 16;
+    filter: url(#neck-soft);
   }
 </style>

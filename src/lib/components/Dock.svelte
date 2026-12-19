@@ -7,6 +7,7 @@
   import { createDockMotion, type MotionFrame } from "../dockMotion";
   import { BUBBLE_FOLLOW_MS } from "../bubble";
   import { createGlassFollow } from "../glassFollow";
+  import { neckScene } from "../neckScene";
   import { DEFAULT_MAGNIFY, magnify, withStrength, type IconTransform } from "../magnify";
   import { createNowPlaying } from "../nowPlaying.svelte";
   import { createPreviewHover, DEFAULT_PREVIEW_DELAYS } from "../previewHover";
@@ -145,8 +146,10 @@
     const rect = bar.getBoundingClientRect();
     // Während einer Blasen-Animation folgt das Glas der sichtbaren Größe (glassFollow.ts).
     const glass = animating ? [...panels.visibleRects(), ...previewRects()] : null;
+    // …und unter dem Hals liegt dasselbe Glas wie unter Panel und Balken (neckScene.ts).
+    const neck = animating ? neckScene() : null;
     return api
-      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, panelRects(), glass)
+      .setDockLayout({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, expanded, panelRects(), glass, neck)
       .catch((err) => api.reportError("Dock-Layout", err));
   }
   const glassFollow = createGlassFollow(layout);
@@ -348,7 +351,8 @@
     onpointermove={onPointerMove}
     onpointerleave={onPointerLeave}
   >
-    <span class="glass-rim" aria-hidden="true"></span>
+    <!-- Lichtkante + spiegelnder Ring in eigener Ebene: PanelNeck blendet sie dort aus, wo der Hals ansetzt. -->
+    <span class="bar-rims" aria-hidden="true"><span class="glass-rim"></span></span>
     <span class="leading" style:transform="translateX({-spread}px)">
       <StartButton />
       <SearchButton />
@@ -364,6 +368,7 @@
         scale={transforms[i]?.scale ?? 1}
         shift={transforms[i]?.shift ?? 0}
         launching={launching[normalizePath(item.path)] ?? false}
+        quiet={panels.open !== null}
         bind:element={iconElements[i]}
         onactivate={() => activate(item)}
         onmenu={() => openMenu(item, i)}
@@ -411,10 +416,21 @@
     border-radius: var(--bar-radius);
     /* Das Glas selbst liefert das Acrylic-Fenster dahinter; hier nur Rand und Glanz. */
     background: var(--glass-sheen), var(--glass-tint);
+    isolation: isolate; /* .bar-rims (z-index -1) liegt über dem Hintergrund, unter den Icons */
+    outline: none;
+  }
+  .bar-rims {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
     box-shadow:
       inset 0 0 0 1px var(--glass-edge),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
-    outline: none;
+    /* Lücke, wo der Hals zum Panel ansetzt (setzt PanelNeck.svelte, sonst none) */
+    -webkit-mask-image: var(--neck-mask, none);
+    mask-image: var(--neck-mask, none);
   }
   /* Visualizer: Rand leuchtet zum Bass, die Unterkante glimmt zu Mitten/Höhen. Farbe = Cover-Farbe,
      mit Weiß aufgehellt (dunkle Cover würden sonst im Glas verschwinden). Nur innen – die
@@ -427,6 +443,8 @@
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
+    -webkit-mask-image: var(--neck-mask, none);
+    mask-image: var(--neck-mask, none);
     box-shadow:
       inset 0 0 0 2px var(--pulse),
       inset 0 0 calc(8px + var(--bass, 0) * 26px) color-mix(in srgb, var(--pulse) calc(30% + var(--bass, 0) * 50%), transparent),

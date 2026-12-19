@@ -1,6 +1,7 @@
 // Brücke zum Rust-Kern. Alle Aufrufe laufen hier durch – so sieht man an einer
 // Stelle, was die Oberfläche vom Kern will.
 
+import type { MergeScene } from "./glassMerge";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -39,9 +40,16 @@ export const openStartMenu = () => invoke<void>("open_start_menu");
 /** Fensterform = Glas-Panel mit runden Ecken (Suche, Startmenü; window_glass.rs). */
 export const setGlassShape = (rect: BarRect) => invoke<void>("set_glass_shape", { rect });
 
-/** `glass`: nur während einer Panel-Animation – wo das Glas gerade hin soll (sonst wie `panels`). */
-export const setDockLayout = (bar: BarRect, expanded: boolean, panels: BarRect[], glass: BarRect[] | null = null) =>
-  invoke<void>("set_dock_layout", { bar, expanded, panels, glass });
+/** `glass`: nur während einer Panel-Animation – wo das Glas gerade hin soll (sonst wie `panels`).
+ *  `neck`: Hals zwischen Panel und Balken in diesem Bild (glassMerge.ts) – das echte Glas
+ *  zeichnet dieselbe verschmolzene Form. */
+export const setDockLayout = (
+  bar: BarRect,
+  expanded: boolean,
+  panels: BarRect[],
+  glass: BarRect[] | null = null,
+  neck: MergeScene | null = null,
+) => invoke<void>("set_dock_layout", { bar, expanded, panels, glass, neck });
 export const describeWindows = (windows: number[]) => invoke<WindowPreview[]>("describe_windows", { windows });
 export const showThumbnails = (rects: ThumbRect[]) => invoke<void>("show_thumbnails", { rects });
 export const focusWindow = (hwnd: number) => invoke<void>("focus_window", { hwnd });

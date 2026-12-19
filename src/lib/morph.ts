@@ -14,7 +14,7 @@ export interface MorphBox {
   radius: number;
   /** Deckkraft des Inhalts 0..1. */
   content: number;
-  /** Trennung vom Balken für den Hals (neck.ts): 0 = verbunden, 1 = getrennt. */
+  /** Trennung vom Balken für den Hals (neckFlow.ts): 0 = verbunden, 1 = getrennt. */
   detach: number;
   /** So weit schwebt die Form über ihrem Platz (CSS `translate`, px). */
   lift: number;
@@ -102,9 +102,10 @@ export function jelly(t: number): number {
   return env * Math.sin(2 * Math.PI * 2.6 * d);
 }
 
-/** Abheben: weich hoch, dann federnd zurück auf den Balken (beim Öffnen), sonst ein sanfter Bogen. */
+/** Abheben beim Öffnen: weich hoch, dann federnd zurück auf den Balken. Beim Schließen bleibt
+ *  die Form unten – sie wird über den Hals ins Dock gesogen (neckFlow.ts). */
 function liftAt(t: number, wobble: boolean): number {
-  if (!wobble) return LIFT_PX * Math.sin(Math.PI * smooth(t / 0.7));
+  if (!wobble) return 0;
   if (t < 0.32) return LIFT_PX * smooth(t / 0.32);
   return Math.max(0, LIFT_PX * (1 - springIn((t - 0.32) / 0.68, 0.38, 9)));
 }
