@@ -199,7 +199,6 @@
     min-height: 0;
     padding: 0 14px 10px;
     overflow-y: auto;
-    scrollbar-width: thin;
   }
   h3 {
     margin: 12px 6px 6px;

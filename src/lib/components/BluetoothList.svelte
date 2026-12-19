@@ -113,7 +113,6 @@
     max-height: 190px;
     overflow-y: auto;
     list-style: none;
-    scrollbar-width: thin;
   }
   .section {
     margin: 4px 2px 0;

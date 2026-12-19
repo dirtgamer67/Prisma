@@ -137,7 +137,6 @@
     max-height: 200px;
     overflow-y: auto;
     list-style: none;
-    scrollbar-width: thin;
   }
   li {
     display: flex;

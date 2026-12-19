@@ -26,6 +26,8 @@ pub struct Look {
     pub strength: f32,
     /// Sättigung (1 = unverändert).
     pub saturation: f32,
+    /// Farbsaum am Rand: Rot wird um diesen Anteil weiter geholt, Blau um ihn weniger.
+    pub chroma: f32,
 }
 
 /// Ein Glas-Fenster: Lage auf dem Bildschirm, Größe, Form.
@@ -148,17 +150,22 @@ pub fn paint(back: &Backdrop, target: &Target, look: &Look, out: &mut [u8], area
             let edge = (1.0 - depth / band).clamp(0.0, 1.0);
             let pull = band * look.strength * edge * edge;
             let (sx, sy) = (ox + fx, oy + fy);
-            let red = back.sample(sx + nx * pull * 1.12, sy + ny * pull * 1.12)[0];
             let mid = back.sample(sx + nx * pull, sy + ny * pull);
-            let blue = back.sample(sx + nx * pull * 0.88, sy + ny * pull * 0.88)[2];
-            let mut rgb = [red, mid[1], blue];
+            let mut rgb = if pull < 0.25 {
+                mid // innen: keine Brechung, ein Blick genügt
+            } else {
+                let (far, near) = (1.0 + look.chroma, 1.0 - look.chroma);
+                let red = back.sample(sx + nx * pull * far, sy + ny * pull * far)[0];
+                let blue = back.sample(sx + nx * pull * near, sy + ny * pull * near)[2];
+                [red, mid[1], blue]
+            };
             let grey = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11;
             for c in &mut rgb {
                 *c = grey + (*c - grey) * look.saturation;
             }
             // Lichtkante: feiner heller Rand, oben etwas kräftiger (Licht von oben).
-            let rim = (1.0 - depth / 2.0).clamp(0.0, 1.0) * (0.22 + 0.18 * (-ny).max(0.0));
-            let glow = edge.powi(3) * 0.06;
+            let rim = (1.0 - depth / 2.0).clamp(0.0, 1.0) * (0.26 + 0.2 * (-ny).max(0.0));
+            let glow = edge.powi(3) * 0.09;
             let light = (rim + glow) * 255.0;
             let to_u8 = |v: f32| ((v + light).clamp(0.0, 255.0) * alpha) as u8;
             px.copy_from_slice(&[to_u8(rgb[2]), to_u8(rgb[1]), to_u8(rgb[0]), (alpha * 255.0) as u8]);
@@ -199,7 +206,7 @@ mod tests {
         // Glas rechts neben der Grenze (x 104..180): sein linker Rand sieht nach links ins Rot.
         let rects = [(0, 0, 76, 60)];
         let target = Target { origin: (104, 20), width: 76, height: 60, rects: &rects, radius: 8.0 };
-        let look = Look { band: 20.0, strength: 0.6, saturation: 1.0 };
+        let look = Look { band: 20.0, strength: 0.6, saturation: 1.0, chroma: 0.12 };
         let mut out = vec![0u8; 76 * 60 * 4];
         paint(&back, &target, &look, &mut out, (0, 0, 76, 60));
         let at = |x: usize, y: usize| out[(y * 76 + x) * 4..(y * 76 + x) * 4 + 4].to_vec();
@@ -214,7 +221,7 @@ mod tests {
         let rects = [(10, 10, 30, 30)];
         let target = Target { origin: (0, 0), width: 40, height: 40, rects: &rects, radius: 4.0 };
         let mut out = vec![9u8; 40 * 40 * 4];
-        paint(&back, &target, &Look { band: 8.0, strength: 0.5, saturation: 1.2 }, &mut out, (0, 0, 40, 40));
+        paint(&back, &target, &Look { band: 8.0, strength: 0.5, saturation: 1.2, chroma: 0.12 }, &mut out, (0, 0, 40, 40));
         assert_eq!(&out[0..4], &[0, 0, 0, 0]);
     }
 

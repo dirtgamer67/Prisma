@@ -4,8 +4,17 @@
   // Glanz oben und einem Hauch Cover-Farbe. Der Rand atmet mit dem Bass (--bass von audio_meter).
   // Theme „Musik-Modus“ aus oder „Transparenz reduzieren“ → klassische Ziffern (--scene-glass: 0).
   // Kein Sekundentakt: wacht genau zur nächsten vollen Minute auf.
+  // Randbrechung wie beim echten Glas am Dock: SVG-Filter `clock-refract` im backdrop-filter
+  // holt am Rand jeder Ziffer den Hintergrund von weiter draußen herein (glassRefract.ts).
   import { onMount } from "svelte";
-  import { maskUrl, textElement, viewBox } from "../glassDigits";
+  import { reportError } from "../api";
+  import { maskData, maskUrl, textElement, viewBox } from "../glassDigits";
+  import { refractionMapUrl } from "../glassRefract";
+
+  /** Auflösung der Verschiebungs-Karte: Karten-Pixel pro viewBox-Einheit. */
+  const MAP_SCALE = 3;
+  /** Wie weit der Rand den Hintergrund heranholt, als Anteil der Ziffernhöhe. */
+  const PULL = 0.07;
 
   let now = $state(new Date());
 
@@ -24,11 +33,42 @@
   const date = $derived(now.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" }));
   const box = $derived(viewBox(time));
   const vb = $derived(`0 0 ${box.width} ${box.height}`);
+
+  // Größe der Ziffern-Fläche in CSS-Pixeln (der Filter rechnet in Pixeln).
+  let width = $state(0);
+  let height = $state(0);
+  let mapUrl = $state("");
+  const pull = $derived(Math.round(height * PULL));
+
+  $effect(() => {
+    const text = time;
+    const { width: w, height: h } = viewBox(text);
+    let current = true;
+    refractionMapUrl(maskData(text), w * MAP_SCALE, h * MAP_SCALE)
+      .then((url) => current && (mapUrl = url))
+      .catch((err) => reportError("Uhr-Brechung", err));
+    return () => (current = false);
+  });
 </script>
+
+<!-- Filter für die Randbrechung: Rot etwas weiter geholt als Grün, Blau etwas weniger (Farbsaum). -->
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <filter id="clock-refract" x="0" y="0" width={width} height={height} filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feImage href={mapUrl} x="0" y="0" width={width} height={height} preserveAspectRatio="none" result="map" />
+    <feDisplacementMap in="SourceGraphic" in2="map" scale={pull * 1.25} xChannelSelector="R" yChannelSelector="G" result="dr" />
+    <feDisplacementMap in="SourceGraphic" in2="map" scale={pull} xChannelSelector="R" yChannelSelector="G" result="dg" />
+    <feDisplacementMap in="SourceGraphic" in2="map" scale={pull * 0.75} xChannelSelector="R" yChannelSelector="G" result="db" />
+    <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
+    <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+    <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
+    <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
+    <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" />
+  </filter>
+</svg>
 
 <div class="clock">
   <span class="date">{date}</span>
-  <div class="digits" style:aspect-ratio="{box.width} / {box.height}" role="timer" aria-label={time}>
+  <div class="digits" style:aspect-ratio="{box.width} / {box.height}" role="timer" aria-label={time} bind:clientWidth={width} bind:clientHeight={height}>
     <span class="plain" aria-hidden="true">{time}</span>
     <div class="glass" aria-hidden="true">
       <!-- Schatten unter dem Glas (wird vom Glas-Körper mit weichgezeichnet) -->
@@ -36,7 +76,7 @@
         {@html textElement(time, 'fill="rgb(0 0 0 / 0.32)" transform="translate(1.4 2.2)"')}
       </svg>
       <!-- Glas-Körper: Hintergrund durch die Ziffern hindurch weichgezeichnet -->
-      <div class="body" style:mask-image={maskUrl(time)} style:-webkit-mask-image={maskUrl(time)}></div>
+      <div class="body" class:refract={mapUrl !== ""} style:mask-image={maskUrl(time)} style:-webkit-mask-image={maskUrl(time)}></div>
       <!-- Lichtrand und Glanz -->
       <svg class="rim" viewBox={vb}>
         <defs>
@@ -138,6 +178,16 @@
     mask-size: 100% 100%;
     mask-repeat: no-repeat;
     transition: background 1.2s ease;
+  }
+  /* Erst weichzeichnen, dann brechen – so bleibt die Linsenkante klar. */
+  .body.refract {
+    backdrop-filter: blur(1.4vh) saturate(1.8) brightness(1.2) url(#clock-refract);
+  }
+
+  .defs {
+    position: absolute;
+    width: 0;
+    height: 0;
   }
 
   .rim {

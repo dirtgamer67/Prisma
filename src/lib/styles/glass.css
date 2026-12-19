@@ -25,3 +25,34 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Scrollbalken im Glas-Look, in allen Fenstern: durchsichtige Schiene, schmaler Glas-Griff mit
+   Lichtkante. Nirgends `scrollbar-width`/`scrollbar-color` setzen – sonst ignoriert Chromium
+   diese Regeln und zeichnet wieder den schwarzen Standard-Balken. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+::-webkit-scrollbar-thumb {
+  /* Der durchsichtige Rand macht den Griff schmal und hält ihn von der Kante fern. */
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+  background-color: rgba(255, 255, 255, 0.2);
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.34);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: rgba(255, 255, 255, 0.45);
+}

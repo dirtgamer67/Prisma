@@ -167,6 +167,7 @@ fn rearrange(app: &AppHandle) {
             }
         }
     }
+    crate::hyperglass::sync_monitors();
     crate::wallpaper::refit(app);
     // Bildschirm-Handles können sich geändert haben → Spielmodus neu prüfen.
     crate::window_tracker::request_fullscreen_check();

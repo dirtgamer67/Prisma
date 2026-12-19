@@ -60,7 +60,6 @@
     padding: 6px;
     list-style: none;
     overflow-y: auto;
-    scrollbar-width: thin;
   }
   button {
     display: flex;

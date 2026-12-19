@@ -28,9 +28,14 @@ export function textElement(text: string, attrs = ""): string {
   return `<text x="${SIDE}" y="${BASELINE}" textLength="${textWidth(text)}" lengthAdjust="spacingAndGlyphs" font-family="Bahnschrift, Segoe UI, sans-serif" font-weight="400" font-size="100"${attrs ? ` ${attrs}` : ""}>${escape(text)}</text>`;
 }
 
-/** Maske für CSS (`mask-image`): weiße Ziffern auf durchsichtigem Grund. */
-export function maskUrl(text: string): string {
+/** Weiße Ziffern auf durchsichtigem Grund als data:-Adresse (auch für die Uhr-Brechung). */
+export function maskData(text: string): string {
   const { width, height } = viewBox(text);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${textElement(text, 'fill="#fff"')}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** Maske für CSS (`mask-image`). */
+export function maskUrl(text: string): string {
+  return `url("${maskData(text)}")`;
 }

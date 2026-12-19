@@ -220,7 +220,6 @@
     padding-right: 6px; /* Platz für die Scrollleiste */
     overflow-y: auto;
     list-style: none;
-    scrollbar-width: thin;
   }
   .app-icon img {
     width: 22px;

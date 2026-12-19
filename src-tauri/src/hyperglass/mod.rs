@@ -4,36 +4,42 @@
 //!
 //! Ablauf: `capture` liefert bei jeder Bildschirmänderung ein auf 1/8 verkleinertes Bild,
 //! der Thread `hyperglass` zeichnet daraus jedes sichtbare Glas-Fenster neu (`render`,
-//! `layered`). Glas-Fenster melden ihre Form über `set_shape`/`hide`. Nur auf dem
-//! Hauptbildschirm; andere Bildschirme behalten Acrylic.
+//! `layered`). Glas-Fenster melden ihre Form über `set_shape`/`hide`. Jeder Bildschirm hat
+//! seine eigene Aufnahme (`screens`); ein Glas nimmt das Bild des Bildschirms, auf dem es liegt.
 
 mod capture;
 mod layered;
+mod paint;
 mod render;
+mod screens;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, WDA_EXCLUDEFROMCAPTURE,
+    GetWindowLongPtrW, IsWindow, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, WDA_EXCLUDEFROMCAPTURE,
     WS_EX_LAYERED, WS_EX_NOREDIRECTIONBITMAP,
 };
 
 pub use render::PxRect;
-use render::{Backdrop, Look, Target};
+use render::Backdrop;
 
 use crate::theme::Theme;
 use crate::win32;
 
-/// Gläser auf dem Hauptbildschirm, die selbst gezeichnet werden.
-const LABELS: [&str; 4] = ["glass", "pglass", "search-glass", "start-glass"];
-/// Bilder pro Sekunde: ruhig 30, während sich Glas bewegt 60.
-const IDLE_GAP_MS: u64 = 33;
+/// Gläser, die selbst gezeichnet werden: Balken und Panels jedes Docks (`glass`, `glass-N`,
+/// `pglass`, `pglass-N`), Suche und Startmenü.
+fn is_glass_label(label: &str) -> bool {
+    let base = label.split_once('-').map_or(label, |(base, rest)| if rest.parse::<usize>().is_ok() { base } else { label });
+    matches!(base, "glass" | "pglass" | "search-glass" | "start-glass")
+}
+/// Bilder pro Sekunde: ruhig 15 (weichgezeichneter Hintergrund – mehr sieht man nicht, kostet
+/// aber bei bewegtem Hintergrund auf drei Bildschirmen das Doppelte), während sich Glas bewegt 60.
+const IDLE_GAP_MS: u64 = 66;
 const MOVING_GAP_MS: u64 = 16;
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -41,17 +47,11 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static BAR_RADIUS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x4100_0000); // 8.0
 static GAP_MS: LazyLock<Arc<AtomicU64>> = LazyLock::new(|| Arc::new(AtomicU64::new(IDLE_GAP_MS)));
 static SHARED: LazyLock<(Mutex<Shared>, Condvar)> = LazyLock::new(Default::default);
-/// Die Aufnahme muss leben, solange Prisma läuft.
-static CAPTURE: Mutex<Option<CaptureHandle>> = Mutex::new(None);
-
-struct CaptureHandle(#[allow(dead_code)] capture::Capture);
-// SAFETY: Die Aufnahme-Objekte sind WinRT-„agile“ Objekte; sie werden nur gehalten und am Ende verworfen.
-unsafe impl Send for CaptureHandle {}
 
 #[derive(Default)]
 struct Shared {
-    /// Neues kleines Bild + Bildschirm-Ursprung, noch nicht verarbeitet.
-    small: Option<(capture::Small, (i32, i32))>,
+    /// Neue kleine Bilder pro Bildschirm (+ Bildschirm-Ursprung), noch nicht verarbeitet.
+    frames: HashMap<isize, (capture::Small, (i32, i32))>,
     windows: HashMap<isize, Wanted>,
     /// Fenster, die per `prepare` fürs selbst gezeichnete Glas eingerichtet sind (die anderen
     /// haben Acrylic + feste Durchsichtigkeit – UpdateLayeredWindow lehnt sie ab).
@@ -59,54 +59,65 @@ struct Shared {
     /// Prisma-Fenster vor dem Glas, schon aus der Aufnahme genommen.
     excluded: std::collections::HashSet<isize>,
     dirty: bool,
+    /// Gläser, deren Form sich seit dem letzten Zeichnen geändert hat.
+    reshaped: std::collections::HashSet<isize>,
+    /// Alle Gläser neu zeichnen (Theme geändert, Glas frisch vorbereitet).
+    repaint_all: bool,
+    /// Wann sich zuletzt eine Glas-Form geändert hat (für den Takt der Aufnahmen).
+    last_shape: Option<std::time::Instant>,
     /// Weichzeichner-Radius im kleinen Bild.
     blur: usize,
 }
 
 #[derive(Clone)]
-struct Wanted {
-    rects: Vec<PxRect>,
-    radius: f32,
+pub(super) struct Wanted {
+    pub(super) rects: Vec<PxRect>,
+    pub(super) radius: f32,
 }
 
-/// Beim Start: Aufnahme des Hauptbildschirms und Zeichen-Thread starten. Klappt das nicht
+/// Beim Start: Aufnahmen aller Bildschirme und Zeichen-Thread starten. Klappt das nicht
 /// (ältere Windows-Version, keine Grafikkarte), bleibt alles bei Acrylic.
 pub fn start(theme: &Theme) {
     configure(theme);
-    // SAFETY: reine Abfragen; `info` ist lokal und hat die richtige Größe.
-    let (monitor, origin) = unsafe {
-        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
-        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let _ = GetMonitorInfoW(monitor, &mut info);
-        (monitor, (info.rcMonitor.left, info.rcMonitor.top))
-    };
-    let on_frame = move |small| {
-        let (lock, wake) = &*SHARED;
-        if let Ok(mut shared) = lock.lock() {
-            shared.small = Some((small, origin));
-            shared.dirty = true;
-            wake.notify_one();
-        }
-    };
-    match capture::start(monitor, GAP_MS.clone(), on_frame) {
-        Ok(capture) => {
-            if let Ok(mut slot) = CAPTURE.lock() {
-                *slot = Some(CaptureHandle(capture));
-            }
-            if let Err(err) = std::thread::Builder::new().name("hyperglass".into()).spawn(render_loop) {
-                log::error!("Glas-Thread: {err}");
-                return;
-            }
-            ACTIVE.store(true, Ordering::Relaxed);
-            log::info!("Echtes Glas aktiv (Bildschirm wird mitgelesen)");
-        }
-        Err(err) => log::error!("Echtes Glas nicht verfügbar, bleibe bei Acrylic: {err}"),
+    let running = screens::sync();
+    if running == 0 {
+        log::error!("Echtes Glas nicht verfügbar, bleibe bei Acrylic");
+        return;
     }
+    if let Err(err) = std::thread::Builder::new().name("hyperglass".into()).spawn(render_loop) {
+        log::error!("Glas-Thread: {err}");
+        return;
+    }
+    ACTIVE.store(true, Ordering::Relaxed);
+    log::info!("Echtes Glas aktiv ({running} Bildschirm(e) werden mitgelesen)");
+}
+
+/// Bildschirme an- oder abgesteckt: Aufnahmen anpassen.
+pub fn sync_monitors() {
+    if ACTIVE.load(Ordering::Relaxed) {
+        let running = screens::sync();
+        log::info!("Echtes Glas: {running} Bildschirm(e) werden mitgelesen");
+    }
+}
+
+/// Neues Bild eines Bildschirms (aus `screens`, Thread der Aufnahme).
+fn frame_arrived(monitor: isize, small: capture::Small, origin: (i32, i32)) {
+    let (lock, wake) = &*SHARED;
+    if let Ok(mut shared) = lock.lock() {
+        shared.frames.insert(monitor, (small, origin));
+        shared.dirty = true;
+        wake.notify_one();
+    }
+}
+
+/// Mindestabstand zwischen zwei verarbeiteten Bildern (gilt für alle Aufnahmen).
+fn gap_ms() -> Arc<AtomicU64> {
+    GAP_MS.clone()
 }
 
 /// Zeichnet Prisma dieses Glas selbst?
 pub fn handles(label: &str) -> bool {
-    ACTIVE.load(Ordering::Relaxed) && LABELS.contains(&label)
+    ACTIVE.load(Ordering::Relaxed) && is_glass_label(label)
 }
 
 /// Glas-Fenster vorbereiten: aus der Aufnahme nehmen (sonst sähe es sich selbst) und als
@@ -131,6 +142,7 @@ pub fn prepare(hwnd: HWND) {
     }
     if let Ok(mut shared) = SHARED.0.lock() {
         shared.prepared.insert(win32::to_raw(hwnd));
+        shared.repaint_all = true;
         shared.dirty = true;
     }
     SHARED.1.notify_one();
@@ -141,6 +153,7 @@ pub fn configure(theme: &Theme) {
     BAR_RADIUS.store((theme.corners.bar_radius() as f32).to_bits(), Ordering::Relaxed);
     if let Ok(mut shared) = SHARED.0.lock() {
         shared.blur = 1 + (theme.blur.clamp(0.0, 1.0) * 4.0).round() as usize;
+        shared.repaint_all = true;
         shared.dirty = true;
     }
     SHARED.1.notify_one();
@@ -157,7 +170,7 @@ pub fn set_shape(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32) {
     let (lock, wake) = &*SHARED;
     if let Ok(mut shared) = lock.lock() {
         if !shared.prepared.contains(&win32::to_raw(hwnd)) {
-            return; // Acrylic-Glas (z. B. auf einem Neben-Bildschirm)
+            return; // Acrylic-Glas (echtes Glas aus oder Fenster noch nicht vorbereitet)
         }
         if shared.excluded.insert(win32::to_raw(content)) {
             // SAFETY: eigenes Fenster; ändert nur, ob es in Bildschirmaufnahmen erscheint.
@@ -166,6 +179,8 @@ pub fn set_shape(hwnd: HWND, content: HWND, rects: &[PxRect], radius: f32) {
             }
         }
         shared.windows.insert(win32::to_raw(hwnd), Wanted { rects: rects.to_vec(), radius });
+        shared.reshaped.insert(win32::to_raw(hwnd));
+        shared.last_shape = Some(std::time::Instant::now());
         shared.dirty = true;
         wake.notify_one();
     }
@@ -185,79 +200,77 @@ pub fn hide(hwnd: HWND) {
 }
 
 fn render_loop() {
-    let mut surfaces: HashMap<isize, (layered::Surface, Option<Area>)> = HashMap::new();
-    let mut backdrop: Option<Backdrop> = None;
+    let mut surfaces: HashMap<isize, (layered::Surface, Option<paint::Area>)> = HashMap::new();
+    // Pro Bildschirm: weichgezeichnetes Bild + mit welcher Unschärfe es gerechnet wurde.
+    let mut backdrops: HashMap<isize, (Backdrop, usize)> = HashMap::new();
+    // Letztes Rohbild jedes Bildschirms (für neues Weichzeichnen nach Theme-Änderung).
+    let mut raw: HashMap<isize, (capture::Small, (i32, i32))> = HashMap::new();
     loop {
-        let (small, windows, blur) = {
+        let (frames, windows, reshaped, repaint_all, blur) = {
             let (lock, wake) = &*SHARED;
             let Ok(mut shared) = lock.lock() else { return };
             while !shared.dirty {
-                let Ok((guard, timeout)) = wake.wait_timeout(shared, Duration::from_millis(500)) else { return };
+                let Ok((guard, _)) = wake.wait_timeout(shared, Duration::from_millis(500)) else { return };
                 shared = guard;
-                if timeout.timed_out() {
-                    GAP_MS.store(IDLE_GAP_MS, Ordering::Relaxed); // nichts bewegt sich mehr
-                }
             }
+            // Ruhig, sobald sich 0,5 s keine Glas-Form geändert hat. (Nicht am Warten erkennbar:
+            // ein bewegter Hintergrund liefert ständig Bilder.)
+            let moving = shared.last_shape.is_some_and(|at| at.elapsed() < Duration::from_millis(500));
+            GAP_MS.store(if moving { MOVING_GAP_MS } else { IDLE_GAP_MS }, Ordering::Relaxed);
             shared.dirty = false;
-            (shared.small.take(), shared.windows.clone(), shared.blur)
+            (
+                std::mem::take(&mut shared.frames),
+                shared.windows.clone(),
+                std::mem::take(&mut shared.reshaped),
+                std::mem::take(&mut shared.repaint_all),
+                shared.blur,
+            )
         };
-        if let Some((small, origin)) = small {
-            backdrop = Some(to_backdrop(small, origin, blur));
-        }
-        let Some(back) = &backdrop else { continue };
-        for (raw, wanted) in &windows {
-            if let Err(err) = paint_window(*raw, wanted, back, &mut surfaces) {
+        let fresh: std::collections::HashSet<isize> = frames.keys().copied().collect();
+        let mut rebuilt = std::collections::HashSet::new();
+        raw.extend(frames);
+        for (raw_hwnd, wanted) in &windows {
+            let hwnd = win32::from_raw(*raw_hwnd);
+            // SAFETY: reine Abfragen; ein ungültiges Handle liefert nur false bzw. den nächsten Bildschirm.
+            let (alive, monitor) = unsafe { (IsWindow(Some(hwnd)).as_bool(), MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST).0 as isize) };
+            if !alive {
+                hide(hwnd); // Fenster geschlossen (Bildschirm abgesteckt)
+                continue;
+            }
+            // Nur neu zeichnen, was sich geändert hat: neues Bild dieses Bildschirms, neue Form,
+            // neues Theme. Sonst zeichnete jedes Bild eines Bildschirms die Gläser aller neu.
+            let stale_blur = backdrops.get(&monitor).is_some_and(|(_, used)| *used != blur);
+            if !(fresh.contains(&monitor) || reshaped.contains(raw_hwnd) || repaint_all || stale_blur || !backdrops.contains_key(&monitor)) {
+                continue;
+            }
+            // Rohbild erst jetzt weichzeichnen – nur für Bildschirme, auf denen Glas zu sehen ist,
+            // und pro Durchgang nur einmal (mehrere Gläser auf einem Bildschirm).
+            let needs_backdrop = fresh.contains(&monitor) || stale_blur || !backdrops.contains_key(&monitor);
+            if needs_backdrop && rebuilt.insert(monitor)
+                && let Some((small, origin)) = raw.get(&monitor)
+            {
+                backdrops.insert(monitor, (paint::to_backdrop(small, *origin, blur), blur));
+            }
+            let Some((back, _)) = backdrops.get(&monitor) else { continue };
+            if let Err(err) = paint::paint_window(*raw_hwnd, wanted, back, &mut surfaces) {
                 log::error!("Glas zeichnen: {err}");
             }
         }
-        surfaces.retain(|raw, _| windows.contains_key(raw));
+        surfaces.retain(|raw_hwnd, _| windows.contains_key(raw_hwnd));
     }
 }
 
-fn to_backdrop(small: capture::Small, origin: (i32, i32), blur: usize) -> Backdrop {
-    let pixels = small.bgra.as_chunks::<4>().0.iter().map(|p| [f32::from(p[2]), f32::from(p[1]), f32::from(p[0])]).collect();
-    let mut back = Backdrop {
-        width: small.width,
-        height: small.height,
-        left: origin.0 as f32,
-        top: origin.1 as f32,
-        scale: small.scale,
-        pixels,
-    };
-    back.blur(blur);
-    back
-}
+#[cfg(test)]
+mod tests {
+    use super::is_glass_label;
 
-type Area = (usize, usize, usize, usize);
-
-fn paint_window(raw: isize, wanted: &Wanted, back: &Backdrop, surfaces: &mut HashMap<isize, (layered::Surface, Option<Area>)>) -> Result<(), String> {
-    let hwnd = win32::from_raw(raw);
-    let mut rect = RECT::default();
-    // SAFETY: reine Abfragen an einem eigenen Fenster.
-    let (visible, dpi) = unsafe {
-        GetWindowRect(hwnd, &mut rect).map_err(|e| format!("Glas-Lage: {e}"))?;
-        (IsWindowVisible(hwnd).as_bool(), GetDpiForWindow(hwnd))
-    };
-    let (width, height) = ((rect.right - rect.left).max(0) as usize, (rect.bottom - rect.top).max(0) as usize);
-    if !visible || width == 0 || height == 0 {
-        return Ok(());
+    #[test]
+    fn glaeser_aller_docks_und_popups() {
+        for label in ["glass", "glass-2", "pglass", "pglass-14", "search-glass", "start-glass"] {
+            assert!(is_glass_label(label), "{label}");
+        }
+        for label in ["main", "dock-2", "search", "settings", "glass-x", "video"] {
+            assert!(!is_glass_label(label), "{label}");
+        }
     }
-    let (mut surface, last) = match surfaces.remove(&raw) {
-        Some(entry) if entry.0.width == width && entry.0.height == height => entry,
-        _ => (layered::Surface::new(width, height)?, None),
-    };
-    let area = render::bounds(&wanted.rects, width, height);
-    let dirty = match (area, last) {
-        (Some(a), Some(b)) => Some((a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))),
-        (one, other) => one.or(other),
-    };
-    if let Some(dirty) = dirty {
-        let scale = if dpi > 0 { dpi as f32 / 96.0 } else { 1.0 };
-        let look = Look { band: 22.0 * scale, strength: 0.75, saturation: 1.35 };
-        let target = Target { origin: (rect.left, rect.top), width, height, rects: &wanted.rects, radius: wanted.radius };
-        render::paint(back, &target, &look, surface.pixels(), dirty);
-        surface.present(hwnd, dirty)?;
-    }
-    surfaces.insert(raw, (surface, area));
-    Ok(())
 }
