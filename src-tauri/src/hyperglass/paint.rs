@@ -70,6 +70,14 @@ pub fn paint_window(raw: isize, wanted: &Wanted, back: &Backdrop, surfaces: &mut
     Ok(())
 }
 
+/// Bild eines (versteckten) Glases ganz durchsichtig machen und seine Zeichenfläche vergessen.
+pub fn clear(raw: isize, surfaces: &mut Surfaces) -> Result<(), String> {
+    let Some((mut surface, _, _)) = surfaces.remove(&raw) else { return Ok(()) };
+    surface.pixels().fill(0);
+    let (width, height) = (surface.width, surface.height);
+    surface.present(win32::from_raw(raw), (0, 0, width, height))
+}
+
 fn union(a: Option<Area>, b: Option<Area>) -> Option<Area> {
     match (a, b) {
         (Some(a), Some(b)) => Some((a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))),

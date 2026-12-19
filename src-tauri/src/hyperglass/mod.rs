@@ -54,6 +54,8 @@ struct Shared {
     /// Neue kleine Bilder pro Bildschirm (+ Bildschirm-Ursprung), noch nicht verarbeitet.
     frames: HashMap<isize, (capture::Small, (i32, i32))>,
     windows: HashMap<isize, Wanted>,
+    /// Gerade versteckte Gläser: ihr Bild wird geleert (siehe `hide`).
+    cleared: Vec<isize>,
     /// Fenster, die per `prepare` fürs selbst gezeichnete Glas eingerichtet sind (die anderen
     /// haben Acrylic + feste Durchsichtigkeit – UpdateLayeredWindow lehnt sie ab).
     prepared: std::collections::HashSet<isize>,
@@ -206,9 +208,16 @@ pub fn is_real(hwnd: HWND) -> bool {
 }
 
 /// Glas-Fenster versteckt: nicht mehr zeichnen.
+/// Ein verstecktes Layered-Fenster behält sein letztes Bild – beim nächsten Zeigen stünde für ein,
+/// zwei Bilder das alte (volle) Glas da, bevor die neue Form gezeichnet ist. Darum wird es geleert.
 pub fn hide(hwnd: HWND) {
     if let Ok(mut shared) = SHARED.0.lock() {
-        shared.windows.remove(&win32::to_raw(hwnd));
+        let raw = win32::to_raw(hwnd);
+        if shared.windows.remove(&raw).is_some() {
+            shared.cleared.push(raw);
+            shared.dirty = true;
+            SHARED.1.notify_one();
+        }
     }
 }
 
@@ -219,7 +228,7 @@ fn render_loop() {
     // Letztes Rohbild jedes Bildschirms (für neues Weichzeichnen nach Theme-Änderung).
     let mut raw: HashMap<isize, (capture::Small, (i32, i32))> = HashMap::new();
     loop {
-        let (frames, windows, reshaped, repaint_all, blur) = {
+        let (frames, windows, reshaped, repaint_all, blur, cleared) = {
             let (lock, wake) = &*SHARED;
             let Ok(mut shared) = lock.lock() else { return };
             while !shared.dirty {
@@ -237,8 +246,15 @@ fn render_loop() {
                 std::mem::take(&mut shared.reshaped),
                 std::mem::take(&mut shared.repaint_all),
                 shared.blur,
+                std::mem::take(&mut shared.cleared),
             )
         };
+        // Versteckte Gläser leeren – außer sie sind inzwischen schon wieder offen.
+        for raw_hwnd in cleared.iter().filter(|raw_hwnd| !windows.contains_key(raw_hwnd)) {
+            if let Err(err) = paint::clear(*raw_hwnd, &mut surfaces) {
+                log::error!("Glas leeren: {err}");
+            }
+        }
         let fresh: std::collections::HashSet<isize> = frames.keys().copied().collect();
         let mut rebuilt = std::collections::HashSet::new();
         raw.extend(frames);

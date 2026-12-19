@@ -37,7 +37,7 @@
   <h2>Vorlagen</h2>
   <div class="presets">
     {#each PRESETS as preset (preset.name)}
-      <button type="button" class="preset" class:active={active === preset.name} onclick={() => change({ ...preset.theme })}>
+      <button type="button" class="preset lg-chip" class:active={active === preset.name} onclick={() => change({ ...preset.theme })}>
         <span
           class="swatch"
           style:background="color-mix(in srgb, {preset.theme.tint} {Math.round(20 + preset.theme.strength * 80)}%, #9aa4b8)"
@@ -56,24 +56,24 @@
   </div>
   <div class="field">
     <span>Unschärfe</span>
-    <input type="range" min="0" max="1" step="0.01" value={theme.blur} oninput={(event) => change({ blur: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
+    <input class="lg-range" type="range" min="0" max="1" step="0.01" value={theme.blur} oninput={(event) => change({ blur: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
     <span class="value">{theme.blur < 0.005 ? "aus" : `${Math.round(theme.blur * 100)} %`}</span>
   </div>
   <div class="field">
     <span>Farbe deckt</span>
-    <input type="range" min="0" max="1" step="0.01" value={theme.strength} disabled={!theme.tinted} oninput={(event) => change({ strength: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
+    <input class="lg-range" type="range" min="0" max="1" step="0.01" value={theme.strength} disabled={!theme.tinted} oninput={(event) => change({ strength: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
     <span class="value">{Math.round(theme.strength * 100)} %</span>
   </div>
   <div class="field">
     <span>Glanz</span>
-    <input type="range" min="0" max="1" step="0.01" value={theme.sheen} oninput={(event) => change({ sheen: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
+    <input class="lg-range" type="range" min="0" max="1" step="0.01" value={theme.sheen} oninput={(event) => change({ sheen: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
     <span class="value">{Math.round(theme.sheen * 100)} %</span>
   </div>
   <div class="field">
     <span>Ecken</span>
     <div class="segments">
       {#each CORNERS as corner (corner.value)}
-        <button type="button" class:active={theme.corners === corner.value} onclick={() => change({ corners: corner.value })}>{corner.label}</button>
+        <button type="button" class:lg-chip={theme.corners === corner.value} class:active={theme.corners === corner.value} onclick={() => change({ corners: corner.value })}>{corner.label}</button>
       {/each}
     </div>
   </div>
@@ -83,7 +83,7 @@
     <span>Variante</span>
     <div class="segments">
       {#each VARIANTS as variant (variant.value)}
-        <button type="button" class:active={theme.variant === variant.value} onclick={() => change({ variant: variant.value })}>{variant.label}</button>
+        <button type="button" class:lg-chip={theme.variant === variant.value} class:active={theme.variant === variant.value} onclick={() => change({ variant: variant.value })}>{variant.label}</button>
       {/each}
     </div>
     <span></span>
@@ -127,14 +127,13 @@
     gap: 6px;
     padding: 10px 6px 8px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
     font-size: 12px;
   }
-  .preset:hover {
-    background: rgba(255, 255, 255, 0.1);
-  }
   .preset.active {
-    box-shadow: inset 0 0 0 2px #5b8cff;
+    box-shadow:
+      inset 0 0 0 2px rgba(91, 140, 255, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 0 14px -2px rgba(91, 140, 255, 0.5);
   }
   .swatch {
     width: 100%;
@@ -158,8 +157,8 @@
     font-variant-numeric: tabular-nums;
     color: rgba(255, 255, 255, 0.7);
   }
-  input[type="range"] {
-    accent-color: #5b8cff;
+  .lg-range:disabled {
+    opacity: 0.4;
   }
   input[type="color"] {
     width: 48px;
@@ -174,15 +173,13 @@
     gap: 4px;
     padding: 3px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.14);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     justify-self: start;
   }
   .segments button {
     padding: 5px 14px;
     border-radius: 6px;
     background: transparent;
-  }
-  .segments button.active {
-    background: rgba(255, 255, 255, 0.16);
   }
 </style>

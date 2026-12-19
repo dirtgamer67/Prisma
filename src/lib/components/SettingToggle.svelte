@@ -4,12 +4,12 @@
     $props();
 </script>
 
-<label class="row">
+<label class="row lg-chip">
   <span class="text">
     <span class="label">{label}</span>
     {#if hint}<span class="hint">{hint}</span>{/if}
   </span>
-  <input type="checkbox" role="switch" {checked} onchange={(event) => onchange(event.currentTarget.checked)} />
+  <input class="lg-switch" type="checkbox" role="switch" {checked} onchange={(event) => onchange(event.currentTarget.checked)} />
 </label>
 
 <style>
@@ -19,8 +19,7 @@
     justify-content: space-between;
     gap: 16px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px; /* Glas: Klasse lg-chip, Schalter lg-switch (styles/material.css) */
   }
   .text {
     display: flex;
@@ -33,33 +32,5 @@
   .hint {
     font-size: 12px;
     color: rgba(255, 255, 255, 0.55);
-  }
-  input {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 40px;
-    height: 22px;
-    margin: 0;
-    border-radius: 11px;
-    background: rgba(255, 255, 255, 0.18);
-    transition: background 0.15s ease;
-  }
-  input::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s ease;
-  }
-  input:checked {
-    background: #5b8cff;
-  }
-  input:checked::after {
-    transform: translateX(18px);
   }
 </style>

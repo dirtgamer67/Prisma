@@ -118,5 +118,7 @@ pub fn hide(app: &AppHandle, popup: &Popup) -> Result<(), String> {
     }
     window.hide().map_err(|e| format!("{} verstecken: {e}", popup.title))?;
     crate::webview_memory::set_saving(&window, true);
-    Ok(())
+    // Die Seite stellt sich auf „zu“ zurück (glassShape.ts) – beim nächsten Zeigen wäre sonst kurz
+    // ihr letztes Bild (das volle Panel) zu sehen, bevor die Blase startet.
+    app.emit_to(popup.label, "popup-hidden", popup.label).map_err(|e| format!("{} versteckt melden: {e}", popup.title))
 }

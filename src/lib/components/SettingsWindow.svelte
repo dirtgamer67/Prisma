@@ -3,6 +3,7 @@
   // Oben die Titelleiste zum Verschieben, × oder Esc schließt.
   import { getVersion } from "@tauri-apps/api/app";
   import * as api from "../api";
+  import { liquidLight } from "../liquidLight";
   import { createLyricsSwitch, createVideoSwitch } from "../videoSwitch.svelte";
   import SettingToggle from "./SettingToggle.svelte";
   import ThemeSettings from "./ThemeSettings.svelte";
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="window">
+<div class="window lg lg-window" use:liquidLight>
   <header data-tauri-drag-region>
     <span class="title" data-tauri-drag-region>Prisma · Einstellungen</span>
     <button type="button" class="close" aria-label="Schließen" onclick={close}>✕</button>
@@ -56,7 +57,7 @@
   <div class="body">
     <nav>
       {#each TABS as t (t.id)}
-        <button type="button" class:active={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+        <button type="button" class="tab" class:lg-chip={tab === t.id} class:active={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
       {/each}
     </nav>
 
@@ -98,11 +99,15 @@
   :global(body) {
     color: #fff;
   }
+  /* Glas wie Suche und Startmenü: Klassen „lg lg-window“ (Kante, Lichtfleck, Glanz),
+     Acrylic dahinter: window_glass.rs. Ecken wie die Fensterecken von Windows (8 px). */
   .window {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background: var(--window-bg); /* Acrylic dahinter: window_glass.rs */
+    box-sizing: border-box;
+    border-radius: 8px;
     font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
     font-size: 13px;
     user-select: none;
@@ -126,12 +131,14 @@
     cursor: default;
   }
   .close {
-    width: 40px;
+    width: 30px;
     height: 30px;
-    border-radius: 6px;
+    border-radius: 50%;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
   }
   .close:hover {
-    background: #c42b1c;
+    background: rgba(196, 43, 28, 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(196, 43, 28, 0.5);
   }
   .body {
     display: flex;
@@ -151,12 +158,11 @@
     text-align: left;
     font-size: 14px;
   }
-  nav button:hover {
-    background: rgba(255, 255, 255, 0.07);
+  nav button {
+    transition: background 0.15s ease;
   }
-  nav button.active {
-    background: rgba(255, 255, 255, 0.12);
-    box-shadow: inset 3px 0 0 #5b8cff;
+  nav button:not(.active):hover {
+    background: rgba(255, 255, 255, 0.07);
   }
   main {
     flex: 1;
@@ -187,6 +193,7 @@
     padding: 1px 5px;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     font-family: inherit;
     user-select: text;
   }

@@ -207,6 +207,14 @@ export const searchWeb = (query: string) => invoke<void>("search_web", { query }
 export function onSearchOpened(callback: () => void): Promise<UnlistenFn> {
   return listen("search-opened", () => callback());
 }
+/** Dieses Aufklapp-Fenster (Suche/Startmenü) wurde versteckt. `listen` hört auf jedes Ziel –
+ *  darum nach dem eigenen Fensternamen filtern. */
+export function onPopupHidden(callback: () => void): Promise<UnlistenFn> {
+  const own = getCurrentWebviewWindow().label;
+  return listen<string>("popup-hidden", (event) => {
+    if (event.payload === own) callback();
+  });
+}
 
 // --- WLAN-/Bluetooth-Listen im Kontrollzentrum ---
 /** Fehler "location" = Windows erlaubt die WLAN-Suche nur mit Standortzugriff. */

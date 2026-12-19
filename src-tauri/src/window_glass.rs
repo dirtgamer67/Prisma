@@ -137,8 +137,12 @@ fn try_place(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-/// Popup versteckt: sein Glas auch.
+/// Popup versteckt: sein Glas auch – und seine Form vergessen: beim nächsten Öffnen stünde sonst
+/// sofort das Glas in voller Größe da, bevor die Blase von der Seite überhaupt losgeht.
 pub fn hide(app: &AppHandle, popup: &str) {
+    if let Ok(mut shapes) = SHAPES.lock() {
+        shapes.remove(popup);
+    }
     if let Some(glass) = app.get_window(&glass_label(popup)) {
         hide_window(&glass);
     }

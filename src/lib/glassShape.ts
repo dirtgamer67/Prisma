@@ -4,7 +4,7 @@
 // folgt dabei Bild für Bild der sichtbaren Form – nie zwei Meldungen gleichzeitig.
 
 import { bubblesOff, morphSize } from "./bubble";
-import { reportError, setGlassShape } from "./api";
+import { onPopupHidden, reportError, setGlassShape } from "./api";
 import { clippedRect, morphIn, trackMorph } from "./morph";
 
 export interface GlassShapeOptions {
@@ -39,12 +39,32 @@ function keyframes(node: HTMLElement, anchor: number | undefined, fromTop: boole
 
 export function glassShape(node: HTMLElement, { anchor, fromTop = false, duration = 520, opened }: GlassShapeOptions = {}) {
   let busy = false;
+  /** Fenster versteckt: Panel steht auf „zu“, bis es wieder aufgeht (kein Glas melden). */
+  let closed = false;
   const send = () => {
-    return setGlassShape(clippedRect(node)).catch((err) => reportError("Fensterform", err));
+    const rect = closed ? { x: 0, y: 0, width: 0, height: 0 } : clippedRect(node); // 0 = Rust ignoriert es
+    return setGlassShape(rect).catch((err) => reportError("Fensterform", err));
+  };
+  /** Ausgangslage „zu“: unsichtbar (leerer Ausschnitt, Inhalt aus). Beim nächsten Zeigen ist so
+   *  nicht kurz das alte, volle Panel zu sehen, bevor die Blase startet. */
+  const reset = () => {
+    closed = true;
+    animation?.cancel();
+    animation = null;
+    node.classList.add("morphing");
+    node.style.clipPath = "inset(50% 50% 50% 50%)";
+    node.style.setProperty("--content-o", "0");
+  };
+  const unreset = () => {
+    closed = false;
+    node.style.removeProperty("clip-path");
+    node.style.removeProperty("--content-o");
+    node.classList.remove("morphing");
   };
 
   let animation: Animation | null = null;
   const pop = () => {
+    unreset();
     const still = duration <= 0 || bubblesOff();
     if (still) {
       void send();
@@ -82,13 +102,17 @@ export function glassShape(node: HTMLElement, { anchor, fromTop = false, duratio
   };
   // Doppelte Auslöser (Ereignis + Sichtbarkeit) kurz hintereinander nur einmal animieren.
   let lastPop = 0;
-  const unlisten = opened?.(() => {
+  const popOnce = () => {
     const now = performance.now();
     if (now - lastPop < 300) return;
     lastPop = now;
     pop();
-  });
+  };
+  const unlisten = opened?.(popOnce);
+  const unlistenHidden = onPopupHidden(reset);
   const onFocus = () => {
+    // Sicherheitsnetz: Fenster hat den Fokus, aber das Ereignis „geöffnet“ kam nicht an.
+    if (closed) return popOnce();
     if (!animation || animation.playState === "finished") void send();
   };
   document.addEventListener("visibilitychange", onVisibility);
@@ -100,6 +124,7 @@ export function glassShape(node: HTMLElement, { anchor, fromTop = false, duratio
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
       unlisten?.then((stop) => stop()).catch((err) => reportError("Fensterform", err));
+      unlistenHidden.then((stop) => stop()).catch((err) => reportError("Fensterform", err));
     },
   };
 }

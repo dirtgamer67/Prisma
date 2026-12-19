@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
-    "mtime": 1797717546.9037962,
-    "seen": 1797719725.0924091,
-    "ast_hash": "611f23d2b6bf56ddb2fb9dac0df14fa4",
+    "mtime": 1797722047.2824676,
+    "seen": 1797722399.353219,
+    "ast_hash": "c8e00e4d07a29fff02bcb10138999b7e",
     "semantic_hash": ""
   },
   "src/lib/components/Clock.svelte": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797721698.7786381,
-    "seen": 1797721703.3916187,
-    "ast_hash": "5f9d344d201ddc090f6d38176e90eb74",
+    "mtime": 1797722395.2599187,
+    "seen": 1797722399.353219,
+    "ast_hash": "5dc7dce73ee25529a0b61f3e74cd8543",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -894,9 +894,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/popup_window.rs": {
-    "mtime": 1797646671.491886,
-    "seen": 1797649602.127925,
-    "ast_hash": "584b2cbec4dd9e5b78eadb3d45dcb6ff",
+    "mtime": 1797722032.1750534,
+    "seen": 1797722399.353219,
+    "ast_hash": "0fe13634a857871db763657a8787762f",
     "semantic_hash": ""
   },
   "src-tauri/src/power.rs": {
@@ -1068,21 +1068,21 @@
     "semantic_hash": ""
   },
   "src/lib/components/SettingToggle.svelte": {
-    "mtime": 1797635023.4556653,
-    "seen": 1797635386.016335,
-    "ast_hash": "80faa213f357c8691f44db6d2d72b43c",
+    "mtime": 1797722163.0261757,
+    "seen": 1797722399.353219,
+    "ast_hash": "34c6c1ec42ec2bb67ff3a5b69ff28230",
     "semantic_hash": ""
   },
   "src/lib/components/SettingsWindow.svelte": {
-    "mtime": 1797688898.0789397,
-    "seen": 1797689280.3423767,
-    "ast_hash": "309dad7032226da48819a2033fcd40a7",
+    "mtime": 1797722148.9418652,
+    "seen": 1797722399.353219,
+    "ast_hash": "e9593c258c73cc5f477ba94c0d6d64f6",
     "semantic_hash": ""
   },
   "src/lib/components/ThemeSettings.svelte": {
-    "mtime": 1797689973.1566942,
-    "seen": 1797690134.1678927,
-    "ast_hash": "c07444c7f1900d22fed9f2a58d5304ac",
+    "mtime": 1797722163.039745,
+    "seen": 1797722399.353219,
+    "ast_hash": "d5e410e9d19b098ee738e44af56ecc57",
     "semantic_hash": ""
   },
   "src/lib/theme.test.ts": {
@@ -1152,15 +1152,15 @@
     "semantic_hash": ""
   },
   "src-tauri/src/window_glass.rs": {
-    "mtime": 1797688898.0804436,
-    "seen": 1797689280.3423767,
-    "ast_hash": "146ce17761a29c24d0d4632b449d1672",
+    "mtime": 1797722015.6952782,
+    "seen": 1797722399.353219,
+    "ast_hash": "dacfe58488165da43f4db4e451ff63d7",
     "semantic_hash": ""
   },
   "src/lib/glassShape.ts": {
-    "mtime": 1797679942.0882807,
-    "seen": 1797680179.831053,
-    "ast_hash": "572d20a0dd6711ec8b20e5c7c5a2fc06",
+    "mtime": 1797722065.1508305,
+    "seen": 1797722399.353219,
+    "ast_hash": "276db70345237579a1b6f5995a63a323",
     "semantic_hash": ""
   },
   "src/lib/liquidLight.ts": {
@@ -1176,9 +1176,9 @@
     "semantic_hash": ""
   },
   "src/lib/styles/material.css": {
-    "mtime": 1797716730.3790414,
-    "seen": 1797719725.0924091,
-    "ast_hash": "e4c9f097c40b7bea5842e7dbd93a8510",
+    "mtime": 1797722148.733796,
+    "seen": 1797722399.353219,
+    "ast_hash": "3f70afc58395767714ab3ed09803c6d0",
     "semantic_hash": ""
   },
   "src-tauri/src/timer.rs": {
@@ -1338,9 +1338,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/mod.rs": {
-    "mtime": 1797719986.8355672,
-    "seen": 1797720220.586869,
-    "ast_hash": "7cafcd59c4ddbc13fcbcfb335abf32ec",
+    "mtime": 1797722015.5862591,
+    "seen": 1797722399.353219,
+    "ast_hash": "bdc74341a6fa8913f82bad9433a53183",
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/render.rs": {
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/paint.rs": {
-    "mtime": 1797719986.8264854,
-    "seen": 1797720220.586869,
-    "ast_hash": "fec2531aec413fed7fbbc1daa1d7b2e8",
+    "mtime": 1797722015.5872693,
+    "seen": 1797722399.353219,
+    "ast_hash": "49c64613390ebaa4119ea912588ba808",
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/screens.rs": {
