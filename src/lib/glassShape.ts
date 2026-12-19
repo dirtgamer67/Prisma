@@ -1,14 +1,17 @@
 // Svelte-Aktion für Suche und Startmenü: meldet das Panel an Rust, damit das Acrylic-Glas
 // dahinter (window_glass.rs) genau diese Form mit runden Ecken bekommt.
-// Beim Zeigen des Fensters geht das Panel als Glas-Blase auf (bubble.ts); das Glas folgt dabei
-// Bild für Bild der sichtbaren Größe – nie zwei Meldungen gleichzeitig.
+// Beim Zeigen des Fensters wächst das Panel per Glas-Morph aus dem Knopf (morph.ts); das Glas
+// folgt dabei Bild für Bild der sichtbaren Form – nie zwei Meldungen gleichzeitig.
 
-import { bubbleIn, bubblesOff, frameCss } from "./bubble";
+import { bubblesOff, morphSize } from "./bubble";
 import { reportError, setGlassShape } from "./api";
+import { clippedRect, morphIn } from "./morph";
 
 export interface GlassShapeOptions {
-  /** Ab wo die Blase wächst (CSS transform-origin), z. B. "24px 100%" = vom Start-Knopf. */
-  origin?: string;
+  /** x des Knopfs in px vom linken Panel-Rand (Standard: Mitte). */
+  anchor?: number;
+  /** Panel hängt oben am Bildschirm und wächst nach unten (Suche). */
+  fromTop?: boolean;
   /** Länge der Blasen-Animation; 0 = keine. */
   duration?: number;
   /** Ereignis „Fenster geöffnet“ von Rust (zuverlässiger als visibilitychange, das bei
@@ -16,23 +19,25 @@ export interface GlassShapeOptions {
   opened?: (callback: () => void) => Promise<() => void>;
 }
 
-const SAMPLES = 24;
+const SAMPLES = 32;
 
-/** Schlüsselbilder für element.animate aus derselben Federung wie die Dock-Panels. */
-function keyframes(): Keyframe[] {
+/** Schlüsselbilder für element.animate – derselbe Morph wie bei den Dock-Panels. */
+function keyframes(node: HTMLElement, anchor: number | undefined, fromTop: boolean): Keyframe[] {
+  const left = node.getBoundingClientRect().left;
+  const size = morphSize(node, anchor === undefined ? null : left + anchor, fromTop);
   return Array.from({ length: SAMPLES + 1 }, (_, i) => {
-    const css = frameCss(bubbleIn(i / SAMPLES));
-    const opacity = /opacity: ([\d.]+)/.exec(css)?.[1] ?? "1";
-    const transform = /transform: ([^;]+);/.exec(css)?.[1] ?? "none";
-    return { opacity, transform };
+    const b = morphIn(size, i / SAMPLES);
+    return {
+      clipPath: `inset(${b.top}px ${b.right}px ${b.bottom}px ${b.left}px round ${b.radius}px)`,
+      "--content-o": String(b.content),
+    };
   });
 }
 
-export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 520, opened }: GlassShapeOptions = {}) {
+export function glassShape(node: HTMLElement, { anchor, fromTop = false, duration = 520, opened }: GlassShapeOptions = {}) {
   let busy = false;
   const send = () => {
-    const r = node.getBoundingClientRect();
-    return setGlassShape({ x: r.left, y: r.top, width: r.width, height: r.height }).catch((err) => reportError("Fensterform", err));
+    return setGlassShape(clippedRect(node)).catch((err) => reportError("Fensterform", err));
   };
 
   let animation: Animation | null = null;
@@ -43,8 +48,12 @@ export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 
       return;
     }
     animation?.cancel();
-    node.style.transformOrigin = origin;
-    const running = node.animate(keyframes(), { duration, easing: "linear" });
+    node.classList.add("morphing");
+    const running = node.animate(keyframes(node, anchor, fromTop), { duration, easing: "linear" });
+    const done = () => {
+      if (animation === running) node.classList.remove("morphing");
+    };
+    running.finished.then(done, done);
     animation = running;
     const follow = () => {
       if (animation !== running) return;

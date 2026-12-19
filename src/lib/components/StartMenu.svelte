@@ -98,7 +98,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={(e) => e.target === e.currentTarget && close()}>
-  <div class="menu lg lg-window" use:glassShape={{ origin: "28px 100%", duration: 600, opened: api.onStartOpened }} use:liquidLight>
+  <div class="menu lg lg-window" use:glassShape={{ anchor: 28, duration: 560, opened: api.onStartOpened }} use:liquidLight>
     <div class="field">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />

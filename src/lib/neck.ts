@@ -76,13 +76,13 @@ export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   return { fill: `${upper.fill} ${lower.fill}`, edges: `${upper.edges} ${lower.edges}` };
 }
 
-/** Öffnen: Trennung aus dem Fortschritt der Blasen-Animation (0..1). Der Hals reißt, wenn die
- *  Blase am höchsten gezogen ist (~35 %, bubble.ts riseIn), bis 55 % sind die Reste weg. */
+/** Öffnen: Trennung aus dem Fortschritt (0..1, wie morph.ts): Der Hals hält die Pille am Balken,
+ *  reißt, sobald sie zum Panel aufgeht, bis 60 % sind die Reste weg. */
 export function detachIn(t: number): number {
-  return Math.min(1, Math.max(0, t / 0.55));
+  return Math.min(1, Math.max(0, t / 0.6));
 }
 
-/** Schließen (t läuft 0 → 1): erst in der zweiten Hälfte verbindet sich das Panel wieder. */
+/** Schließen (t läuft 0 → 1): sobald die Form zur Pille geschrumpft ist, verbindet sie sich wieder (wie morph.ts). */
 export function detachOut(t: number): number {
-  return Math.min(1, Math.max(0, (1 - t) / 0.6));
+  return Math.min(1, Math.max(0, 1 - (t - 0.45) / 0.4));
 }

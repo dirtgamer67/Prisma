@@ -15,6 +15,7 @@
   import Clock from "./Clock.svelte";
   import StatusIcons from "./StatusIcons.svelte";
   import TimerPill from "./TimerPill.svelte";
+  import { setMorphAnchor } from "../morph";
   import TrayIcons from "./TrayIcons.svelte";
   import DockPanels from "./DockPanels.svelte";
   import { createDockPanels } from "../dockPanels.svelte";
@@ -337,6 +338,12 @@
     style:--spread="{spread}px"
     style:--pulse-rgb={now.accent ? `${now.accent.r}, ${now.accent.g}, ${now.accent.b}` : null}
     use:dockPulse
+    onpointerdowncapture={(e) => {
+      // Ab hier wächst das Panel, das dieser Klick öffnet (morph.ts).
+      const target = (e.target as Element).closest("button, [role='button'], .dock-icon") ?? (e.target as Element);
+      const r = target.getBoundingClientRect();
+      setMorphAnchor(r.left + r.width / 2);
+    }}
     onpointerenter={onPointerEnter}
     onpointermove={onPointerMove}
     onpointerleave={onPointerLeave}

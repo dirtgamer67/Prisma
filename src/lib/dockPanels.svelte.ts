@@ -3,6 +3,7 @@
 // Klick außerhalb des Docks schließt es (Maus-Haken in Rust läuft nur, solange eins offen ist).
 import * as api from "./api";
 import type { BarRect } from "./types";
+import { clippedRect } from "./morph";
 
 export type PanelName = "control" | "mini" | "tray" | "menu" | "alarm" | "volume";
 /** Ansicht, mit der das Kontrollzentrum aufgehen soll (Klick auf Uhr = Kalender, Timer-Pille = Timer). */
@@ -140,8 +141,8 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
       const rects: BarRect[] = [];
       for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume]) {
         if (!el) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 1 && r.height > 1) rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
+        const r = clippedRect(el); // sichtbare Form während des Glas-Morphs
+        if (r.width > 1 && r.height > 1) rects.push(r);
       }
       return rects;
     },

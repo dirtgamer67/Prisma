@@ -4,6 +4,7 @@
   // setzt die Pfade direkt am SVG (kein Svelte-Zustand pro Bild).
   import { bubblesOff, BUBBLE_IN_MS, BUBBLE_OUT_MS } from "../bubble";
   import type { DockPanels } from "../dockPanels.svelte";
+  import { clippedRect } from "../morph";
   import { detachIn, detachOut, neckPaths } from "../neck";
 
   let { panels }: { panels: DockPanels } = $props();
@@ -24,11 +25,12 @@
       const bar = document.querySelector(".bar");
       let paths = { fill: "", edges: "" };
       if (el?.isConnected && bar) {
-        const p = el.getBoundingClientRect();
+        const p = clippedRect(el);
         const b = bar.getBoundingClientRect();
         if (p.width > 0 && b.width > 0) {
-          const cx = Math.min(b.right - 40, Math.max(b.left + 40, p.left + p.width / 2));
-          const geometry = { cx, top: p.bottom, bottom: b.top, width: p.width };
+          // unter der Mitte der Form (die über dem angeklickten Knopf beginnt)
+          const cx = Math.min(b.right - 20, Math.max(b.left + 20, p.x + p.width / 2));
+          const geometry = { cx, top: p.y + p.height, bottom: b.top, width: p.width };
           paths = neckPaths(geometry, leave ? detachOut(t) : detachIn(t));
         }
       }

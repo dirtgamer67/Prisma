@@ -8,6 +8,18 @@
    Die echte Unschärfe macht Windows (Acrylic hinter dem Panel: panel_glass.rs, window_glass.rs);
    hier liegen Tönung, Lichtkante, Glas-Dicke und Lichtfleck. Werte kommen aus theme.ts. */
 
+/* Deckkraft des Inhalts beim Glas-Morph (morph.ts) – registriert, damit sie weich animiert. */
+@property --content-o {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+/* Nur während des Morphs (Klasse setzt bubble.ts/glassShape.ts); filter statt opacity, damit
+   eigene Deckkraft-Regeln der Inhalte erhalten bleiben (beide multiplizieren sich). */
+.morphing > * {
+  filter: opacity(var(--content-o, 1));
+}
+
 :root {
   --panel-radius: 18px;
   --panel-bg: rgba(24, 24, 32, 0.69);
