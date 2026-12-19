@@ -136,13 +136,18 @@ pub fn bounds(rects: &[PxRect], width: usize, height: usize) -> Option<(usize, u
 pub fn paint(back: &Backdrop, target: &Target, look: &Look, out: &mut [u8], area: (usize, usize, usize, usize)) {
     let (ox, oy) = (target.origin.0 as f32, target.origin.1 as f32);
     let band = look.band.max(1.0);
+    // Der Hals ändert die Form nur in seiner Nähe – außerhalb genügt der einfache Abstand.
+    let neck = target.neck.map(|n| (n, super::merge::bounds(n)));
     for y in area.1..area.3.min(target.height) {
         for x in area.0..area.2.min(target.width) {
             let i = (y * target.width + x) * 4;
             let Some(px) = out.get_mut(i..i + 4) else { return };
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
             let mut field = distance(target.rects, target.radius, fx, fy);
-            if let Some(neck) = target.neck {
+            if let Some((neck, (l, t, r, b))) = neck
+                && (l..r).contains(&(x as i32))
+                && (t..b).contains(&(y as i32))
+            {
                 field = super::merge::combine(field, neck, fx, fy);
             }
             let (d, nx, ny) = field;

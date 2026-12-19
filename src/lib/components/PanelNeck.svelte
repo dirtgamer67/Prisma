@@ -4,6 +4,9 @@
   // nur der Hals selbst gezeichnet; wo er ansetzt, blenden Panel und Balken ihre Lichtkante aus
   // (CSS-Variable --neck-mask), seine eigene Lichtkante führt sie weiter. Läuft nur während der
   // Blasen-Animation per requestAnimationFrame und setzt die Pfade direkt am SVG.
+  // Leistung: pro Bild erst ALLES messen, dann schreiben (sonst rechnet der Browser das Layout
+  // mitten im Bild neu), die Maske direkt an die Kanten-Elemente (eine Variable am Balken oder
+  // Panel ließe alle Icons bzw. den ganzen Panel-Inhalt neu stylen), kein SVG-Weichzeichner.
   import { bubblesOff, BUBBLE_IN_MS, BUBBLE_OUT_MS } from "../bubble";
   import type { DockPanels } from "../dockPanels.svelte";
   import { wobbleBar } from "../dockJelly";
@@ -28,17 +31,26 @@
     return `radial-gradient(${rx.toFixed(1)}px 10px at ${at}, rgb(0 0 0 / ${keep}) 45%, #000 100%)`;
   }
 
-  function setMask(el: Element | null, foot: [number, number] | null, atBottom: boolean, reach = 0) {
-    if (!(el instanceof HTMLElement)) return;
-    if (!foot || reach < 0.5) {
-      el.style.removeProperty("--neck-mask");
-      return;
-    }
-    // Die Maske wirkt am Rand-Element (beim Panel der Glas-Körper aus bubble.ts) – daran messen.
-    const target = el.querySelector<HTMLElement>(":scope > .morph-body > .morph-rim") ?? el;
-    const r = target.getBoundingClientRect();
-    const k = target.offsetWidth > 0 ? r.width / target.offsetWidth : 1; // Gelee-scale des Panels
-    el.style.setProperty("--neck-mask", footMask((foot[0] - r.left) / k, (foot[1] - r.left) / k, atBottom, reach));
+  /** Kanten-Element samt Lage (vorab gemessen): x-Anfang auf dem Bildschirm, Gelee-scale. */
+  interface Rim {
+    el: HTMLElement;
+    left: number;
+    k: number;
+  }
+
+  function measureRim(el: HTMLElement | null): Rim | null {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { el, left: r.left, k: el.offsetWidth > 0 ? r.width / el.offsetWidth : 1 };
+  }
+
+  /** Nur schreiben (gemessen wurde vorher) – und nur, wenn sich der Wert ändert. */
+  function setMask(rim: Rim | null, foot: [number, number] | null, atBottom: boolean, reach = 0) {
+    if (!rim) return;
+    const value = foot && reach >= 0.5 ? footMask((foot[0] - rim.left) / rim.k, (foot[1] - rim.left) / rim.k, atBottom, reach) : "";
+    if (rim.el.style.getPropertyValue("--neck-mask") === value) return;
+    if (value) rim.el.style.setProperty("--neck-mask", value);
+    else rim.el.style.removeProperty("--neck-mask");
   }
 
   function animate(getEl: () => HTMLElement | undefined, leave: boolean) {
@@ -47,13 +59,14 @@
     const start = performance.now();
     let wasConnected = false;
     let wobbled = false;
-    let lastPanel: HTMLElement | undefined;
+    let barRadius: number | null = null; // einmal lesen: getComputedStyle pro Bild kostet
+    const rims = new Set<HTMLElement>();
     const clear = () => {
       fillPath.setAttribute("d", "");
       rimPath.setAttribute("d", "");
       setNeckScene(null);
-      setMask(document.querySelector(".bar"), null, false);
-      if (lastPanel) setMask(lastPanel, null, true);
+      for (const el of rims) el.style.removeProperty("--neck-mask");
+      rims.clear();
     };
     const frame = () => {
       if (id !== run) return;
@@ -64,20 +77,25 @@
         clear();
         return;
       }
-      lastPanel = el;
+      // --- erst messen ---
       const p = clippedShape(el);
       const b = bar.getBoundingClientRect();
-      const barBox: RoundBox = { x: b.left, y: b.top, width: b.width, height: b.height, radius: parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0 };
+      barRadius ??= parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
+      const barRim = measureRim(bar.querySelector<HTMLElement>(":scope > .bar-rims"));
+      const panelRim = measureRim(el.querySelector<HTMLElement>(":scope > .morph-body > .morph-rim"));
+      // --- dann schreiben ---
+      for (const rim of [barRim, panelRim]) if (rim) rims.add(rim.el);
+      const barBox: RoundBox = { x: b.left, y: b.top, width: b.width, height: b.height, radius: barRadius };
       const state = neckState({ x: p.x, y: p.y, width: p.width, height: p.height, radius: p.radius }, barBox, t, leave);
       if (!state) {
         clear();
       } else {
-        const outline = neckOutline(state.scene);
+        const outline = neckOutline(state.scene, 1.5);
         fillPath.setAttribute("d", outline.fill);
         rimPath.setAttribute("d", outline.rim);
         setNeckScene(state.scene);
-        setMask(bar, outline.barFoot, false, outline.barReach);
-        setMask(el, outline.panelFoot, true, outline.panelReach);
+        setMask(barRim, outline.barFoot, false, outline.barReach);
+        setMask(panelRim, outline.panelFoot, true, outline.panelReach);
         // Das Dock wackelt mit: wenn der Hals reißt bzw. am Ende eingesogen wird.
         if (!wobbled && (leave ? t >= 0.97 : wasConnected && !state.connected)) {
           wobbled = true;
@@ -112,13 +130,11 @@
     <clipPath id="neck-inside">
       <use href="#neck-fill" />
     </clipPath>
-    <filter id="neck-soft" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="4" />
-    </filter>
   </defs>
   <path id="neck-fill" bind:this={fillPath} class="fill" d="" />
   <g clip-path="url(#neck-inside)">
     <use href="#neck-rim" class="glow" />
+    <use href="#neck-rim" class="glow core" />
     <use href="#neck-rim" class="groove" />
     <path id="neck-rim" bind:this={rimPath} class="edge" d="" />
   </g>
@@ -155,10 +171,14 @@
     stroke: rgb(0 0 0 / 0.14);
     stroke-width: 5;
   }
-  /* Licht sammelt sich innen an der Kante (wie die Linse am Panel-Rand) */
+  /* Licht sammelt sich innen an der Kante (wie die Linse am Panel-Rand): zwei breite, schwache
+     Striche übereinander statt Weichzeichner (der würde jedes Bild neu gerechnet). */
   .glow {
-    stroke: rgb(255 255 255 / 0.22);
-    stroke-width: 16;
-    filter: url(#neck-soft);
+    stroke: rgb(255 255 255 / 0.07);
+    stroke-width: 14;
+  }
+  .glow.core {
+    stroke: rgb(255 255 255 / 0.08);
+    stroke-width: 7;
   }
 </style>

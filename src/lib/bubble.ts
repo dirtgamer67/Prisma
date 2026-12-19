@@ -58,7 +58,6 @@ export function bubble(node: HTMLElement, { leave = false, duration }: { leave?:
           node.style.removeProperty("scale");
           node.style.removeProperty("translate");
           node.style.removeProperty("--content-o");
-          node.style.removeProperty("--neck-mask");
           node.classList.remove("morphing");
           node.querySelector(":scope > .morph-body")?.remove();
           return;

@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/Dock.svelte": {
-    "mtime": 1797717546.9210413,
-    "seen": 1797719725.0924091,
-    "ast_hash": "8c51539ea5b9d70d0b49c911d0c86e2f",
+    "mtime": 1797719953.3170128,
+    "seen": 1797720220.586869,
+    "ast_hash": "7a4dba5569941aeed53d236c5981b3b6",
     "semantic_hash": ""
   },
   "src/lib/components/DockIcon.svelte": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797717670.932724,
-    "seen": 1797719725.0924091,
-    "ast_hash": "99f7f4a2d23302d505dd9e5fa960cfdf",
+    "mtime": 1797720215.2823806,
+    "seen": 1797720220.586869,
+    "ast_hash": "a336c1b1c4a141c3c7ddae8ee9f711a0",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -1146,9 +1146,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/panel_glass.rs": {
-    "mtime": 1797717459.435639,
-    "seen": 1797719725.0924091,
-    "ast_hash": "dbd4fce4a6247a51930be671b4d95df0",
+    "mtime": 1797719986.8365672,
+    "seen": 1797720220.586869,
+    "ast_hash": "f2e287c629d081c39be8a3b4eb620860",
     "semantic_hash": ""
   },
   "src-tauri/src/window_glass.rs": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "src/lib/bubble.ts": {
-    "mtime": 1797716744.8626008,
-    "seen": 1797719725.0924091,
-    "ast_hash": "a37a41d097754587713c14603177eced",
+    "mtime": 1797719960.0769777,
+    "seen": 1797720220.586869,
+    "ast_hash": "301002b1f4ec314018d21c684f4623c2",
     "semantic_hash": ""
   },
   "src/lib/calendar.test.ts": {
@@ -1296,9 +1296,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/PanelNeck.svelte": {
-    "mtime": 1797717145.6156642,
-    "seen": 1797719725.0924091,
-    "ast_hash": "185c0018c79bcb92c58982f5ef98eab0",
+    "mtime": 1797719953.3025906,
+    "seen": 1797720220.586869,
+    "ast_hash": "63e631d1881db1951975ebe5d578e46b",
     "semantic_hash": ""
   },
   "src/lib/morph.test.ts": {
@@ -1338,21 +1338,21 @@
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/mod.rs": {
-    "mtime": 1797717459.4042554,
-    "seen": 1797719725.0924091,
-    "ast_hash": "e6cea4e30b03e2911311a1842b7f0848",
+    "mtime": 1797719986.8355672,
+    "seen": 1797720220.586869,
+    "ast_hash": "7cafcd59c4ddbc13fcbcfb335abf32ec",
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/render.rs": {
-    "mtime": 1797717332.946264,
-    "seen": 1797719725.0924091,
-    "ast_hash": "dfd3ec274d5e2680a7607112e3ecdccf",
+    "mtime": 1797719986.8086603,
+    "seen": 1797720220.586869,
+    "ast_hash": "77d957b0b39ab9c0ee642ac72e599f09",
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/paint.rs": {
-    "mtime": 1797717332.947451,
-    "seen": 1797719725.0924091,
-    "ast_hash": "385177e041e40fd7f0b02ad806b793da",
+    "mtime": 1797719986.8264854,
+    "seen": 1797720220.586869,
+    "ast_hash": "fec2531aec413fed7fbbc1daa1d7b2e8",
     "semantic_hash": ""
   },
   "src-tauri/src/hyperglass/screens.rs": {

@@ -90,8 +90,16 @@ pub fn update(
     let label = label_for(dock);
     let window = app.get_window(&label).ok_or_else(|| format!("Panel-Glas {label} fehlt"))?;
     let hwnd = HWND(window.hwnd().map_err(|e| format!("Panel-Glas-Handle: {e}"))?.0); // Tauri nutzt eine ältere windows-Crate
-    let radius = (f64::from(f32::from_bits(RADIUS.load(Ordering::Relaxed))) * scale).round() as i32;
+    let mut radius = (f64::from(f32::from_bits(RADIUS.load(Ordering::Relaxed))) * scale).round() as i32;
     let neck = neck.filter(|_| crate::hyperglass::is_real(hwnd)).and_then(|n| crate::neck_glass::panel_area(&n).map(|area| (n, area)));
+    // Mit Hals: Ecken wie die sichtbare Blase (ihr Radius ändert sich beim Morph); das Panel
+    // selbst sind dann die eigenen Rechtecke – der Hals verschmilzt nur noch mit dem Balken.
+    let neck = neck.map(|(mut n, area)| {
+        if let Some((_, r)) = n.panel.take() {
+            radius = r.round() as i32;
+        }
+        (n, area)
+    });
     let mut wanted = wanted_shape(ENABLED.load(Ordering::Relaxed) && !hidden, origin, size, radius, rects);
     if let Some(shape) = wanted.as_mut() {
         shape.neck = neck;

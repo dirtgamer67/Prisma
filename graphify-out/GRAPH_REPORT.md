@@ -1,17 +1,17 @@
 # Graph Report - Prisma  (2026-12-19)
 
 ## Corpus Check
-- 220 files · ~100,759 words
+- 220 files · ~101,180 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .icns 1, .ico 1)
 
 ## Summary
-- 2571 nodes · 5207 edges · 119 communities (104 shown, 15 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 148 edges (avg confidence: 0.83)
+- 2574 nodes · 5210 edges · 117 communities (102 shown, 15 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 147 edges (avg confidence: 0.83)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e6f2d815`
+- Built from commit: `367e6acd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -34,7 +34,7 @@
 - thumbnails.rs
 - MusicScene.svelte
 - api.ts
-- taskbar.rs
+- appbar.rs
 - window_tracker.rs
 - settings.rs
 - MiniPlayer.svelte
@@ -95,12 +95,12 @@
 - bubble.ts
 - paint.rs
 - queue.test.ts
-- start
+- reportError
 - merge.rs
 - hashmap
 - types.ts
 - power.rs
-- dock_glass.rs
+- taskbar.rs
 - render.rs
 - glassShape
 - sceneIntro.ts
@@ -113,10 +113,10 @@
 - to_wide
 - settings_window.rs
 - PCWSTR
-- screens.rs
+- queue.rs
 - logging.rs
-- results.ts
-- createPreviewHover
+- AppState
+- createGlassFollow
 - neck_glass.rs
 - PanelNeck.svelte
 - panel_glass.rs
@@ -124,12 +124,10 @@
 - YoutubeLyrics
 - accept
 - audio_sessions.rs
-- get_queue
-- vitest
+- apply
 - paths.rs
 - TrayIcon
 - state.rs
-- IconKey
 
 ## God Nodes (most connected - your core abstractions)
 1. `reportError()` - 63 edges
@@ -139,43 +137,43 @@
 5. `logged()` - 18 edges
 6. `createNowPlaying()` - 17 edges
 7. `to_wide()` - 17 edges
-8. `Neck` - 15 edges
-9. `bubble()` - 15 edges
-10. `createTimerState()` - 15 edges
+8. `bubble()` - 15 edges
+9. `createTimerState()` - 15 edges
+10. `Neck` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Aufbau des Docks` --references--> `onPointerMove()`  [INFERRED]
+  CLAUDE.md → src/lib/components/Dock.svelte
 - `Code-Regeln` --references--> `reportError()`  [INFERRED]
   CLAUDE.md → src/lib/api.ts
 - `Aufbau des Docks` --references--> `bubblesOff()`  [INFERRED]
   CLAUDE.md → src/lib/bubble.ts
-- `Aufbau des Docks` --references--> `onPointerMove()`  [INFERRED]
-  CLAUDE.md → src/lib/components/Dock.svelte
 - `Aufbau des Docks` --references--> `clear()`  [INFERRED]
   CLAUDE.md → src/lib/components/PanelNeck.svelte
-- `Aufbau des Docks` --references--> `neckOutline()`  [INFERRED]
-  CLAUDE.md → src/lib/glassMerge.ts
+- `Bekannte Grenzen` --references--> `seekTo()`  [INFERRED]
+  CLAUDE.md → src/lib/components/MiniPlayer.svelte
 
 ## Import Cycles
 - 1-file cycle: `src-tauri/src/hyperglass/mod.rs -> src-tauri/src/hyperglass/mod.rs`
 - 1-file cycle: `src-tauri/src/search_commands.rs -> src-tauri/src/search_commands.rs`
 - 1-file cycle: `src-tauri/src/shortcut.rs -> src-tauri/src/shortcut.rs`
-- 2-file cycle: `src-tauri/src/dock_window.rs -> src-tauri/src/docks.rs -> src-tauri/src/dock_window.rs`
 - 2-file cycle: `src-tauri/src/hyperglass/mod.rs -> src-tauri/src/hyperglass/render.rs -> src-tauri/src/hyperglass/mod.rs`
+- 2-file cycle: `src-tauri/src/dock_window.rs -> src-tauri/src/docks.rs -> src-tauri/src/dock_window.rs`
 - 3-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/window_filter.rs -> src-tauri/src/lib.rs`
-- 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
+- 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/fullscreen.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/fullscreen.rs`
 - 4-file cycle: `src-tauri/src/app_info.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/app_info.rs`
 - 5-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/win32.rs -> src-tauri/src/window_filter.rs -> src-tauri/src/lib.rs`
 - 5-file cycle: `src-tauri/src/fullscreen.rs -> src-tauri/src/monitors.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/fullscreen.rs`
 - 5-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/taskbar.rs -> src-tauri/src/monitors.rs -> src-tauri/src/lib.rs`
 
-## Communities (119 total, 15 thin omitted)
+## Communities (117 total, 15 thin omitted)
 
 ### Community 0 - "media.rs"
 Cohesion: 0.05
-Nodes (56): DeviceCallback, active_track(), Incoming, Gone, Lyrics, Queue, State, get_media() (+48 more)
+Nodes (55): DeviceCallback, Incoming, Gone, Lyrics, Queue, State, get_media(), current() (+47 more)
 
 ### Community 1 - "MusicVideo.svelte"
 Cohesion: 0.07
@@ -183,7 +181,7 @@ Nodes (53): logInfo(), applyPlayState(), captionTimers, driftStats, failed, fram
 
 ### Community 2 - "dock_window.rs"
 Cohesion: 0.11
-Nodes (23): BarRect, DOCK_HEIGHT, DOCK_LABEL, forward_appbar_messages(), GLASS_LABEL, glass_window(), LAST_LAYOUT, LAST_REGION (+15 more)
+Nodes (21): BarRect, DOCK_HEIGHT, forward_appbar_messages(), glass_window(), LAST_LAYOUT, LAST_REGION, Layout, MAGNIFY_ZONE (+13 more)
 
 ### Community 3 - "icons.rs"
 Cohesion: 0.12
@@ -194,12 +192,12 @@ Cohesion: 0.10
 Nodes (12): attach_behind_icons(), BROWSER_ARGS, cover_primary_monitor(), create(), find_icons_host(), make_child_style(), raise_within_wallpaper(), refit() (+4 more)
 
 ### Community 5 - "audio_capture.rs"
-Cohesion: 0.05
-Nodes (48): DOCK_ENABLED, dock_wants(), feed(), GAME_MODE, LEVELS_EVENT, Message, Levels, Stop (+40 more)
+Cohesion: 0.08
+Nodes (34): DOCK_ENABLED, dock_wants(), feed(), GAME_MODE, LEVELS_EVENT, Message, Levels, Stop (+26 more)
 
 ### Community 6 - "createDockMotion"
-Cohesion: 0.12
-Nodes (9): createDockMotion(), kick(), loop(), DockMotionOptions, MotionFrame, stepStrength(), setup(), createGlassFollow() (+1 more)
+Cohesion: 0.11
+Nodes (11): createDockMotion(), kick(), loop(), DockMotionOptions, MotionFrame, stepStrength(), setup(), createPreviewHover() (+3 more)
 
 ### Community 7 - "package.json"
 Cohesion: 0.06
@@ -214,8 +212,8 @@ Cohesion: 0.06
 Nodes (27): all(), apps(), dedupe(), deinstallieren_und_hilfe_werden_ausgeblendet(), doppelte_apps_nach_name_und_dateien_nach_pfad(), entry(), FILE_ATTRIBUTE_HIDDEN, file_name() (+19 more)
 
 ### Community 10 - "mod.rs"
-Cohesion: 0.09
-Nodes (23): NEXT_ID, ACTIVE, BAR_RADIUS, configure(), GAP_MS, gap_ms(), glaeser_aller_docks_und_popups(), handles() (+15 more)
+Cohesion: 0.10
+Nodes (20): NEXT_ID, ACTIVE, BAR_RADIUS, configure(), GAP_MS, gap_ms(), glaeser_aller_docks_und_popups(), handles() (+12 more)
 
 ### Community 11 - "fullscreen.rs"
 Cohesion: 0.13
@@ -226,12 +224,12 @@ Cohesion: 0.09
 Nodes (11): activate(), Activation, Focused, Launched, Minimized, bring_to_front(), close_all(), minimize_all() (+3 more)
 
 ### Community 13 - "bridge.rs"
-Cohesion: 0.09
-Nodes (17): check_origin(), CLIENTS, is_allowed_origin(), Latest, LATEST, MAX_CLIENTS, MAX_MESSAGE_BYTES, only_firefox_extensions_may_connect() (+9 more)
+Cohesion: 0.08
+Nodes (18): active_track(), check_origin(), CLIENTS, is_allowed_origin(), Latest, LATEST, MAX_CLIENTS, MAX_MESSAGE_BYTES (+10 more)
 
 ### Community 14 - "Dock.svelte"
 Cohesion: 0.05
-Nodes (56): onDockReset(), onRunningAppsChanged(), onTimerDone(), setDockLayout(), control, extraOf(), glassFollow, groupDividerShift (+48 more)
+Nodes (55): setDockLayout(), BUBBLE_FOLLOW_MS, control, extraOf(), glassFollow, groupDividerShift, groups, hover (+47 more)
 
 ### Community 15 - "thumbnails.rs"
 Cohesion: 0.11
@@ -242,31 +240,31 @@ Cohesion: 0.09
 Nodes (21): onAudioLevels(), onGameMode(), setVideoVisible(), accent, accentText, active, gameMode, hide() (+13 more)
 
 ### Community 17 - "api.ts"
-Cohesion: 0.04
-Nodes (58): activateApp(), AppSettings, AudioLevels, closeSettingsWindow(), getDockState(), getMasterVolume(), getNetworkState(), getQueue() (+50 more)
-
-### Community 18 - "taskbar.rs"
 Cohesion: 0.05
-Nodes (35): APP, appbar_data(), APPBAR_HWND, CALLBACK_MSG, current(), DOCK_RESET_EVENT, FULLSCREEN, GAME_MODE_EVENT (+27 more)
+Nodes (32): AppSettings, AudioLevels, getAppVolumes(), getMasterVolume(), getNetworkState(), getQueue(), launchNew(), onDockReset() (+24 more)
+
+### Community 18 - "appbar.rs"
+Cohesion: 0.09
+Nodes (14): APP, appbar_data(), APPBAR_HWND, CALLBACK_MSG, current(), DOCK_RESET_EVENT, FULLSCREEN, GAME_MODE_EVENT (+6 more)
 
 ### Community 19 - "window_tracker.rs"
 Cohesion: 0.10
-Nodes (12): DEBOUNCE_MS, EVENT_NAME, MSG_CHECK_FULLSCREEN, on_event(), run(), RunningApp, RunningState, SharedRunning (+4 more)
+Nodes (11): DEBOUNCE_MS, EVENT_NAME, MSG_CHECK_FULLSCREEN, on_event(), run(), RunningApp, RunningState, SharedRunning (+3 more)
 
 ### Community 20 - "settings.rs"
 Cohesion: 0.14
 Nodes (11): app(), broken_file_is_backed_up(), load_or_create(), missing_file_is_created(), pin_and_unpin_ignore_case(), PinnedApp, save(), save_and_load_roundtrip() (+3 more)
 
 ### Community 21 - "MiniPlayer.svelte"
-Cohesion: 0.07
-Nodes (34): mediaSeek(), { now }, offsetLabel, lyric, media, { now, miniOpen, showLyrics, ontoggleplayer }, progress, Props (+26 more)
+Cohesion: 0.08
+Nodes (29): mediaSeek(), lyric, media, { now, miniOpen, showLyrics, ontoggleplayer }, progress, video, clock, dragFraction (+21 more)
 
 ### Community 22 - "ControlCenter.svelte"
-Cohesion: 0.06
-Nodes (33): getAppVolumes(), getIcon(), setAppVolume(), apps, appVolume(), { control, timer, request, right, element = $bindable(), onlayout }, icons, loadIcons() (+25 more)
+Cohesion: 0.05
+Nodes (40): svelte, setAppVolume(), date, now, { onclick }, time, apps, appVolume() (+32 more)
 
 ### Community 23 - "lyrics.rs"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (19): API, best_match(), CACHE, clean_title(), clean_title_removes_video_noise_but_keeps_features(), empty_texts_count_as_missing(), fetch(), fetch_uncached() (+11 more)
 
 ### Community 24 - "control_commands.rs"
@@ -290,7 +288,7 @@ Cohesion: 0.08
 Nodes (9): BROADCASTING, CHANGED, COPYDATA_TRAY, FORWARD_TIMEOUT_MS, OWN, run(), start(), TASKBAR_CREATED (+1 more)
 
 ### Community 29 - "window_glass.rs"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (18): apply(), apply_acrylic(), create_for_popup(), current_theme(), ENABLED, glass_label(), glass_labels(), hide() (+10 more)
 
 ### Community 30 - "tauri.conf.json"
@@ -303,35 +301,35 @@ Nodes (16): background, scripts, browser_specific_settings, gecko, content_scrip
 
 ### Community 32 - "glassMerge.ts"
 Cohesion: 0.12
-Nodes (18): Blob, blobDistance(), boxDistance(), EMPTY, join(), key(), next(), march() (+10 more)
+Nodes (17): Blob, blobDistance(), boxDistance(), EMPTY, join(), key(), next(), march() (+9 more)
 
 ### Community 33 - "SettingsWindow.svelte"
-Cohesion: 0.11
-Nodes (17): @tauri-apps/api@^2, @tauri-apps/api, getAppSettings(), lyricsShown, musicMode, needsRestart, settings, Tab (+9 more)
+Cohesion: 0.10
+Nodes (20): @tauri-apps/api@^2, @tauri-apps/api, closeSettingsWindow(), getAppSettings(), setAppSetting(), close(), lyricsShown, musicMode (+12 more)
 
 ### Community 34 - "app_info.rs"
 Cohesion: 0.26
 Nodes (6): display_name(), explorer_has_a_description(), fallback_capitalizes_file_stem(), fallback_name(), file_description(), query()
 
 ### Community 35 - "nowPlaying.svelte.ts"
-Cohesion: 0.24
-Nodes (13): getLyrics(), getLyricsOffsets(), getMedia(), onLyricsOffsets(), onMediaChanged(), setLyricsOffset(), lineAt(), LyricLine (+5 more)
+Cohesion: 0.15
+Nodes (19): getLyrics(), getLyricsOffsets(), getMedia(), onLyricsOffsets(), onMediaChanged(), setLyricsOffset(), { now }, offsetLabel (+11 more)
 
 ### Community 36 - "ThemeSettings.svelte"
 Cohesion: 0.06
-Nodes (34): getTheme(), onThemeChanged(), setTheme(), active, change(), CORNERS, send, theme (+26 more)
+Nodes (35): getTheme(), onThemeChanged(), setTheme(), { label, hint, checked, onchange }, active, change(), CORNERS, send (+27 more)
 
 ### Community 37 - "audio_volume.rs"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (10): apps(), default_device(), endpoint_volume(), ensure_com(), enumerator(), master(), MasterVolume, sessions() (+2 more)
 
 ### Community 38 - "TimerAlert.svelte"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (14): progress, { timer, onclick }, minutes, progress, shown, { timer }, dateText, { timer, view, onview } (+6 more)
 
 ### Community 39 - "tray_click.rs"
-Cohesion: 0.12
-Nodes (3): click(), NIN_SELECT, notify_changed()
+Cohesion: 0.11
+Nodes (4): click(), NIN_SELECT, ICONS, notify_changed()
 
 ### Community 40 - "popup_window.rs"
 Cohesion: 0.27
@@ -346,12 +344,12 @@ Cohesion: 0.17
 Nodes (11): compilerOptions, allowJs, checkJs, esModuleInterop, forceConsistentCasingInFileNames, moduleResolution, resolveJsonModule, skipLibCheck (+3 more)
 
 ### Community 43 - "network.rs"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (12): current(), kind_follows_windows_flags(), kind_of(), LAST, NETWORK_EVENT, NetworkState, radio_on(), RADIOS (+4 more)
 
 ### Community 44 - "capture.rs"
-Cohesion: 0.08
-Nodes (3): FORMAT, LEVEL, Textures
+Cohesion: 0.06
+Nodes (15): Capture, create_device(), create_textures(), FORMAT, Gpu, LEVEL, read_small(), SendDevice (+7 more)
 
 ### Community 45 - "SceneClock.svelte"
 Cohesion: 0.12
@@ -359,15 +357,15 @@ Nodes (20): box, date, height, mapUrl, now, pull, time, vb (+12 more)
 
 ### Community 46 - "commands.rs"
 Cohesion: 0.12
-Nodes (30): activate_app(), close_window(), describe_windows(), DockState, focus_window(), get_dock_state(), get_icon(), get_lyrics() (+22 more)
+Nodes (19): close_window(), describe_windows(), DockState, focus_window(), get_queue(), hide_video_later(), logged(), LYRICS_OFFSETS_EVENT (+11 more)
 
 ### Community 48 - "glass_theme.rs"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (5): apply(), apply_label(), apply_to(), set_corners(), set_opacity()
 
 ### Community 49 - "theme.rs"
 Cohesion: 0.11
-Nodes (15): bringt_kaputte_werte_in_ordnung(), clamp01(), Corners, Round, Small, Square, get_theme(), GlassVariant (+7 more)
+Nodes (13): bringt_kaputte_werte_in_ordnung(), clamp01(), Corners, Round, Small, Square, GlassVariant, Clear (+5 more)
 
 ### Community 50 - "default.json"
 Cohesion: 0.33
@@ -390,24 +388,24 @@ Cohesion: 0.67
 Nodes (3): ensureSocket(), sendToDock(), tabs
 
 ### Community 62 - "docks.rs"
-Cohesion: 0.20
-Nodes (17): set_fullscreen_monitors(), CHANGES, create_secondary(), Dock, dock_label(), DOCKS, docks(), fensternamen_passen_zusammen() (+9 more)
+Cohesion: 0.17
+Nodes (20): set_fullscreen_monitors(), DOCK_LABEL, GLASS_LABEL, RESERVED_HEIGHT, CHANGES, create_secondary(), Dock, dock_label() (+12 more)
 
 ### Community 63 - "timer.rs"
 Cohesion: 0.16
 Nodes (16): YT_LYRICS_ARRIVED, change(), emit(), get_timer(), grenzen(), laeuft_ab_und_ist_dann_weg(), laeuft_pausiert_und_laeuft_weiter(), MAX_MS (+8 more)
 
 ### Community 64 - "morph.ts"
-Cohesion: 0.19
-Nodes (21): Aufbau des Docks, onPointerMove(), clamp01(), clippedRect(), clippedShape(), DONE(), jelly(), lerp() (+13 more)
+Cohesion: 0.20
+Nodes (20): Aufbau des Docks, clamp01(), clippedRect(), clippedShape(), DONE(), jelly(), lerp(), liftAt() (+12 more)
 
 ### Community 65 - "monitors.rs"
 Cohesion: 0.19
-Nodes (12): all(), collect(), hauptbildschirm_zuerst_dann_von_links(), Monitor, monitor(), order(), platz_unten_freihalten(), PRIMARY_FLAG (+4 more)
+Nodes (11): all(), collect(), hauptbildschirm_zuerst_dann_von_links(), monitor(), order(), platz_unten_freihalten(), PRIMARY_FLAG, rect() (+3 more)
 
 ### Community 66 - "StartMenu.svelte"
-Cohesion: 0.06
-Nodes (37): svelte, hidePopups(), openSearchResult(), date, now, { onclick }, time, close() (+29 more)
+Cohesion: 0.05
+Nodes (58): getIcon(), hidePopups(), onSearchOpened(), onStartOpened(), searchWeb(), loadIcons(), close(), entries (+50 more)
 
 ### Community 67 - "svelte"
 Cohesion: 0.14
@@ -422,7 +420,7 @@ Cohesion: 0.17
 Nodes (6): emit(), MASTER_EVENT, run(), start(), VolumeCallback, VolumeCallback_Impl
 
 ### Community 70 - "outside_click.rs"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (10): APP, dock_at(), DOCK_WINDOWS, on_mouse(), OUTSIDE_CLICK_EVENT, remember_docks(), run(), set_watching() (+2 more)
 
 ### Community 71 - "TrayOverflow.svelte"
@@ -430,20 +428,20 @@ Cohesion: 0.18
 Nodes (12): { tray, item, size = 26, onclicked }, hidden, pinned, { tray, open, ontoggle }, items, left, Props, { tray, centerX, element = $bindable(), onlayout, onclose } (+4 more)
 
 ### Community 72 - "WifiList.svelte"
-Cohesion: 0.18
-Nodes (13): wifiConnect(), wifiDisconnect(), wifiScan(), busy, choose(), connect(), disconnect(), message (+5 more)
+Cohesion: 0.16
+Nodes (14): wifiConnect(), wifiDisconnect(), wifiScan(), busy, choose(), connect(), disconnect(), message (+6 more)
 
 ### Community 73 - "videoMatch.js"
 Cohesion: 0.16
 Nodes (9): artists(), cleanTitle(), mainArtist(), normalize(), parseViews(), pickMusicVideo(), titleKeys(), Candidate (+1 more)
 
 ### Community 74 - "win32.rs"
-Cohesion: 0.12
-Nodes (6): is_top_level(), process_path(), to_raw(), top_level_windows(), uwp_app_pid(), window_info()
+Cohesion: 0.11
+Nodes (7): is_top_level(), process_path(), to_raw(), top_level_windows(), uwp_app_pid(), window_info(), Tracker
 
 ### Community 75 - "stay_visible.rs"
-Cohesion: 0.14
-Nodes (4): keep_restored(), MSG_RESTORE, restore_if_minimized(), SUBCLASS_ID
+Cohesion: 0.10
+Nodes (8): create(), keep_active_look(), make_tool_window(), on_main_thread(), keep_restored(), MSG_RESTORE, restore_if_minimized(), SUBCLASS_ID
 
 ### Community 76 - "window_proc"
 Cohesion: 0.46
@@ -454,7 +452,7 @@ Cohesion: 0.18
 Nodes (12): Props, current, { lines, index, media }, next, playing, Props, words, Props (+4 more)
 
 ### Community 78 - "start_commands.rs"
-Cohesion: 0.35
+Cohesion: 0.40
 Nodes (7): Anchor, GAP, hide_popups(), placement(), power_action(), START, toggle_start_menu()
 
 ### Community 79 - "bluetooth.rs"
@@ -466,32 +464,32 @@ Cohesion: 0.21
 Nodes (6): findAll(), lrcTime(), readTimedLyrics(), sourceText(), ReadResult, YtLyrics
 
 ### Community 81 - "bubble.ts"
-Cohesion: 0.16
-Nodes (15): bubble(), BUBBLE_FOLLOW_MS, BUBBLE_IN_MS, BUBBLE_OUT_MS, bubblesOff(), morphSize(), placeBody(), spring() (+7 more)
+Cohesion: 0.19
+Nodes (13): bubble(), BUBBLE_IN_MS, bubblesOff(), morphSize(), placeBody(), spring(), GlassShapeOptions, keyframes() (+5 more)
 
 ### Community 82 - "paint.rs"
-Cohesion: 0.28
-Nodes (3): Wanted, Area, paint_window()
+Cohesion: 0.17
+Nodes (10): Small, frame_arrived(), hide(), render_loop(), Wanted, Area, paint_window(), Surfaces (+2 more)
 
 ### Community 83 - "queue.test.ts"
 Cohesion: 0.33
 Nodes (7): toItem(), upcoming(), data(), Entry, entry(), Item, runs()
 
-### Community 84 - "start"
-Cohesion: 0.18
-Nodes (10): create_device(), create_textures(), Gpu, read_small(), SendDevice, Small, start(), winrt_device() (+2 more)
+### Community 84 - "reportError"
+Cohesion: 0.08
+Nodes (26): activateApp(), getDockState(), getTimer(), mediaControl(), onTimerChanged(), onTrayChanged(), openSearchResult(), reportError() (+18 more)
 
 ### Community 85 - "merge.rs"
 Cohesion: 0.33
 Nodes (14): Blob, blob(), bounds(), combine(), Field, getrennter_hals_laesst_luft(), grenzen_umfassen_den_hals(), Neck (+6 more)
 
 ### Community 87 - "types.ts"
-Cohesion: 0.07
-Nodes (34): describeWindows(), showThumbnails(), { item, icon, scale, shift, launching, quiet = false, element = $bindable(), onactivate, onmenu, onhover }, Props, { panels, control, tray, now, musicMode, lyrics, menu, timer, onlayout }, Props, { item, icon, anchorX, entries, element = $bindable(), onlayout, onclose }, left (+26 more)
+Cohesion: 0.08
+Nodes (26): describeWindows(), showThumbnails(), { item, icon, scale, shift, launching, quiet = false, element = $bindable(), onactivate, onmenu, onhover }, Props, { item, icon, anchorX, entries, element = $bindable(), onlayout, onclose }, left, Props, { item, icon, anchorX, element = $bindable(), onlayout, onfocus, onclosewindow, onpointerenter, onpointerleave } (+18 more)
 
-### Community 89 - "dock_glass.rs"
-Cohesion: 0.23
-Nodes (4): create(), keep_active_look(), make_tool_window(), on_main_thread()
+### Community 89 - "taskbar.rs"
+Cohesion: 0.11
+Nodes (13): default_work_area(), EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, is_autohide(), OWN_TRAY_TITLE, primary_monitor(), REPLACING (+5 more)
 
 ### Community 90 - "render.rs"
 Cohesion: 0.25
@@ -510,12 +508,12 @@ Cohesion: 0.26
 Nodes (10): { media, videoId, nextVideoId, onshowing }, plan, preloadFor, EMPTY_PLAN, other(), planSlots(), PRELOAD_LEAD_MS, preloadDelay() (+2 more)
 
 ### Community 95 - "neckFlow.ts"
-Cohesion: 0.31
-Nodes (10): RoundBox, absorb(), BREAK_TIME, clamp(), NeckState, neckState(), reachAt(), smooth() (+2 more)
+Cohesion: 0.29
+Nodes (10): MergeScene, absorb(), BREAK_TIME, clamp(), NeckState, neckState(), reachAt(), smooth() (+2 more)
 
 ### Community 97 - "createDockPanels"
-Cohesion: 0.18
-Nodes (4): onOutsideClick(), watchOutsideClicks(), createDockPanels(), toggle()
+Cohesion: 0.13
+Nodes (7): onOutsideClick(), watchOutsideClicks(), ControlView, createDockPanels(), toggle(), Options, PanelName
 
 ### Community 98 - "shortcut.rs"
 Cohesion: 0.21
@@ -526,88 +524,80 @@ Cohesion: 0.28
 Nodes (8): launch(), open_uri(), show_in_folder(), extract(), extract_at(), launch_new(), show_in_folder(), to_wide()
 
 ### Community 100 - "settings_window.rs"
-Cohesion: 0.26
+Cohesion: 0.29
 Nodes (6): AppSettings, close_settings_window(), get_app_settings(), open_settings_window(), set_app_setting(), SETTINGS_LABEL
 
-### Community 102 - "screens.rs"
-Cohesion: 0.23
-Nodes (5): Capture, CaptureHandle, CAPTURES, origin(), sync()
+### Community 102 - "queue.rs"
+Cohesion: 0.18
+Nodes (13): APP, current(), init(), is_allowed_image(), item(), MAX_ITEMS, MAX_TEXT_CHARS, only_youtube_images_over_https() (+5 more)
 
 ### Community 103 - "logging.rs"
 Cohesion: 0.17
 Nodes (3): KEEP_OLD_LOGS, MAX_LOG_SIZE, plugin()
 
-### Community 104 - "results.ts"
-Cohesion: 0.14
-Nodes (25): calculate(), peek(), power(), primary(), product(), sum(), take(), unary() (+17 more)
-
-### Community 105 - "createPreviewHover"
+### Community 104 - "AppState"
 Cohesion: 0.23
-Nodes (4): createPreviewHover(), later(), DEFAULT_PREVIEW_DELAYS, PreviewHoverOptions
+Nodes (14): activate_app(), get_dock_state(), get_icon(), get_lyrics(), get_lyrics_offsets(), get_lyrics_visible(), get_music_video_enabled(), quit_app() (+6 more)
 
 ### Community 106 - "neck_glass.rs"
 Cohesion: 0.36
 Nodes (8): NeckScene, panel_area(), panel_flaeche_endet_am_balken(), rechnet_mit_skalierung_und_versatz(), scene(), SceneBlob, SceneBox, to_px()
 
 ### Community 107 - "PanelNeck.svelte"
-Cohesion: 0.25
-Nodes (11): animate(), clear(), frame(), footMask(), { panels }, setMask(), BAR_WOBBLE_MS, barJellyFrames() (+3 more)
+Cohesion: 0.18
+Nodes (15): BUBBLE_OUT_MS, animate(), clear(), frame(), footMask(), measureRim(), { panels }, Rim (+7 more)
 
 ### Community 108 - "panel_glass.rs"
-Cohesion: 0.12
-Nodes (14): configure(), create(), destroy(), ENABLED, label_for(), namen_der_panel_glaeser(), PxRect, RADIUS (+6 more)
+Cohesion: 0.13
+Nodes (15): is_real(), configure(), create(), destroy(), ENABLED, label_for(), namen_der_panel_glaeser(), PxRect (+7 more)
 
 ### Community 109 - "coverColor.ts"
-Cohesion: 0.29
-Nodes (6): accentFromImage(), accentFromPixels(), luminance(), MIN_TEXT_LUMINANCE, readable(), Rgb
+Cohesion: 0.16
+Nodes (8): pick(), vitest, accentFromImage(), accentFromPixels(), luminance(), MIN_TEXT_LUMINANCE, readable(), Input
 
 ### Community 110 - "YoutubeLyrics"
 Cohesion: 0.38
-Nodes (6): store_youtube_lyrics(), youtube_lyrics(), pick(), youtube_plain_text_fills_gaps_but_never_beats_timestamps(), youtube_timestamps_win_over_lrclib(), YoutubeLyrics
+Nodes (5): youtube_lyrics(), pick(), youtube_plain_text_fills_gaps_but_never_beats_timestamps(), youtube_timestamps_win_over_lrclib(), YoutubeLyrics
 
 ### Community 111 - "accept"
-Cohesion: 0.53
-Nodes (5): accept(), handle_text(), Notify, serve(), start()
+Cohesion: 0.36
+Nodes (7): accept(), handle_text(), Notify, serve(), start(), store_youtube_lyrics(), update()
 
 ### Community 112 - "audio_sessions.rs"
 Cohesion: 0.40
 Nodes (10): AppVolume, group(), name_of(), RawSession, session(), session_key(), several_sessions_of_one_app_become_one_row(), SYSTEM_KEY (+2 more)
 
-### Community 114 - "vitest"
-Cohesion: 0.29
-Nodes (3): pick(), vitest, Input
+### Community 113 - "apply"
+Cohesion: 0.42
+Nodes (8): apply(), explorer_tray(), hide(), is_own_tray(), is_replacing(), on_window_shown(), secondary_trays(), tray_window()
 
 ### Community 115 - "paths.rs"
 Cohesion: 0.39
 Nodes (6): logs_dir(), normalize(), prisma_dir(), same_path(), same_path_ignores_case_and_slashes(), settings_file()
 
 ### Community 116 - "TrayIcon"
-Cohesion: 0.38
-Nodes (5): TrayIcon, exe_of(), ICONS, items(), owner_of()
-
-### Community 118 - "IconKey"
-Cohesion: 0.50
-Nodes (3): IconKey, Guid, Owner
+Cohesion: 0.27
+Nodes (7): IconKey, Guid, Owner, TrayIcon, exe_of(), items(), owner_of()
 
 ## Knowledge Gaps
-- **28 isolated node(s):** `Empty`, `Bar`, `Expanded`, `Extension`, `Properties` (+23 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 878 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **28 isolated node(s):** `Gone`, `Lyrics`, `Queue`, `State`, `Extension` (+23 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 879 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `MusicVideo.svelte`, `createDockMotion`, `package.json`, `Dock.svelte`, `MusicScene.svelte`, `MiniPlayer.svelte`, `glassMerge.ts`, `nowPlaying.svelte.ts`, `ThemeSettings.svelte`, `TimerAlert.svelte`, `SceneClock.svelte`, `CalendarView.svelte`, `morph.ts`, `StartMenu.svelte`, `videoMatch.js`, `SceneLyrics.svelte`, `ytLyrics.test.ts`, `bubble.ts`, `queue.test.ts`, `types.ts`, `sceneIntro.ts`, `SceneVideos.svelte`, `neckFlow.ts`, `results.ts`, `createPreviewHover`, `PanelNeck.svelte`, `coverColor.ts`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
-- **What connects `Empty`, `Bar`, `Expanded` to the rest of the system?**
+- **Why does `vitest` connect `coverColor.ts` to `MusicVideo.svelte`, `createDockMotion`, `package.json`, `Dock.svelte`, `MusicScene.svelte`, `MiniPlayer.svelte`, `glassMerge.ts`, `nowPlaying.svelte.ts`, `ThemeSettings.svelte`, `TimerAlert.svelte`, `SceneClock.svelte`, `CalendarView.svelte`, `morph.ts`, `StartMenu.svelte`, `videoMatch.js`, `SceneLyrics.svelte`, `ytLyrics.test.ts`, `bubble.ts`, `queue.test.ts`, `types.ts`, `sceneIntro.ts`, `SceneVideos.svelte`, `neckFlow.ts`, `createGlassFollow`, `PanelNeck.svelte`?**
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **What connects `Gone`, `Lyrics`, `Queue` to the rest of the system?**
   _28 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `media.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.05297297297297297 - nodes in this community are weakly interconnected._
-- **Why does `reportError()` connect `api.ts` to `SettingsWindow.svelte`, `StartMenu.svelte`, `svelte`, `ThemeSettings.svelte`, `createDockPanels`, `nowPlaying.svelte.ts`, `WifiList.svelte`, `SceneClock.svelte`, `Dock.svelte`, `MusicScene.svelte`, `bubble.ts`, `MiniPlayer.svelte`, `ControlCenter.svelte`, `types.ts`, `content.js`, `glassShape`?**
+  _Cohesion score 0.05092276144907724 - nodes in this community are weakly interconnected._
+- **Why does `reportError()` connect `reportError` to `SettingsWindow.svelte`, `StartMenu.svelte`, `svelte`, `ThemeSettings.svelte`, `createDockPanels`, `nowPlaying.svelte.ts`, `WifiList.svelte`, `SceneClock.svelte`, `Dock.svelte`, `MusicScene.svelte`, `api.ts`, `bubble.ts`, `MiniPlayer.svelte`, `ControlCenter.svelte`, `types.ts`, `content.js`, `glassShape`?**
   _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **Should `MusicVideo.svelte` be split into smaller, more focused modules?**
   _Cohesion score 0.0701344243132671 - nodes in this community are weakly interconnected._
-- **Why does `svelte` connect `StartMenu.svelte` to `MusicVideo.svelte`, `svelte`, `package.json`, `WifiList.svelte`, `SceneClock.svelte`, `Dock.svelte`, `SceneLyrics.svelte`, `MusicScene.svelte`, `api.ts`, `MiniPlayer.svelte`, `ControlCenter.svelte`, `types.ts`, `SceneVideos.svelte`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **Why does `Prisma` connect `content.js` to `morph.ts`?**
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `dock_window.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.10588235294117647 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1140819964349376 - nodes in this community are weakly interconnected._

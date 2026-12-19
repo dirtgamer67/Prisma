@@ -443,8 +443,6 @@
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
-    -webkit-mask-image: var(--neck-mask, none);
-    mask-image: var(--neck-mask, none);
     box-shadow:
       inset 0 0 0 2px var(--pulse),
       inset 0 0 calc(8px + var(--bass, 0) * 26px) color-mix(in srgb, var(--pulse) calc(30% + var(--bass, 0) * 50%), transparent),

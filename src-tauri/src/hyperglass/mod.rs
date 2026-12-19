@@ -213,7 +213,7 @@ pub fn hide(hwnd: HWND) {
 }
 
 fn render_loop() {
-    let mut surfaces: HashMap<isize, (layered::Surface, Option<paint::Area>)> = HashMap::new();
+    let mut surfaces = paint::Surfaces::new();
     // Pro Bildschirm: weichgezeichnetes Bild + mit welcher Unschärfe es gerechnet wurde.
     let mut backdrops: HashMap<isize, (Backdrop, usize)> = HashMap::new();
     // Letztes Rohbild jedes Bildschirms (für neues Weichzeichnen nach Theme-Änderung).
@@ -265,7 +265,8 @@ fn render_loop() {
                 backdrops.insert(monitor, (paint::to_backdrop(small, *origin, blur), blur));
             }
             let Some((back, _)) = backdrops.get(&monitor) else { continue };
-            if let Err(err) = paint::paint_window(*raw_hwnd, wanted, back, &mut surfaces) {
+            let shape_only = !(fresh.contains(&monitor) || repaint_all || stale_blur || needs_backdrop);
+            if let Err(err) = paint::paint_window(*raw_hwnd, wanted, back, &mut surfaces, shape_only) {
                 log::error!("Glas zeichnen: {err}");
             }
         }
