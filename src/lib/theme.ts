@@ -88,6 +88,8 @@ export function themeVars(theme: Theme): Record<string, string> {
     // Musik-Modus: immer „Klar“ (Glas über Video, Apples Regel), Unschärfe per CSS in der Seite.
     "--scene-bg": `rgba(${rgb}, ${scene ? round3(0.2 + theme.strength * 0.4) : 0.55})`,
     "--scene-filter": scene && blurOn ? `blur(${Math.round(6 + theme.blur * 18)}px) saturate(1.6)` : "none",
+    // Glas-Uhr im Musik-Modus an (1) oder klassische Ziffern (0) – SceneClock.svelte.
+    "--scene-glass": scene ? "1" : "0",
     "--glass-edge": `rgba(255, 255, 255, ${round3(sheen * 0.44)})`,
     "--glass-sheen": `linear-gradient(180deg, rgba(255, 255, 255, ${round3(sheenTop(sheen))}), rgba(255, 255, 255, ${round3(sheen * 0.04)}))`,
     "--glass-tint": `rgba(${rgbOf(theme.tint)}, ${round3(theme.strength)})`,

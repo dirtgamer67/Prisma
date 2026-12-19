@@ -39,6 +39,8 @@ describe("Liquid Glass", () => {
     expect(themeVars({ ...DEFAULT_THEME, panels: false })["--panel-bg"]).toBe("rgba(24, 24, 32, 0.94)");
     expect(themeVars({ ...DEFAULT_THEME, blur: 0 })["--window-bg"]).toBe("rgba(24, 24, 32, 0.94)");
     expect(themeVars({ ...DEFAULT_THEME, scene: false })["--scene-filter"]).toBe("none");
+    expect(themeVars({ ...DEFAULT_THEME, scene: false })["--scene-glass"]).toBe("0");
+    expect(themeVars(DEFAULT_THEME)["--scene-glass"]).toBe("1");
     expect(themeVars({ ...DEFAULT_THEME, reduceTransparency: true })["--scene-filter"]).toBe("none");
     expect(themeVars({ ...DEFAULT_THEME, corners: "small" })["--panel-radius"]).toBe("10px");
   });
