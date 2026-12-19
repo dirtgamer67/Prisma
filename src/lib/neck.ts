@@ -62,7 +62,9 @@ export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   if (p < BREAK_AT) {
     const q = p / BREAK_AT;
     // dicke, runde Taille, die erst ganz am Ende abschnürt (wie ein Tropfen kurz vorm Abreißen)
-    const a = topEnd * 0.64 * (1 - q * q * q) ** 0.8 + 0.5;
+    // Die Taille bleibt bis zum Riss rund (nie dünner als `aMin`) – sonst entsteht eine Spitze.
+    const aMin = Math.max(3, topEnd * 0.16);
+    const a = aMin + (topEnd * 0.64 - aMin) * (1 - q * q * q) ** 0.8;
     const ym = g.top + h * (0.5 + 0.12 * q); // Taille rutscht zum Balken hin
     const yt = formY(topEnd);
     const side = (sgn: number) =>
@@ -80,10 +82,11 @@ export function neckPaths(g: NeckGeometry, p: number): NeckPaths {
   // eingesogen – sie sinken ein, wippen einmal kurz hoch und verschwinden.
   const s = (p - BREAK_AT) / (1 - BREAK_AT);
   const k = absorb(s);
-  const len = (h / 2) * k;
+  const len = (h / 2) * k * 0.75;
   if (len < 0.4) return { fill: "", edges: "" };
   const drop = (base: (d: number) => number, dir: number, wide: number) => {
-    const w = wide * (0.5 + 0.5 * (1 - s)) * (1 + 0.35 * (1 - k)); // flacher = breiter (Gelee)
+    // flacher = breiter (Gelee); nie schmaler als lang, damit die Kuppe rund bleibt
+    const w = Math.max(wide * (0.5 + 0.5 * (1 - s)) * (1 + 0.35 * (1 - k)), len * 1.1);
     const tip = (d: number) => r(base(d) + dir * len);
     const side = (sgn: number) =>
       `C ${x(sgn * w)} ${r(base(sgn * w))} ${x(sgn * w)} ${r(base(sgn * w) + dir * len * 0.35)} ${x(sgn * w * 0.9)} ${r(base(sgn * w) + dir * len * 0.58)}` +

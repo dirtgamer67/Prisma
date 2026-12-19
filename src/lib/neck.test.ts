@@ -16,10 +16,11 @@ describe("neckPaths", () => {
       return 200 - nums[6]; // x der Taille links (4. Punkt)
     };
     expect(waist(0.1)).toBeGreaterThan(waist(0.4));
-    expect(waist(BREAK_AT - 0.001)).toBeLessThan(3);
+    expect(waist(BREAK_AT - 0.001)).toBeLessThan(20);
+    expect(waist(BREAK_AT - 0.001)).toBeGreaterThan(5); // bleibt rund, keine Spitze
   });
   it("nach dem Riss zwei Nasen, am Ende nichts", () => {
-    expect(neckPaths(g, BREAK_AT + 0.05).fill.split("Z").length - 1).toBe(2);
+    expect(neckPaths(g, BREAK_AT + 0.02).fill.split("Z").length - 1).toBe(2);
     expect(neckPaths(g, 1).fill).toBe("");
   });
   it("Tropfen sinkt ein, wippt kurz hoch und ist weg", () => {
