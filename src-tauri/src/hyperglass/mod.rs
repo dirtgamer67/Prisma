@@ -111,7 +111,13 @@ pub fn handles(label: &str) -> bool {
 
 /// Glas-Fenster vorbereiten: aus der Aufnahme nehmen (sonst sähe es sich selbst) und als
 /// Layered-Fenster frisch setzen (vorher gesetzte Durchsichtigkeit stört UpdateLayeredWindow).
+/// Nur beim ersten Mal: Wer das Layered-Bit später nochmal aus- und einschaltet, während der
+/// Zeichen-Thread gerade malt, bekommt „Falscher Parameter“ (Startmenü ruft das pro Bild auf).
 pub fn prepare(hwnd: HWND) {
+    let first = SHARED.0.lock().map(|shared| !shared.prepared.contains(&win32::to_raw(hwnd))).unwrap_or(false);
+    if !first {
+        return;
+    }
     // SAFETY: eigenes Fenster; nur Stil-Bits und Anzeige-Eigenschaft.
     unsafe {
         // Durchsichtige Tauri-Fenster haben keine Umleitungs-Bitmap (WS_EX_NOREDIRECTIONBITMAP) –

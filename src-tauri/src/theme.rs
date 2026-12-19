@@ -50,6 +50,8 @@ pub enum GlassVariant {
 pub struct Theme {
     /// Tönung des Glases als „#rrggbb“.
     pub tint: String,
+    /// Tönung an? Aus = Balken und Panels fast farblos, nur noch das Glas (CSS in theme.ts).
+    pub tinted: bool,
     /// Wie stark die Tönung deckt (0 = keine Farbe, 1 = ganz deckend). Macht das CSS des Balkens.
     pub strength: f32,
     /// Unschärfe des Glases (0 = aus, scharfer Hintergrund; 1 = volles Acrylic).
@@ -77,6 +79,7 @@ impl Default for Theme {
         // Entspricht der Optik vor den Themes.
         Self {
             tint: "#181820".into(),
+            tinted: true,
             strength: 0.35,
             blur: 1.0,
             sheen: 0.5,

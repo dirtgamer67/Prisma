@@ -8,6 +8,8 @@ export type GlassVariant = "regular" | "clear";
 export interface Theme {
   /** Tönung des Glases, „#rrggbb“. */
   tint: string;
+  /** Tönung an? Aus = Glasflächen fast farblos (nur mit echtem Glas dahinter, sonst wäre Text unlesbar). */
+  tinted: boolean;
   /** Deckkraft der Tönung 0..1 (1 = Balken ganz in der Farbe). */
   strength: number;
   /** Unschärfe des Glases 0..1 (0 = aus, scharfer Hintergrund). */
@@ -35,6 +37,7 @@ export type Look = Pick<Theme, "tint" | "strength" | "blur" | "sheen" | "corners
 
 export const DEFAULT_THEME: Theme = {
   tint: "#181820",
+  tinted: true,
   strength: 0.35,
   blur: 1,
   sheen: 0.5,
@@ -62,6 +65,9 @@ export const PRESETS: { name: string; theme: Look }[] = [
 const RADIUS: Record<Corners, number> = { round: 8, small: 4, square: 0 };
 /** Ecken der schwebenden Panels – gleich wie `Corners::panel_radius` in theme.rs (Glas-Form). */
 const PANEL_RADIUS: Record<Corners, number> = { round: 18, small: 10, square: 0 };
+
+/** Tönung aus: nur ein Hauch Farbe, damit Text über hellem Hintergrund nicht ganz verschwindet. */
+export const UNTINTED_ALPHA = 0.08;
 
 const round3 = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
 
@@ -109,6 +115,7 @@ export function themeVars(theme: Theme): Record<string, string> {
 export function surfaceAlpha(theme: Theme, glass: boolean): number {
   if (theme.reduceTransparency) return 0.97;
   if (!glass) return 0.94;
+  if (!theme.tinted) return UNTINTED_ALPHA;
   const strength = Math.min(1, Math.max(0, theme.strength));
   return round3(theme.variant === "clear" ? 0.28 + strength * 0.5 : 0.55 + strength * 0.4);
 }

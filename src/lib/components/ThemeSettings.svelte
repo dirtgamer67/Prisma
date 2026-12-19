@@ -49,9 +49,10 @@
   </div>
 
   <h2>Glas</h2>
+  <SettingToggle label="Tönung" hint="Aus: Dock und Panels ohne Farbe, nur das Glas" checked={theme.tinted} onchange={(tinted) => change({ tinted })} />
   <div class="field">
-    <span>Tönung</span>
-    <input type="color" value={theme.tint} oninput={(event) => change({ tint: event.currentTarget.value })} />
+    <span>Farbe</span>
+    <input type="color" value={theme.tint} disabled={!theme.tinted} oninput={(event) => change({ tint: event.currentTarget.value })} />
   </div>
   <div class="field">
     <span>Unschärfe</span>
@@ -60,7 +61,7 @@
   </div>
   <div class="field">
     <span>Farbe deckt</span>
-    <input type="range" min="0" max="1" step="0.01" value={theme.strength} oninput={(event) => change({ strength: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
+    <input type="range" min="0" max="1" step="0.01" value={theme.strength} disabled={!theme.tinted} oninput={(event) => change({ strength: Number(event.currentTarget.value) })} onchange={() => send.flush()} />
     <span class="value">{Math.round(theme.strength * 100)} %</span>
   </div>
   <div class="field">

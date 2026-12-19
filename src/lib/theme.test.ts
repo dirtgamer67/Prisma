@@ -31,6 +31,14 @@ describe("Liquid Glass", () => {
     expect(surfaceAlpha({ ...DEFAULT_THEME, reduceTransparency: true }, true)).toBe(0.97);
   });
 
+  it("Tönung aus: Dock und Panels fast farblos, ohne Glas trotzdem lesbar", () => {
+    const vars = themeVars({ ...DEFAULT_THEME, tinted: false });
+    expect(vars["--glass-tint"]).toBe("rgba(24, 24, 32, 0.08)");
+    expect(vars["--panel-bg"]).toBe(vars["--glass-tint"]);
+    expect(surfaceAlpha({ ...DEFAULT_THEME, tinted: false }, false)).toBe(0.94);
+    expect(surfaceAlpha({ ...DEFAULT_THEME, tinted: false, reduceTransparency: true }, true)).toBe(0.97);
+  });
+
   it("Schalter, Unschärfe und Ecken wirken auf die Variablen", () => {
     const vars = themeVars(DEFAULT_THEME);
     expect(vars["--panel-radius"]).toBe("18px");
