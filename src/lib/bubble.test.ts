@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubbleIn, bubbleOut, frameCss, RISE_PX, spring } from "./bubble";
+import { bubbleIn, bubbleOut, frameCss, PULL_PX, RISE_PX, riseIn, spring } from "./bubble";
 
 describe("Blasen-Übergang", () => {
   it("Feder startet bei 0, endet genau bei 1 und schwingt dazwischen über 1", () => {
@@ -17,6 +17,13 @@ describe("Blasen-Übergang", () => {
     expect(start.y).toBe(RISE_PX);
     expect(start.opacity).toBe(0);
     expect(bubbleIn(1)).toEqual({ scaleX: 1, scaleY: 1, y: 0, opacity: 1 });
+  });
+
+  it("wird über das Ziel hinausgezogen und kommt ohne Sprung zur Ruhe", () => {
+    const ys = Array.from({ length: 201 }, (_, i) => riseIn(i / 200));
+    expect(Math.min(...ys)).toBeLessThan(-PULL_PX * 0.9);
+    for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i] - ys[i - 1])).toBeLessThan(2.5);
+    expect(Math.abs(ys[200])).toBeLessThan(0.01);
   });
 
   it("Höhe und Breite schwingen versetzt (gestreckt, dann gestaucht)", () => {

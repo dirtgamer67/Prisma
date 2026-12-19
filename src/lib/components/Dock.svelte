@@ -341,6 +341,7 @@
     onpointermove={onPointerMove}
     onpointerleave={onPointerLeave}
   >
+    <span class="glass-rim" aria-hidden="true"></span>
     <span class="leading" style:transform="translateX({-spread}px)">
       <StartButton />
       <SearchButton />

@@ -11,6 +11,9 @@ export interface GlassShapeOptions {
   origin?: string;
   /** Länge der Blasen-Animation; 0 = keine. */
   duration?: number;
+  /** Ereignis „Fenster geöffnet“ von Rust (zuverlässiger als visibilitychange, das bei
+   *  versteckten WebView-Fenstern nicht immer kommt). */
+  opened?: (callback: () => void) => Promise<() => void>;
 }
 
 const SAMPLES = 24;
@@ -25,7 +28,7 @@ function keyframes(): Keyframe[] {
   });
 }
 
-export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 520 }: GlassShapeOptions = {}) {
+export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 520, opened }: GlassShapeOptions = {}) {
   let busy = false;
   const send = () => {
     const r = node.getBoundingClientRect();
@@ -62,9 +65,17 @@ export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 
   observer.observe(node);
   // Versteckte Fenster liefern oft noch keine Größe – beim Sichtbarwerden erneut melden (und aufgehen).
   const onVisibility = () => {
-    if (document.visibilityState === "visible") pop();
+    if (document.visibilityState === "visible" && !opened) pop();
     else void send();
   };
+  // Doppelte Auslöser (Ereignis + Sichtbarkeit) kurz hintereinander nur einmal animieren.
+  let lastPop = 0;
+  const unlisten = opened?.(() => {
+    const now = performance.now();
+    if (now - lastPop < 300) return;
+    lastPop = now;
+    pop();
+  });
   const onFocus = () => {
     if (!animation || animation.playState === "finished") void send();
   };
@@ -76,6 +87,7 @@ export function glassShape(node: HTMLElement, { origin = "50% 100%", duration = 
       animation?.cancel();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
+      unlisten?.then((stop) => stop()).catch((err) => reportError("Fensterform", err));
     },
   };
 }

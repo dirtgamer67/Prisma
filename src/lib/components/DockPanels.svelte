@@ -13,6 +13,7 @@
   import TrayOverflow from "./TrayOverflow.svelte";
   import TimerAlert from "./TimerAlert.svelte";
   import VolumeBubble from "./VolumeBubble.svelte";
+  import PanelNeck from "./PanelNeck.svelte";
   import type { TimerState } from "../timerState.svelte";
 
   interface Props {
@@ -61,3 +62,5 @@
 {#if panels.visible === "mini"}
   <MiniPlayer {now} {musicMode} {lyrics} bind:element={panels.elements.mini} {onlayout} onclose={() => panels.close("mini")} />
 {/if}
+
+<PanelNeck {panels} />

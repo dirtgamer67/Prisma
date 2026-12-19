@@ -20,7 +20,29 @@ export interface BubbleFrame {
 }
 
 /** Wie weit unter der Endposition die Blase startet (am Balken). */
-export const RISE_PX = 18;
+export const RISE_PX = 26;
+
+/** Dauer Öffnen/Schließen (PanelNeck.svelte zeichnet den Hals genauso lange). */
+export const BUBBLE_IN_MS = 640;
+export const BUBBLE_OUT_MS = 340;
+
+/** Wie hoch die Blase über ihr Ziel hinausgezogen wird (dabei reißt der Hals, neck.ts). */
+export const PULL_PX = 16;
+const PULL_END = 0.7;
+
+/**
+ * Höhe über der Endposition beim Öffnen (positiv = tiefer): startet im Balken, wird hoch über
+ * das Ziel gezogen (der Hals dehnt sich und reißt), fällt zurück und wippt kurz nach.
+ */
+export function riseIn(t: number): number {
+  if (t >= 1) return 0;
+  if (t < PULL_END) return RISE_PX * Math.exp(-9 * t) - PULL_PX * Math.sin((Math.PI * t) / PULL_END);
+  // Nachwippen mit derselben Geschwindigkeit, mit der die Blase zurückfällt.
+  const speed = (PULL_PX * Math.PI) / PULL_END;
+  const w = 25;
+  const d = t - PULL_END;
+  return (speed / w) * Math.sin(w * d) * Math.exp(-10 * d);
+}
 
 /** Öffnen: t von 0 bis 1 (linear, die Federung steckt hier drin). */
 export function bubbleIn(t: number): BubbleFrame {
@@ -29,7 +51,7 @@ export function bubbleIn(t: number): BubbleFrame {
   return {
     scaleX: 0.3 + 0.7 * wide,
     scaleY: 0.2 + 0.8 * tall,
-    y: (1 - tall) * RISE_PX,
+    y: t >= 1 ? 0 : riseIn(t),
     opacity: Math.min(1, t * 5),
   };
 }
@@ -52,11 +74,11 @@ export const bubblesOff = () =>
 
 /** Svelte-Übergang: `in:bubble|global`, `out:bubble|global={{ leave: true }}`. */
 export function bubble(_node: Element, { leave = false, duration }: { leave?: boolean; duration?: number } = {}) {
-  duration ??= leave ? 190 : 560;
+  duration ??= leave ? BUBBLE_OUT_MS : BUBBLE_IN_MS;
   if (bubblesOff()) return { duration: 120, css: (t: number) => `opacity: ${t};` };
   const frame = leave ? bubbleOut : bubbleIn;
   return { duration, css: (t: number) => frameCss(frame(t)) };
 }
 
 /** So lange folgt das Glas der Bewegung (etwas länger als die längste Animation). */
-export const BUBBLE_FOLLOW_MS = 620;
+export const BUBBLE_FOLLOW_MS = 700;
