@@ -43,6 +43,25 @@ function player() {
   return document.querySelector("video");
 }
 
+/** Player-Objekt der Seite (Funktionen aufrufen ist erlaubt; nur Zahlen/Strings herauslesen). */
+function pagePlayer() {
+  return document.getElementById("movie_player")?.wrappedJSObject ?? null;
+}
+
+/** Position/Länge des laufenden Lieds – auch bei lückenloser Wiedergabe (siehe songTime.js). */
+function songTime(video) {
+  let playerPosition = null;
+  let playerDuration = null;
+  try {
+    const page = pagePlayer();
+    playerPosition = page?.getCurrentTime?.();
+    playerDuration = page?.getDuration?.();
+  } catch (err) {
+    console.warn("Prisma-Brücke: Zeit vom Player nicht gelesen", err);
+  }
+  return PrismaSongTime.pick({ playerPosition, playerDuration, videoPosition: video.currentTime, videoDuration: video.duration });
+}
+
 /** Titel, Interpret, Album: zuerst aus der Media-Session, sonst aus der Player-Leiste. */
 function metadata() {
   const meta = navigator.mediaSession && navigator.mediaSession.metadata;
@@ -81,8 +100,7 @@ function report() {
     musicVideoId: musicVideos.get(videoId) ?? null,
     nextMusicVideoId: (nextSongId && musicVideos.get(nextSongId)) ?? null,
     // Position und Uhrzeit im selben Moment messen – das Dock rechnet damit weiter.
-    positionMs: video.currentTime * 1000,
-    durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
+    ...songTime(video),
     paused: video.paused || video.ended,
     sentAtMs: Date.now(),
   });
@@ -107,6 +125,20 @@ function lookUpNextVideo() {
       if (!musicVideos.has(id)) musicVideos.set(id, null);
       nextLookup = null;
     });
+}
+
+/** Spulen im laufenden Lied: über den Player (Sekunden pro Lied), sonst direkt am <video>. */
+function seek(video, seconds) {
+  try {
+    const page = pagePlayer();
+    if (typeof page?.seekTo === "function") {
+      page.seekTo(seconds, true);
+      return;
+    }
+  } catch (err) {
+    console.warn("Prisma-Brücke: Spulen über den Player nicht möglich", err);
+  }
+  if (video) video.currentTime = seconds;
 }
 
 /** ID des laufenden Videos – auch wenn die Adresszeile keine mehr hat (siehe playingId.js). */
@@ -331,7 +363,7 @@ function onCommand(message) {
       button("shuffle")?.click();
       break;
     case "seek":
-      if (video && Number.isFinite(message.positionMs)) video.currentTime = Math.max(0, message.positionMs / 1000);
+      if (Number.isFinite(message.positionMs)) seek(video, Math.max(0, message.positionMs / 1000));
       break;
     case "repeat":
       button("repeat")?.click(); // schaltet weiter: aus → alle → eins → aus
