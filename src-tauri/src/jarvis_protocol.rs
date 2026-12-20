@@ -52,6 +52,8 @@ fn clean(value: &Value) -> Option<Value> {
 
 /// Längste getippte Frage an Jarvis.
 const MAX_QUESTION: usize = 2000;
+/// Längster Anthropic-Schlüssel (echte sind ~110 Zeichen).
+const MAX_KEY: usize = 300;
 
 /// Aktion für Jarvis als Zeile (mit Zeilenende). Nur feste Aktionen; `senden` = getippte Frage.
 pub fn action_line(action: &str, yes: Option<bool>, text: Option<&str>) -> Option<String> {
@@ -64,6 +66,15 @@ pub fn action_line(action: &str, yes: Option<bool>, text: Option<&str>) -> Optio
                 return None;
             }
             json!({ "aktion": "senden", "text": text })
+        }
+        // Anthropic-Schlüssel aus den Einstellungen (leer = entfernen). Jarvis prüft ihn und legt ihn im
+        // Windows-Tresor ab; Prisma speichert und loggt ihn nie.
+        "schluessel" => {
+            let key = text.unwrap_or("").trim();
+            if key.chars().count() > MAX_KEY || key.chars().any(char::is_whitespace) {
+                return None;
+            }
+            json!({ "aktion": "schluessel", "text": key })
         }
         _ => return None,
     };
@@ -112,5 +123,8 @@ mod tests {
         assert!(action_line("beenden", None, None).is_none());
         assert_eq!(action_line("senden", None, Some(" Wie wird das Wetter? ")).unwrap(), "{\"aktion\":\"senden\",\"text\":\"Wie wird das Wetter?\"}\n");
         assert!(action_line("senden", None, Some("   ")).is_none());
+        assert_eq!(action_line("schluessel", None, Some(" sk-ant-abc ")).unwrap(), "{\"aktion\":\"schluessel\",\"text\":\"sk-ant-abc\"}\n");
+        assert_eq!(action_line("schluessel", None, None).unwrap(), "{\"aktion\":\"schluessel\",\"text\":\"\"}\n");
+        assert!(action_line("schluessel", None, Some("zwei teile")).is_none());
     }
 }

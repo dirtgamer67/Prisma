@@ -6,6 +6,7 @@
   import { liquidLight } from "../liquidLight";
   import { createLyricsSwitch, createVideoSwitch } from "../videoSwitch.svelte";
   import SettingToggle from "./SettingToggle.svelte";
+  import JarvisKeySetting from "./JarvisKeySetting.svelte";
   import ThemeSettings from "./ThemeSettings.svelte";
 
   type Tab = "look" | "music" | "dock" | "info";
@@ -81,6 +82,9 @@
           <SettingToggle label="Echtes Glas" hint="Glas bricht den Hintergrund am Rand – Prisma fehlt dann auf Screenshots" checked={settings.realGlass} onchange={(v) => set("realGlass", v, true)} />
           <SettingToggle label="Jarvis im Dock" hint="Kugel neben der Lupe für den Sprachassistenten aus Dokumente\Jarvis" checked={settings.jarvis} onchange={(v) => set("jarvis", v, true)} />
         </div>
+        {#if settings.jarvis}
+          <JarvisKeySetting />
+        {/if}
         {#if needsRestart}
           <p class="note">Diese Änderungen gelten nach dem nächsten Start von Prisma.</p>
         {/if}

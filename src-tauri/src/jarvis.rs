@@ -172,12 +172,13 @@ pub fn jarvis_action(app: AppHandle, action: String, yes: Option<bool>, text: Op
     if !ENABLED.load(Ordering::Relaxed) {
         return Err("Jarvis ist nicht eingerichtet".into());
     }
-    let line = action_line(&action, yes, text.as_deref()).ok_or_else(|| format!("Unbekannte Jarvis-Aktion: {action}"))?;
+    let line = action_line(&action, yes, text.as_deref()).ok_or_else(|| format!("Ungültige Jarvis-Aktion oder Eingabe: {action}"))?;
     let sent = LINK.lock().ok().and_then(|mut link| link.as_mut().map(|(_, stream)| stream.write_all(line.as_bytes())));
     match sent {
         Some(Ok(())) => Ok(()),
         Some(Err(err)) => Err(format!("An Jarvis senden: {err}")).inspect_err(|e| log::error!("{e}")),
         None if action == "klick" || action == "fenster" => launch(&app),
+        None if action == "schluessel" => Err("Jarvis läuft gerade nicht – starte ihn erst über die Kugel im Dock".into()),
         None if action == "senden" => {
             launch(&app)?;
             Err("Jarvis startet gerade – gleich nochmal schicken".into())

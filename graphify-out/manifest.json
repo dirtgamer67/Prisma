@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797533336.188041,
-    "seen": 1797621849.4677186,
-    "ast_hash": "3757200362ebc59f78739e7c37040b63",
+    "mtime": 1797727298.9733973,
+    "seen": 1797728523.0166955,
+    "ast_hash": "f96b639ca5f5a65633a152ee750dc1dc",
     "semantic_hash": ""
   },
   "scripts/measure-idle.ps1": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/lib.rs": {
-    "mtime": 1797725427.9321249,
-    "seen": 1797726257.831397,
-    "ast_hash": "711d13412faaebb7cdd2c75ed630630c",
+    "mtime": 1797727379.9687612,
+    "seen": 1797728523.0166955,
+    "ast_hash": "93f83f8c7bd74de44dc2d6d5b23c01fa",
     "semantic_hash": ""
   },
   "src-tauri/src/logging.rs": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
-    "mtime": 1797725969.811134,
-    "seen": 1797726257.832439,
-    "ast_hash": "d7a78f118bb2816790ffe3d7b6974e83",
+    "mtime": 1797727441.7282722,
+    "seen": 1797728523.0166955,
+    "ast_hash": "9c435cd91041aa2a61fc1945470cf59d",
     "semantic_hash": ""
   },
   "src/lib/components/Clock.svelte": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/MusicScene.svelte": {
-    "mtime": 1797634018.4127903,
-    "seen": 1797634664.7303967,
-    "ast_hash": "fd1a151ed2dc7809b758280f9eae55bd",
+    "mtime": 1797727489.3388317,
+    "seen": 1797728523.0166955,
+    "ast_hash": "f9ef65d180cd7081eb8b8de8899d95c0",
     "semantic_hash": ""
   },
   "src/lib/components/MusicVideo.svelte": {
@@ -564,15 +564,15 @@
     "semantic_hash": ""
   },
   "vite.config.js": {
-    "mtime": 1797533235.0631618,
-    "seen": 1797621849.4677186,
-    "ast_hash": "b5107a3d034d065dc1fc3ec7c7179d16",
+    "mtime": 1797727543.8374655,
+    "seen": 1797728523.0166955,
+    "ast_hash": "5ca3e0546ec943e0028b51199919a9d9",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797726252.126642,
-    "seen": 1797726257.832439,
-    "ast_hash": "3caa0734ad89afab038a38ec9a4fda67",
+    "mtime": 1797728501.1632273,
+    "seen": 1797728523.0166955,
+    "ast_hash": "264b74f42e8ce71be42b42c2bdd760cc",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "extension/firefox/README.md": {
-    "mtime": 1797601175.8695533,
-    "seen": 1797621849.4677186,
-    "ast_hash": "b87265322d7059e064865b080a4ebfb8",
+    "mtime": 1797727298.9739914,
+    "seen": 1797728523.0166955,
+    "ast_hash": "582ec004872005284afe142b149fa5f1",
     "semantic_hash": ""
   },
   "src/app.html": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/SettingsWindow.svelte": {
-    "mtime": 1797724756.118585,
-    "seen": 1797724995.3316422,
-    "ast_hash": "953034634cb4ce7d67927cd0bf8f3d4e",
+    "mtime": 1797726919.5362816,
+    "seen": 1797728523.0166955,
+    "ast_hash": "e0014570c197e0bb73bffb4a1baf832c",
     "semantic_hash": ""
   },
   "src/lib/components/ThemeSettings.svelte": {
@@ -1422,15 +1422,15 @@
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis.rs": {
-    "mtime": 1797725969.799562,
-    "seen": 1797726257.831397,
-    "ast_hash": "61672b90e68dda1044614818163b45b8",
+    "mtime": 1797726928.0396187,
+    "seen": 1797728523.0166955,
+    "ast_hash": "525b8d52c435036bd7e2c87b980910bb",
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis_protocol.rs": {
-    "mtime": 1797725969.7750702,
-    "seen": 1797726257.831397,
-    "ast_hash": "e48910c864b6e78b3eb51c02f75a9dd0",
+    "mtime": 1797726919.5186906,
+    "seen": 1797728523.0166955,
+    "ast_hash": "b376cd024e49b6b367d1abac0fb1a08e",
     "semantic_hash": ""
   },
   "src/lib/components/JarvisButton.svelte": {
@@ -1463,10 +1463,34 @@
     "ast_hash": "a939255530c83b91c7d539648b685ef8",
     "semantic_hash": ""
   },
+  "src-tauri/src/video_search.rs": {
+    "mtime": 1797727370.1070328,
+    "seen": 1797728523.0166955,
+    "ast_hash": "3b3e0dfd7f605310073ebc50e3932568",
+    "semantic_hash": ""
+  },
+  "src/lib/components/JarvisKeySetting.svelte": {
+    "mtime": 1797726945.596778,
+    "seen": 1797728523.0166955,
+    "ast_hash": "9bb1fc74d3293a608c02e1ce69bed819",
+    "semantic_hash": ""
+  },
+  "src/lib/musicVideoLookup.test.ts": {
+    "mtime": 1797727454.1056151,
+    "seen": 1797728523.0166955,
+    "ast_hash": "640f7e8e599c657d8c31ec4196ea5eb2",
+    "semantic_hash": ""
+  },
+  "src/lib/musicVideoLookup.ts": {
+    "mtime": 1797727527.0468414,
+    "seen": 1797728523.0166955,
+    "ast_hash": "cec65c8e8aa95207ee87a831a3c651c2",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1797533336.1956062,
-    "seen": 1797621849.4677186,
-    "ast_hash": "a5f5e196db4fd85c7229415576a0f2d5",
+    "mtime": 1797727281.9093077,
+    "seen": 1797728523.0166955,
+    "ast_hash": "97d01c821b0d9f70aa36f72912f45690",
     "semantic_hash": ""
   }
 }

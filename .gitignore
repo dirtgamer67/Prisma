@@ -17,6 +17,9 @@ vite.config.ts.timestamp-*
 *.pem
 *.key
 
+# --- Signierte Firefox-Erweiterung (npm run sign-extension) ---
+/extension/dist/
+
 # --- Logs ---
 *.log
 logs/

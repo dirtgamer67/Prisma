@@ -19,9 +19,32 @@ Damit laufen Fortschrittsbalken und Songtext exakt mit – und später (Etappe 4
 auf **Neu laden** klicken und den YT-Music-Tab neu laden.
 
 Temporäre Add-ons verschwinden, wenn Firefox neu startet – dann Schritt 1–3 wiederholen.
-Dauerhaft geht es nur mit einer Signatur von Mozilla (kostenlos, braucht ein Konto auf
-addons.mozilla.org: „Eigene Erweiterung, nicht gelistet“ hochladen) oder mit
-Firefox Developer Edition.
+
+## Dauerhaft einbauen (signieren)
+
+Firefox installiert dauerhaft nur Erweiterungen mit Mozillas Signatur. Die gibt es kostenlos und
+„nicht gelistet“ – die Erweiterung erscheint nicht im Add-on-Shop, nur wer die Datei bekommt,
+kann sie installieren (praktisch zum Weitergeben an Freunde).
+
+**Einmalig:**
+1. Auf https://addons.mozilla.org mit einem Mozilla-Konto anmelden (oder eins anlegen).
+2. Unter https://addons.mozilla.org/developers/addon/api/key/ „Neue Zugangsdaten erzeugen“.
+   Du bekommst einen **JWT-Aussteller** (`user:…`) und ein **JWT-Geheimnis**.
+   Beides ist wie ein Passwort: nicht weitergeben, nicht in Dateien im Projekt speichern.
+
+**Signieren** (PowerShell im Prisma-Ordner, die zwei Werte nur für dieses Fenster setzen):
+
+```
+$env:WEB_EXT_API_KEY = "user:…"
+$env:WEB_EXT_API_SECRET = "…"
+npm run sign-extension
+```
+
+Nach ein paar Minuten liegt die signierte Datei in `extension/dist/` (`….xpi`). Die Datei auf
+ein Firefox-Fenster ziehen → „Hinzufügen“. Sie bleibt nach jedem Neustart installiert.
+
+**Bei jeder Änderung** an der Erweiterung vorher `"version"` in `manifest.json` erhöhen
+(z. B. 0.1.0 → 0.1.1) – Mozilla signiert jede Version nur einmal.
 
 ## Prüfen
 

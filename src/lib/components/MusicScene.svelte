@@ -12,6 +12,7 @@
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
   import { playSceneIntro, playSceneOutro, type IntroLayers } from "$lib/sceneIntro";
   import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
+  import { findMusicVideo } from "$lib/musicVideoLookup";
   import SceneVideos from "./SceneVideos.svelte";
   import SceneClock from "./SceneClock.svelte";
   import SceneLyrics from "./SceneLyrics.svelte";
@@ -28,7 +29,22 @@
   const active = $derived(musicMode.enabled && !gameMode && media !== null);
   /** Fenster sichtbar – bleibt während der Schluss-Animation noch an, damit Video/Cover mit ausblenden. */
   let visible = $state(false);
-  const videoId = $derived(visible && !gameMode ? (media?.musicVideoId ?? null) : null);
+  // Musik aus anderen Apps (Spotify, Apple Music …): Video selbst suchen. YT Music liefert es über die Erweiterung.
+  const EXTENSION = "firefox-extension";
+  const trackKey = $derived(media ? `${media.artist}\u0000${media.title}` : "");
+  let found = $state<{ key: string; id: string | null } | null>(null);
+  $effect(() => {
+    if (!visible || !media || media.musicVideoId || media.source === EXTENSION) return;
+    const key = trackKey;
+    const track = { title: media.title, artist: media.artist, durationMs: media.durationMs };
+    findMusicVideo(track, api.searchMusicVideos)
+      .then((id) => (found = { key, id }))
+      .catch((err) => api.reportError("Musikvideo suchen", err));
+  });
+  const ownVideo = $derived(found?.key === trackKey ? found.id : null);
+  /** Medien-Stand fürs Video: mit selbst gefundener Video-ID, damit es synchron mitläuft. */
+  const videoMedia = $derived(media && !media.musicVideoId && ownVideo ? { ...media, musicVideoId: ownVideo } : media);
+  const videoId = $derived(visible && !gameMode ? (videoMedia?.musicVideoId ?? null) : null);
   const nextVideoId = $derived(videoId ? (media?.nextMusicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
   // Für Text (Uhr): dunkle Cover-Farben aufhellen, sonst ist die Uhr kaum lesbar.
@@ -99,7 +115,7 @@
       {/key}
     {/if}
 
-    <SceneVideos {media} {videoId} {nextVideoId} onshowing={(showing) => (videoShowing = showing)} />
+    <SceneVideos media={videoMedia} {videoId} {nextVideoId} onshowing={(showing) => (videoShowing = showing)} />
 
     <div class="shade" class:video={videoShowing}></div>
     <div class="top-shade"></div>

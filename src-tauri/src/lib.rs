@@ -21,6 +21,7 @@ pub mod guard;
 mod apps_folder;
 mod jarvis;
 mod jarvis_protocol;
+mod video_search;
 mod icons;
 mod logging;
 mod neck_glass;
@@ -143,6 +144,7 @@ pub fn run() {
             search_commands::search_web,
             jarvis::jarvis_status,
             jarvis::jarvis_action,
+            video_search::search_music_videos,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));

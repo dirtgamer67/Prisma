@@ -250,7 +250,7 @@ export interface JarvisStatus {
   available: boolean;
   connected: boolean;
 }
-export type JarvisAction = "klick" | "doppelklick" | "fenster" | "stopp" | "antwort" | "senden";
+export type JarvisAction = "klick" | "doppelklick" | "fenster" | "stopp" | "antwort" | "senden" | "schluessel";
 export const jarvisStatus = () => invoke<JarvisStatus>("jarvis_status");
 /** Klick startet Jarvis, falls er nicht läuft; `yes` nur bei „antwort“. */
 export const jarvisAction = (action: JarvisAction, yes: boolean | null = null, text: string | null = null) =>
@@ -261,3 +261,7 @@ export function onJarvisEvent(callback: (event: { name: string; args: unknown[] 
 export function onJarvisConnected(callback: (connected: boolean) => void): Promise<UnlistenFn> {
   return listen<boolean>("jarvis-connected", (event) => callback(event.payload));
 }
+
+/** Videos bei YT Music suchen (für Musik aus anderen Apps, siehe musicVideoLookup.ts). */
+export const searchMusicVideos = (query: string) =>
+  invoke<import("./musicVideoLookup").RawCandidate[]>("search_music_videos", { query });
