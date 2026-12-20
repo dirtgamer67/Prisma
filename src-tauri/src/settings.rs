@@ -50,13 +50,15 @@ pub struct Settings {
     /// Echtes Glas: Bildschirm mitlesen und das Glas selbst zeichnen (hyperglass/). Prisma ist
     /// dann auf Screenshots/Aufnahmen nicht zu sehen. Gilt nach einem Neustart.
     pub real_glass: bool,
+    /// Jarvis (Sprachassistent in Dokumente\Jarvis) als Kugel im Dock, siehe jarvis.rs. Gilt nach Neustart.
+    pub jarvis: bool,
     /// Optik des Docks (siehe theme.rs).
     pub theme: crate::theme::Theme,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true, visualizer: true, real_glass: true, theme: crate::theme::Theme::default() }
+        Self { version: SETTINGS_VERSION, pinned: Vec::new(), replace_taskbar: true, reserve_dock_space: false, lyrics: true, music_video: true, show_lyrics: true, lyrics_offsets: BTreeMap::new(), tray_icons: true, visualizer: true, real_glass: true, jarvis: true, theme: crate::theme::Theme::default() }
     }
 }
 

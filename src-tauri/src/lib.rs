@@ -19,6 +19,8 @@ mod glass_theme;
 mod hyperglass;
 pub mod guard;
 mod apps_folder;
+mod jarvis;
+mod jarvis_protocol;
 mod icons;
 mod logging;
 mod neck_glass;
@@ -139,6 +141,8 @@ pub fn run() {
             start_commands::power_action,
             search_commands::open_search_result,
             search_commands::search_web,
+            jarvis::jarvis_status,
+            jarvis::jarvis_action,
         ])
         .setup(move |app| {
             log::info!("Prisma startet (Version {})", env!("CARGO_PKG_VERSION"));
@@ -148,6 +152,7 @@ pub fn run() {
             let reserve_space = settings.reserve_dock_space;
             let tray_icons = settings.tray_icons;
             let visualizer = settings.visualizer;
+            let jarvis_enabled = settings.jarvis;
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 running: running.clone(),
@@ -184,6 +189,7 @@ pub fn run() {
             if let Err(err) = wallpaper::create(app.handle()) {
                 log::error!("Musikvideo-Ebene: {err}");
             }
+            jarvis::start(app.handle(), jarvis_enabled); // Kugel im Dock, falls Jarvis installiert ist
             apps_folder::refresh_in_background(); // „Alle Apps“ vorlesen: erste Suche ohne Wartezeit
             if let Err(err) = search_window::create(app.handle()) {
                 log::error!("Schnellsuche: {err}");

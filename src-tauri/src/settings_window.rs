@@ -20,6 +20,7 @@ pub struct AppSettings {
     reserve_dock_space: bool,
     tray_icons: bool,
     real_glass: bool,
+    jarvis: bool,
 }
 
 /// `async`: Ein Fenster mit WebView in einem synchronen Befehl zu erzeugen, blockiert unter
@@ -66,6 +67,7 @@ pub fn get_app_settings(state: State<'_, AppState>) -> AppSettings {
         reserve_dock_space: s.reserve_dock_space,
         tray_icons: s.tray_icons,
         real_glass: s.real_glass,
+        jarvis: s.jarvis,
     }
 }
 
@@ -81,6 +83,7 @@ pub fn set_app_setting(app: AppHandle, key: String, value: bool, state: State<'_
             "reserveDockSpace" => &mut s.reserve_dock_space,
             "trayIcons" => &mut s.tray_icons,
             "realGlass" => &mut s.real_glass,
+            "jarvis" => &mut s.jarvis,
             other => return Err(format!("Unbekannte Einstellung: {other}")),
         };
         *slot = value;

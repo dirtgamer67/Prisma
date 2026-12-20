@@ -5,7 +5,7 @@ import * as api from "./api";
 import type { BarRect } from "./types";
 import { clippedRect } from "./morph";
 
-export type PanelName = "control" | "mini" | "tray" | "menu" | "alarm" | "volume";
+export type PanelName = "control" | "mini" | "tray" | "menu" | "alarm" | "volume" | "jarvis";
 /** Ansicht, mit der das Kontrollzentrum aufgehen soll (Klick auf Uhr = Kalender, Timer-Pille = Timer). */
 export type ControlView = "calendar" | "timer" | null;
 
@@ -24,6 +24,8 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
   let controlRight = $state(12);
   /** Mitte des Pfeils „^“ – darüber steht der Tray-Überlauf. */
   let trayCenter = $state(0);
+  /** Mitte der Jarvis-Kugel – darüber steht ihr Panel. */
+  let jarvisCenter = $state(0);
   /** Glas-Menü: für welches Dock-Icon (Pfad) und über welcher Stelle. */
   let menuPath = $state<string | null>(null);
   let menuAnchor = $state(0);
@@ -67,6 +69,15 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     },
     get trayCenter() {
       return trayCenter;
+    },
+    get jarvisCenter() {
+      return jarvisCenter;
+    },
+    /** Jarvis-Panel öffnen – aber kein anderes offenes Panel verdrängen (Jarvis meldet sich von selbst). */
+    openJarvis(centerX: number) {
+      if (open !== null && open !== "jarvis") return;
+      jarvisCenter = centerX;
+      open = "jarvis";
     },
     get menuPath() {
       return menuPath;
@@ -131,7 +142,7 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
       // Alle Panels zählen, solange sie im DOM sind (auch beim Einfahren), mit ihrer Endgröße ohne
       // die Ausfahr-Bewegung (offset* ignoriert transform) – sonst bekäme Rust beim Öffnen ein
       // kleineres Rechteck, schnitte den Rand ab und legte das Glas (panel_glass.rs) daneben.
-      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume]) {
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume, elements.jarvis]) {
         if (el) rects.push({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
       }
       return rects;
@@ -139,7 +150,7 @@ export function createDockPanels({ blocked, hasMedia }: Options) {
     /** Panels, wie sie gerade zu sehen sind – mit Blasen-Bewegung (getBoundingClientRect beachtet transform). */
     visibleRects(): BarRect[] {
       const rects: BarRect[] = [];
-      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume]) {
+      for (const el of [elements.mini, elements.control, elements.tray, elements.menu, elements.alarm, elements.volume, elements.jarvis]) {
         if (!el) continue;
         const r = clippedRect(el); // sichtbare Form während des Glas-Morphs
         if (r.width > 1 && r.height > 1) rects.push(r);

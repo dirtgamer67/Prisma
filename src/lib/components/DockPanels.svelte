@@ -14,6 +14,8 @@
   import TimerAlert from "./TimerAlert.svelte";
   import VolumeBubble from "./VolumeBubble.svelte";
   import PanelNeck from "./PanelNeck.svelte";
+  import JarvisPanel from "./JarvisPanel.svelte";
+  import type { Jarvis } from "../jarvisState.svelte";
   import type { TimerState } from "../timerState.svelte";
 
   interface Props {
@@ -26,9 +28,10 @@
     /** Glas-Menü: Icon, für das es offen ist, samt Bild und Einträgen. */
     menu: { item: DockItem; icon: string | undefined; entries: MenuEntry[] } | null;
     timer: TimerState;
+    jarvis: Jarvis;
     onlayout: () => void;
   }
-  let { panels, control, tray, now, musicMode, lyrics, menu, timer, onlayout }: Props = $props();
+  let { panels, control, tray, now, musicMode, lyrics, menu, timer, jarvis, onlayout }: Props = $props();
 </script>
 
 {#if panels.visible === "control"}
@@ -61,6 +64,10 @@
 
 {#if panels.visible === "mini"}
   <MiniPlayer {now} {musicMode} {lyrics} bind:element={panels.elements.mini} {onlayout} onclose={() => panels.close("mini")} />
+{/if}
+
+{#if panels.visible === "jarvis"}
+  <JarvisPanel {jarvis} centerX={panels.jarvisCenter} bind:element={panels.elements.jarvis} {onlayout} onclose={() => panels.close("jarvis")} />
 {/if}
 
 <PanelNeck {panels} />

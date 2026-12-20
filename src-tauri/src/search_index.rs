@@ -120,6 +120,11 @@ fn walk(dir: &Path, depth: usize, visit: &mut dyn FnMut(&Path) -> bool) -> bool 
     true
 }
 
+/// Ordner „Dokumente“ (auch wenn er z. B. nach OneDrive verschoben ist).
+pub fn documents_dir() -> Option<PathBuf> {
+    known_folder(&FOLDERID_Documents)
+}
+
 fn known_folder(id: &GUID) -> Option<PathBuf> {
     // SAFETY: id zeigt auf eine gültige GUID; der Text wird nach dem Kopieren freigegeben.
     unsafe {

@@ -159,6 +159,7 @@ export interface AppSettings {
   reserveDockSpace: boolean;
   trayIcons: boolean;
   realGlass: boolean;
+  jarvis: boolean;
 }
 export const openSettingsWindow = () => invoke<void>("open_settings_window");
 export const closeSettingsWindow = () => invoke<void>("close_settings_window");
@@ -241,4 +242,21 @@ export function onTimerChanged(callback: (info: TimerInfo) => void): Promise<Unl
 /** Timer abgelaufen (Länge in ms). */
 export function onTimerDone(callback: (durationMs: number) => void): Promise<UnlistenFn> {
   return listen<number>("timer-done", (event) => callback(event.payload));
+}
+
+// --- Jarvis (Sprachassistent, eigenes Python-Programm, siehe src-tauri/src/jarvis.rs) ---
+export interface JarvisStatus {
+  /** Jarvis ist installiert (Dokumente\Jarvis) und im Dock eingeschaltet. */
+  available: boolean;
+  connected: boolean;
+}
+export type JarvisAction = "klick" | "doppelklick" | "fenster" | "stopp" | "antwort";
+export const jarvisStatus = () => invoke<JarvisStatus>("jarvis_status");
+/** Klick startet Jarvis, falls er nicht läuft; `yes` nur bei „antwort“. */
+export const jarvisAction = (action: JarvisAction, yes: boolean | null = null) => invoke<void>("jarvis_action", { action, yes });
+export function onJarvisEvent(callback: (event: { name: string; args: unknown[] }) => void): Promise<UnlistenFn> {
+  return listen<{ name: string; args: unknown[] }>("jarvis-event", (event) => callback(event.payload));
+}
+export function onJarvisConnected(callback: (connected: boolean) => void): Promise<UnlistenFn> {
+  return listen<boolean>("jarvis-connected", (event) => callback(event.payload));
 }

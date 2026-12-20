@@ -29,6 +29,8 @@
   import PreviewPanel from "./PreviewPanel.svelte";
   import StartButton from "./StartButton.svelte";
   import SearchButton from "./SearchButton.svelte";
+  import JarvisButton from "./JarvisButton.svelte";
+  import { createJarvis } from "../jarvisState.svelte";
 
   /** So lange bleibt der klickbare Bereich nach dem Verlassen groß (Icons schrumpfen noch). */
   const SHRINK_DELAY_MS = 220;
@@ -119,6 +121,7 @@
   });
   // Kontrollzentrum, Mini-Player, Tray-Überlauf – immer höchstens eins offen.
   const panels = createDockPanels({ blocked: () => previewItem !== null, hasMedia: () => now.media !== null });
+  const jarvis = createJarvis(); // Sprachassistent: Kugel + Panel, nur wenn Jarvis installiert ist
 
   // Fehlende Icons nachladen (jedes nur einmal).
   const requested = new Set<string>();
@@ -329,7 +332,7 @@
   />
 {/if}
 
-<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} {menu} {timer} onlayout={sendLayout} />
+<DockPanels {panels} {control} {tray} {now} {musicMode} {lyrics} {menu} {timer} {jarvis} onlayout={sendLayout} />
 
 <div class="dock">
   <div
@@ -356,6 +359,9 @@
     <span class="leading" style:transform="translateX({-spread}px)">
       <StartButton />
       <SearchButton />
+      {#if jarvis.available}
+        <JarvisButton {jarvis} onopen={panels.openJarvis} />
+      {/if}
       <span class="divider"></span>
     </span>
     {#each items as item, i (normalizePath(item.path))}
