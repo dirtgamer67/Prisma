@@ -171,6 +171,7 @@ pub fn run() {
             if real_glass {
                 hyperglass::start(&theme);
             }
+            jarvis::start(app.handle(), jarvis_enabled); // vor den Docks: Kugel im Dock, falls Jarvis installiert ist
             docks::setup(app.handle(), replace_taskbar, reserve_space).inspect_err(|e| log::error!("Dock-Fenster: {e}"))?;
             window_tracker::start(app.handle().clone(), running.clone());
             timer::start(app.handle().clone());
@@ -189,7 +190,6 @@ pub fn run() {
             if let Err(err) = wallpaper::create(app.handle()) {
                 log::error!("Musikvideo-Ebene: {err}");
             }
-            jarvis::start(app.handle(), jarvis_enabled); // Kugel im Dock, falls Jarvis installiert ist
             apps_folder::refresh_in_background(); // „Alle Apps“ vorlesen: erste Suche ohne Wartezeit
             if let Err(err) = search_window::create(app.handle()) {
                 log::error!("Schnellsuche: {err}");

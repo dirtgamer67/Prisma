@@ -158,9 +158,12 @@ fn connected() -> bool {
     LINK.lock().map(|link| link.is_some()).unwrap_or(false)
 }
 
+/// Nicht vom Start-Zeitpunkt abhängig: Das Dock fragt oft, bevor `start` gelaufen ist – dann
+/// stünde dort für immer „nicht da“. Darum direkt aus Einstellung + Ordner.
 #[tauri::command]
-pub fn jarvis_status() -> JarvisStatus {
-    JarvisStatus { available: ENABLED.load(Ordering::Relaxed), connected: connected() }
+pub fn jarvis_status(state: tauri::State<'_, crate::state::AppState>) -> JarvisStatus {
+    let enabled = crate::state::lock(&state.settings, "Einstellungen").jarvis;
+    JarvisStatus { available: enabled && installed(), connected: connected() }
 }
 
 /// Aktion von der Kugel im Dock. Läuft Jarvis nicht, starten Klick und „Fenster“ ihn.
