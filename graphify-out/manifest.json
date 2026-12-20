@@ -258,9 +258,9 @@
     "semantic_hash": ""
   },
   "src-tauri/tauri.conf.json": {
-    "mtime": 1797541898.8581483,
-    "seen": 1797621849.4677186,
-    "ast_hash": "9e796527e894b5c71c816da8c7e25ab0",
+    "mtime": 1797792006.148301,
+    "seen": 1797792328.6062086,
+    "ast_hash": "b937daec892a2a0bd6ce3d1ddd225b51",
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797774057.5206752,
-    "seen": 1797774246.8626602,
-    "ast_hash": "5c7c6c94091014ade01394193785aa17",
+    "mtime": 1797792322.0527098,
+    "seen": 1797792328.6062086,
+    "ast_hash": "98fac4dad1ca6ed42595fc17997fd7e1",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -1488,9 +1488,9 @@
     "semantic_hash": ""
   },
   "packaging/installieren.ps1": {
-    "mtime": 1797773265.155327,
-    "seen": 1797773529.549572,
-    "ast_hash": "e3bc5c1e3a4d2440c37f414c0db9f5f9",
+    "mtime": 1797777114.398,
+    "seen": 1797792328.6062086,
+    "ast_hash": "93999e597d05978f6665d34cf7b7ab4a",
     "semantic_hash": ""
   },
   "scripts/make-package.ps1": {
