@@ -88,64 +88,68 @@
   .jarvis:hover {
     background: rgba(255, 255, 255, 0.12);
   }
-  /* Glaskugel: heller Kern in Jarvis' Farbe, Glanz oben links, Leuchten nach außen. */
+  /* Glaskugel: heller Kern in Jarvis' Farbe, Glanz oben links. Leuchten = eigene Ebene (::before),
+     die nur Durchsichtigkeit und Größe ändert – das erledigt die Grafikkarte ohne Neumalen.
+     (Animierte Schatten/Filter malten das Dock 60×/s neu → alles ruckelte.) Ruhig = keine Animation. */
   .orb {
+    position: relative;
     width: 22px;
     height: 22px;
     border-radius: 50%;
     background:
       radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85) 0 9%, transparent 30%),
       radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--jarvis-color) 55%, white) 0%, var(--jarvis-color) 45%, color-mix(in srgb, var(--jarvis-color) 35%, black) 100%);
-    box-shadow:
-      inset 0 -2px 4px rgb(0 0 0 / 0.35),
-      0 0 calc(6px + var(--jarvis-level) * 14px) color-mix(in srgb, var(--jarvis-color) 70%, transparent);
-    scale: calc(1 + var(--jarvis-level) * 0.22);
-    transition: scale 0.07s linear, box-shadow 0.07s linear, filter 0.3s ease, opacity 0.3s ease;
+    box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.35);
+    transform: scale(calc(1 + var(--jarvis-level) * 0.22));
+    transition: transform 0.07s linear, opacity 0.3s ease;
+  }
+  .orb::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    z-index: -1;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--jarvis-color) 65%, transparent) 0%, transparent 68%);
+    opacity: calc(0.45 + var(--jarvis-level) * 0.55);
+    transition: opacity 0.07s linear;
   }
   /* Aus: matt und ohne Leuchten – ein Klick startet ihn. */
   .off .orb {
-    filter: saturate(0.2) brightness(0.75);
-    opacity: 0.75;
-    box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.35);
+    opacity: 0.55;
   }
-  .z-bereit .orb {
-    animation: breathe 3.6s ease-in-out infinite;
+  .off .orb::before {
+    opacity: 0;
   }
-  .z-startet .orb {
-    animation: breathe 1.2s ease-in-out infinite;
+  .z-startet .orb::before {
+    animation: glow 1.2s ease-in-out infinite;
   }
   .z-denkt .orb {
-    animation: think 1.1s linear infinite;
+    animation: think 1.1s ease-in-out infinite;
   }
   .z-stumm .orb {
-    filter: saturate(0.35);
+    opacity: 0.7;
   }
   .z-fehler .orb {
     --jarvis-color: #f05252;
   }
-  @keyframes breathe {
+  @keyframes glow {
     50% {
-      filter: brightness(1.18);
-      box-shadow:
-        inset 0 -2px 4px rgb(0 0 0 / 0.35),
-        0 0 12px color-mix(in srgb, var(--jarvis-color) 70%, transparent);
+      opacity: 1;
     }
   }
   @keyframes think {
     0%,
     100% {
-      scale: 0.92;
-      filter: brightness(1);
+      transform: scale(0.92);
     }
     50% {
-      scale: 1.08;
-      filter: brightness(1.35);
+      transform: scale(1.08);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .orb {
+    .orb,
+    .orb::before {
       animation: none !important;
-      scale: 1;
     }
   }
 </style>

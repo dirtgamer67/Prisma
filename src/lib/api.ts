@@ -250,10 +250,11 @@ export interface JarvisStatus {
   available: boolean;
   connected: boolean;
 }
-export type JarvisAction = "klick" | "doppelklick" | "fenster" | "stopp" | "antwort";
+export type JarvisAction = "klick" | "doppelklick" | "fenster" | "stopp" | "antwort" | "senden";
 export const jarvisStatus = () => invoke<JarvisStatus>("jarvis_status");
 /** Klick startet Jarvis, falls er nicht läuft; `yes` nur bei „antwort“. */
-export const jarvisAction = (action: JarvisAction, yes: boolean | null = null) => invoke<void>("jarvis_action", { action, yes });
+export const jarvisAction = (action: JarvisAction, yes: boolean | null = null, text: string | null = null) =>
+  invoke<void>("jarvis_action", { action, yes, text });
 export function onJarvisEvent(callback: (event: { name: string; args: unknown[] }) => void): Promise<UnlistenFn> {
   return listen<{ name: string; args: unknown[] }>("jarvis-event", (event) => callback(event.payload));
 }

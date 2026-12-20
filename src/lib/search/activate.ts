@@ -9,6 +9,9 @@ export async function activate(result: SearchResult | undefined): Promise<void> 
     if (result.kind === "answer") {
       await navigator.clipboard.writeText(result.copy);
       await api.hidePopups();
+    } else if (result.kind === "jarvis") {
+      await api.hidePopups();
+      await api.jarvisAction("senden", null, result.text);
     } else if (result.kind === "web") {
       await api.searchWeb(result.query);
     } else {

@@ -50,11 +50,21 @@ fn clean(value: &Value) -> Option<Value> {
     }
 }
 
-/// Aktion für Jarvis als Zeile (mit Zeilenende). Nur feste Aktionen.
-pub fn action_line(action: &str, yes: Option<bool>) -> Option<String> {
+/// Längste getippte Frage an Jarvis.
+const MAX_QUESTION: usize = 2000;
+
+/// Aktion für Jarvis als Zeile (mit Zeilenende). Nur feste Aktionen; `senden` = getippte Frage.
+pub fn action_line(action: &str, yes: Option<bool>, text: Option<&str>) -> Option<String> {
     let message = match action {
         "klick" | "doppelklick" | "fenster" | "stopp" => json!({ "aktion": action }),
         "antwort" => json!({ "aktion": "antwort", "ja": yes? }),
+        "senden" => {
+            let text: String = text?.trim().chars().take(MAX_QUESTION).collect();
+            if text.is_empty() {
+                return None;
+            }
+            json!({ "aktion": "senden", "text": text })
+        }
         _ => return None,
     };
     Some(format!("{message}\n"))
@@ -96,9 +106,11 @@ mod tests {
 
     #[test]
     fn nur_feste_aktionen() {
-        assert_eq!(action_line("klick", None).unwrap(), "{\"aktion\":\"klick\"}\n");
-        assert_eq!(action_line("antwort", Some(true)).unwrap(), "{\"aktion\":\"antwort\",\"ja\":true}\n");
-        assert!(action_line("antwort", None).is_none());
-        assert!(action_line("beenden", None).is_none());
+        assert_eq!(action_line("klick", None, None).unwrap(), "{\"aktion\":\"klick\"}\n");
+        assert_eq!(action_line("antwort", Some(true), None).unwrap(), "{\"aktion\":\"antwort\",\"ja\":true}\n");
+        assert!(action_line("antwort", None, None).is_none());
+        assert!(action_line("beenden", None, None).is_none());
+        assert_eq!(action_line("senden", None, Some(" Wie wird das Wetter? ")).unwrap(), "{\"aktion\":\"senden\",\"text\":\"Wie wird das Wetter?\"}\n");
+        assert!(action_line("senden", None, Some("   ")).is_none());
     }
 }

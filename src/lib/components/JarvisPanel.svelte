@@ -2,6 +2,7 @@
   // Glas-Panel über der Jarvis-Kugel: was er gerade tut, was er verstanden hat, seine Antwort und
   // Rückfragen mit Ja/Nein. Ist die Antwort fertig und Jarvis wieder ruhig, geht es nach einer Weile
   // von selbst zu (nicht, solange die Maus darüber ist).
+  import { reportError, toggleSearch } from "../api";
   import { bubble } from "../bubble";
   import { liquidLight } from "../liquidLight";
   import type { Jarvis } from "../jarvisState.svelte";
@@ -68,6 +69,7 @@
     {#if busy}
       <button class="lg-chip small" onclick={() => jarvis.act("stopp")}>Stopp</button>
     {/if}
+    <button class="lg-chip small" title="Jarvis schreiben (Schnellsuche, Alt+Leertaste)" onclick={() => toggleSearch().catch((err) => reportError("Suche öffnen", err))}>Schreiben</button>
     <button class="lg-chip small" title="Jarvis-Fenster zeigen/verstecken" onclick={() => jarvis.act("fenster")}>Fenster</button>
   </header>
 
@@ -79,6 +81,8 @@
     <div class="answer" bind:this={answerBox}>{view.antwort}</div>
   {:else if !jarvis.connected && view.zustand !== "startet"}
     <p class="hint">Jarvis läuft gerade nicht. Klick auf die Kugel startet ihn.</p>
+  {:else if !view.du}
+    <p class="hint">Sag „Jarvis“ – oder schreib ihm: Alt+Leertaste, Frage tippen, Enter.</p>
   {/if}
 
   {#if view.frage}
@@ -131,21 +135,19 @@
     background:
       radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85) 0 9%, transparent 30%),
       radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--jarvis-color) 55%, white), var(--jarvis-color) 45%, color-mix(in srgb, var(--jarvis-color) 35%, black));
-    box-shadow: 0 0 calc(5px + var(--jarvis-level) * 12px) color-mix(in srgb, var(--jarvis-color) 70%, transparent);
-    scale: calc(1 + var(--jarvis-level) * 0.3);
-    transition: scale 0.07s linear;
+    /* nur transform/opacity animieren (siehe JarvisButton) */
+    transform: scale(calc(1 + var(--jarvis-level) * 0.3));
+    transition: transform 0.07s linear;
   }
   .orb.off {
-    filter: saturate(0.2) brightness(0.75);
-    box-shadow: none;
+    opacity: 0.55;
   }
   .orb.z-denkt {
-    animation: think 1.1s linear infinite;
+    animation: think 1.1s ease-in-out infinite;
   }
   @keyframes think {
     50% {
-      scale: 1.15;
-      filter: brightness(1.35);
+      transform: scale(1.15);
     }
   }
   button {

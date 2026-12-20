@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/lib.rs": {
-    "mtime": 1797724440.5580225,
-    "seen": 1797724995.3316422,
-    "ast_hash": "e2860a18859f54c50885786662a76535",
+    "mtime": 1797725427.9321249,
+    "seen": 1797726257.831397,
+    "ast_hash": "711d13412faaebb7cdd2c75ed630630c",
     "semantic_hash": ""
   },
   "src-tauri/src/logging.rs": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "src/lib/api.ts": {
-    "mtime": 1797724756.1179929,
-    "seen": 1797724995.3316422,
-    "ast_hash": "9107ff733e2f9ae5034355e8597aef21",
+    "mtime": 1797725969.811134,
+    "seen": 1797726257.832439,
+    "ast_hash": "d7a78f118bb2816790ffe3d7b6974e83",
     "semantic_hash": ""
   },
   "src/lib/components/Clock.svelte": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797724989.0005398,
-    "seen": 1797724995.3316422,
-    "ast_hash": "2f064345012e03c9488db506333aa46b",
+    "mtime": 1797726252.126642,
+    "seen": 1797726257.832439,
+    "ast_hash": "3caa0734ad89afab038a38ec9a4fda67",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -822,9 +822,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/SearchPanel.svelte": {
-    "mtime": 1797676284.3323905,
-    "seen": 1797678090.7830412,
-    "ast_hash": "f7050a7021380f715a07ee6859305f50",
+    "mtime": 1797726026.0007975,
+    "seen": 1797726257.832439,
+    "ast_hash": "bd5d82a6ae7906657abc5cd4149d1eed",
     "semantic_hash": ""
   },
   "src/lib/search/calc.ts": {
@@ -840,15 +840,15 @@
     "semantic_hash": ""
   },
   "src/lib/search/results.ts": {
-    "mtime": 1797723772.6396747,
-    "seen": 1797723967.520273,
-    "ast_hash": "73e4f914f20910c7be34aa4719ee6424",
+    "mtime": 1797726000.0920668,
+    "seen": 1797726257.832439,
+    "ast_hash": "1f6ba04d75da24d158d6fe9dd3106361",
     "semantic_hash": ""
   },
   "src/lib/search/search.test.ts": {
-    "mtime": 1797723781.62024,
-    "seen": 1797723967.520273,
-    "ast_hash": "efbb5f4e3249a3dd2867dd1edd2bd050",
+    "mtime": 1797726026.2075272,
+    "seen": 1797726257.832439,
+    "ast_hash": "27781810a3dcc7b434f6c2ecfddb45e1",
     "semantic_hash": ""
   },
   "src/lib/search/units.ts": {
@@ -924,21 +924,21 @@
     "semantic_hash": ""
   },
   "src/lib/components/SearchResults.svelte": {
-    "mtime": 1797691405.9658327,
-    "seen": 1797692552.605325,
-    "ast_hash": "835ef26af1a09e40935785861783a6d2",
+    "mtime": 1797726000.104645,
+    "seen": 1797726257.832439,
+    "ast_hash": "3f1f18e8843392e38f9ad7823e06cc07",
     "semantic_hash": ""
   },
   "src/lib/components/StartMenu.svelte": {
-    "mtime": 1797691406.002434,
-    "seen": 1797692552.605325,
-    "ast_hash": "d25ef9dc2ba6c4c14e0f4bdda4db342f",
+    "mtime": 1797726026.000246,
+    "seen": 1797726257.832439,
+    "ast_hash": "4b8d439827e4e7800e1d3522ac517603",
     "semantic_hash": ""
   },
   "src/lib/search/activate.ts": {
-    "mtime": 1797631043.6552918,
-    "seen": 1797631686.7473044,
-    "ast_hash": "98842cfbe3a9096b9459aaf6d2abe8c2",
+    "mtime": 1797726000.0925698,
+    "seen": 1797726257.832439,
+    "ast_hash": "024a6cd22ce971baa806fb08e056ce01",
     "semantic_hash": ""
   },
   "src/lib/startMenu.test.ts": {
@@ -1422,27 +1422,27 @@
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis.rs": {
-    "mtime": 1797724421.1378317,
-    "seen": 1797724995.3316422,
-    "ast_hash": "8201a900084ecf45c1281cd7b2ecc0b7",
+    "mtime": 1797725969.799562,
+    "seen": 1797726257.831397,
+    "ast_hash": "61672b90e68dda1044614818163b45b8",
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis_protocol.rs": {
-    "mtime": 1797724345.3602016,
-    "seen": 1797724995.3316422,
-    "ast_hash": "5d7eadb8af1eaec8d5aad4142a5effa3",
+    "mtime": 1797725969.7750702,
+    "seen": 1797726257.831397,
+    "ast_hash": "e48910c864b6e78b3eb51c02f75a9dd0",
     "semantic_hash": ""
   },
   "src/lib/components/JarvisButton.svelte": {
-    "mtime": 1797724665.588812,
-    "seen": 1797724995.3316422,
-    "ast_hash": "bf8788914104b188ec15a23ee106dab2",
+    "mtime": 1797725940.6422708,
+    "seen": 1797726257.832439,
+    "ast_hash": "1826f4b15020f68fec25740cd4f0fb90",
     "semantic_hash": ""
   },
   "src/lib/components/JarvisPanel.svelte": {
-    "mtime": 1797724738.585346,
-    "seen": 1797724995.3316422,
-    "ast_hash": "7ce769f195ad8ae19ff7b4c90dbaf43a",
+    "mtime": 1797726026.1659267,
+    "seen": 1797726257.832439,
+    "ast_hash": "940479b28181c19081ca7fd3f3942064",
     "semantic_hash": ""
   },
   "src/lib/jarvisEvents.test.ts": {

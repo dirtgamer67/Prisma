@@ -7,7 +7,14 @@ import type { SearchEntry } from "../types";
 export type SearchResult =
   | { kind: "answer"; title: string; subtitle: string; copy: string }
   | { kind: "app" | "file"; title: string; subtitle: string; path: string }
-  | { kind: "web"; title: string; subtitle: string; query: string };
+  | { kind: "web"; title: string; subtitle: string; query: string }
+  | { kind: "jarvis"; title: string; subtitle: string; text: string };
+
+/** „Jarvis, …“ / „jarvis …“ am Anfang: die Frage ohne Anrede (sonst null). */
+export function jarvisQuestion(query: string): string | null {
+  const match = /^jarvis[\s,:]+(.+)$/i.exec(query.trim());
+  return match ? match[1].trim() : null;
+}
 
 export const MAX_APPS = 6;
 export const MAX_FILES = 5;
@@ -17,10 +24,14 @@ export function isGame(path: string): boolean {
   return /steam:\/\/rungameid\/|com\.epicgames\.launcher:\/\/apps\//i.test(path);
 }
 
-export function buildResults(query: string, entries: SearchEntry[]): SearchResult[] {
+export function buildResults(query: string, entries: SearchEntry[], jarvis = false): SearchResult[] {
   const q = query.trim();
   if (!q) return [];
   const results: SearchResult[] = [];
+  // Jarvis (Sprachassistent) fragen: mit „Jarvis, …“ ganz oben, sonst vor der Websuche.
+  const addressed = jarvis ? jarvisQuestion(q) : null;
+  const ask = (text: string): SearchResult => ({ kind: "jarvis", title: `„${text}“ an Jarvis schicken`, subtitle: "Jarvis antwortet im Dock", text });
+  if (addressed) results.push(ask(addressed));
 
   const conversion = convert(q);
   const number = conversion ? null : calculate(q);
@@ -40,6 +51,7 @@ export function buildResults(query: string, entries: SearchEntry[]): SearchResul
   for (const file of best(files, q, (e) => e.name, MAX_FILES)) {
     results.push({ kind: "file", title: file.name, subtitle: file.folder ?? "Datei", path: file.path });
   }
+  if (jarvis && !addressed) results.push(ask(q));
   results.push({ kind: "web", title: `„${q}“ im Web suchen`, subtitle: "Google im Standard-Browser", query: q });
   return results;
 }

@@ -37,6 +37,8 @@
             <img src={icons[result.path]} alt="" />
           {:else if result.kind === "answer"}
             =
+          {:else if result.kind === "jarvis"}
+            <span class="jarvis-orb"></span>
           {:else if result.kind === "web"}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
@@ -55,6 +57,15 @@
 </ul>
 
 <style>
+  .jarvis-orb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85) 0 9%, transparent 30%),
+      radial-gradient(circle at 50% 55%, #a5f3fc, #22d3ee 45%, #0e5560);
+    box-shadow: 0 0 8px rgb(34 211 238 / 0.6);
+  }
   ul {
     margin: 0;
     padding: 6px;

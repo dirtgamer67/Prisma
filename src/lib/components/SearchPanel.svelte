@@ -15,7 +15,9 @@
   let selected = $state(0);
   let input: HTMLInputElement;
 
-  const results = $derived(buildResults(query, entries));
+  /** Jarvis installiert und im Dock an? Dann gibt es „An Jarvis schicken“. */
+  let jarvisOn = $state(false);
+  const results = $derived(buildResults(query, entries, jarvisOn));
   $effect(() => {
     // Neue Suche → wieder das erste Ergebnis wählen
     void query;
@@ -27,6 +29,10 @@
       .searchEntries()
       .then((list) => (entries = list))
       .catch((err) => api.reportError("Suchliste laden", err));
+    api
+      .jarvisStatus()
+      .then((status) => (jarvisOn = status.available))
+      .catch((err) => api.reportError("Jarvis-Status", err));
   }
 
   onMount(() => {

@@ -94,3 +94,12 @@ describe("Apps und Spiele aus „Alle Apps“", () => {
     expect(results.map((r) => r.kind)).toEqual(["app", "file", "web"]);
   });
 });
+
+describe("Jarvis in der Suche", () => {
+  it("„Jarvis, …“ steht ganz oben, sonst vor der Websuche; ohne Jarvis gar nicht", () => {
+    expect(buildResults("Jarvis, wie wird das Wetter", [], true)[0]).toMatchObject({ kind: "jarvis", text: "wie wird das Wetter" });
+    const kinds = buildResults("wetter morgen", [], true).map((r) => r.kind);
+    expect(kinds.slice(-2)).toEqual(["jarvis", "web"]);
+    expect(buildResults("wetter morgen", []).some((r) => r.kind === "jarvis")).toBe(false);
+  });
+});

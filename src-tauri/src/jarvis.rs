@@ -168,16 +168,20 @@ pub fn jarvis_status(state: tauri::State<'_, crate::state::AppState>) -> JarvisS
 
 /// Aktion von der Kugel im Dock. Läuft Jarvis nicht, starten Klick und „Fenster“ ihn.
 #[tauri::command]
-pub fn jarvis_action(app: AppHandle, action: String, yes: Option<bool>) -> Result<(), String> {
+pub fn jarvis_action(app: AppHandle, action: String, yes: Option<bool>, text: Option<String>) -> Result<(), String> {
     if !ENABLED.load(Ordering::Relaxed) {
         return Err("Jarvis ist nicht eingerichtet".into());
     }
-    let line = action_line(&action, yes).ok_or_else(|| format!("Unbekannte Jarvis-Aktion: {action}"))?;
+    let line = action_line(&action, yes, text.as_deref()).ok_or_else(|| format!("Unbekannte Jarvis-Aktion: {action}"))?;
     let sent = LINK.lock().ok().and_then(|mut link| link.as_mut().map(|(_, stream)| stream.write_all(line.as_bytes())));
     match sent {
         Some(Ok(())) => Ok(()),
         Some(Err(err)) => Err(format!("An Jarvis senden: {err}")).inspect_err(|e| log::error!("{e}")),
         None if action == "klick" || action == "fenster" => launch(&app),
+        None if action == "senden" => {
+            launch(&app)?;
+            Err("Jarvis startet gerade – gleich nochmal schicken".into())
+        }
         None => Ok(()), // nichts zu stoppen oder zu beantworten
     }
 }
