@@ -1,4 +1,4 @@
-﻿PRISMA – Glas-Dock für Windows 11
+PRISMA – Glas-Dock für Windows 11
 =================================
 
 Installieren
@@ -20,6 +20,8 @@ Gut zu wissen
   Schreiben: Alt + Leertaste, Frage tippen, „An Jarvis schicken“.
   Klügere Antworten mit eigenem Claude-Schlüssel: Einstellungen → Dock (kostet ein paar Cent
   pro Frage, Schlüssel von platform.claude.com).
-- Musik: Spotify, Apple Music usw. erkennt Prisma von selbst. Für YouTube Music in Firefox
-  gibt es eine Erweiterung (Ordner „Firefox-Erweiterung“).
+- Musik: Spotify, Apple Music usw. erkennt Prisma von selbst (Musikvideo, Songtext, Verlauf).
+  Für YouTube Music im Browser gibt es eine Erweiterung mit Warteschlange und genauen Songtexten:
+  Firefox → Ordner „Firefox-Erweiterung“; Chrome/Edge/Opera/Brave → Ordner „Chrome-Edge-Erweiterung“
+  (Erweiterungen-Seite → Entwicklermodus an → „Entpackte Erweiterung laden“ → diesen Ordner).
 - Deinstallieren: Windows-Einstellungen → Apps → Prisma.

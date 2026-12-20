@@ -1,7 +1,7 @@
 //! Lokaler WebSocket-Server für die Prisma-Firefox-Erweiterung (extension/firefox).
 //!
 //! - lauscht nur auf 127.0.0.1 → aus dem Netzwerk nicht erreichbar
-//! - nimmt nur Verbindungen von Firefox-Erweiterungen an (Origin `moz-extension://`),
+//! - nimmt nur Verbindungen unserer Browser-Erweiterung an (Origin `moz-extension://` bzw. feste `chrome-extension://`-ID),
 //!   damit keine Webseite sich mit dem Dock verbinden kann
 //! - Erweiterung → Dock: genaue Position aus YT Music; Dock → Erweiterung: Play/Pause/Weiter
 //!
@@ -153,12 +153,17 @@ fn send(message: &serde_json::Value) -> Result<(), String> {
             Err(err) => log::warn!("Befehl an die Erweiterung: {err}"),
         }
     }
-    if sent { Ok(()) } else { Err("Firefox-Erweiterung ist nicht verbunden".into()) }
+    if sent { Ok(()) } else { Err("Browser-Erweiterung ist nicht verbunden".into()) }
 }
 
-/// Nur Firefox-Erweiterungen dürfen sich verbinden.
+/// ID der Chromium-Fassung (Chrome, Edge, Opera, Brave) – fest durch den Schlüssel in
+/// extension/chromium/manifest.json. Andere Chromium-Erweiterungen dürfen nicht.
+const CHROMIUM_EXTENSION: &str = "chrome-extension://fnajhplkkhhihpkhhopcdofjiicnfjph";
+
+/// Nur unsere Browser-Erweiterung darf sich verbinden (Firefox vergibt pro Installation eine
+/// zufällige ID, deshalb dort jede `moz-extension://`; Webseiten können den Origin nicht fälschen).
 pub fn is_allowed_origin(origin: &str) -> bool {
-    origin.starts_with("moz-extension://")
+    origin.starts_with("moz-extension://") || origin == CHROMIUM_EXTENSION
 }
 
 fn accept(stream: TcpStream, notify: Notify) {
@@ -258,8 +263,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_firefox_extensions_may_connect() {
+    fn only_our_browser_extension_may_connect() {
         assert!(is_allowed_origin("moz-extension://1234-abcd"));
+        assert!(is_allowed_origin("chrome-extension://fnajhplkkhhihpkhhopcdofjiicnfjph"));
+        assert!(!is_allowed_origin("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        assert!(!is_allowed_origin("chrome-extension://fnajhplkkhhihpkhhopcdofjiicnfjphx"));
         assert!(!is_allowed_origin("https://evil.example"));
         assert!(!is_allowed_origin("https://music.youtube.com"));
         assert!(!is_allowed_origin(""));

@@ -1,4 +1,4 @@
-# Prisma – YT-Music-Brücke (Firefox)
+# Prisma – YT-Music-Brücke (Firefox, Chrome, Edge, Opera, Brave)
 
 Meldet Titel, Interpret und die **genaue Position** von YouTube Music an das Prisma-Dock.
 Damit laufen Fortschrittsbalken und Songtext exakt mit – und später (Etappe 4) das Musikvideo.
@@ -46,6 +46,18 @@ ein Firefox-Fenster ziehen → „Hinzufügen“. Sie bleibt nach jedem Neustart
 **Bei jeder Änderung** an der Erweiterung vorher `"version"` in `manifest.json` erhöhen
 (z. B. 0.1.0 → 0.1.1) – Mozilla signiert jede Version nur einmal.
 
+## Chrome, Edge, Opera, Brave (dauerhaft, ohne Signieren)
+
+Gleicher Code, dazu `extension/chromium/` (Manifest V3 und `pageWorld.js`).
+
+1. `npm run build-chromium` → fertiger Ordner `extension/dist/chromium/` (im Paket: „Chrome-Edge-Erweiterung“).
+2. Im Browser die Erweiterungen-Seite öffnen (`chrome://extensions`, `edge://extensions`, `opera://extensions`, `brave://extensions`).
+3. „Entwicklermodus“ einschalten → „Entpackte Erweiterung laden“ → den Ordner wählen.
+
+Bleibt nach jedem Browser-Neustart drin (Ordner nicht löschen). Der feste Schlüssel im Manifest
+sorgt für immer dieselbe Erweiterungs-ID `fnajhplkkhhihpkhhopcdofjiicnfjph` – nur diese lässt das
+Dock zu (`bridge.rs`). Nach Änderungen am Code: neu bauen und auf der Erweiterungen-Seite „Neu laden“.
+
 ## Prüfen
 
 ```
@@ -57,5 +69,6 @@ npx web-ext lint --source-dir extension/firefox
 | Datei | Aufgabe |
 | --- | --- |
 | `content.js` | liest auf music.youtube.com das `<video>`-Element: 4× pro Sekunde beim Abspielen, sofort bei Play/Pause/Spulen; holt pro Lied den Songtext von YT Music |
+| `pageAccess.js` | Zugriff auf Player, Warteschlange und Einstellungen der Seite – Firefox über `wrappedJSObject`, Chromium über `pageWorld.js` (Anfrage als Attribut am eigenen Element, Ereignis läuft synchron) |
 | `background.js` | hält die WebSocket-Verbindung zum Dock, nur solange ein YT-Music-Tab offen ist; liefert Stand und Songtext nach, wenn das Dock neu startet |
 | `manifest.json` | Rechte: keine besonderen – nur das Skript auf music.youtube.com |

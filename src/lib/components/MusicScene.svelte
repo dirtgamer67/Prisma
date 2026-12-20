@@ -12,7 +12,8 @@
   import { accentCss, createNowPlaying } from "$lib/nowPlaying.svelte";
   import { playSceneIntro, playSceneOutro, type IntroLayers } from "$lib/sceneIntro";
   import { createLyricsSwitch, createVideoSwitch } from "$lib/videoSwitch.svelte";
-  import { findMusicVideo } from "$lib/musicVideoLookup";
+  import { findMusicVideos } from "$lib/musicVideoLookup";
+  import { firstWorking, videoFailed } from "$lib/videoFailures.svelte";
   import SceneVideos from "./SceneVideos.svelte";
   import SceneClock from "./SceneClock.svelte";
   import SceneLyrics from "./SceneLyrics.svelte";
@@ -29,21 +30,32 @@
   const active = $derived(musicMode.enabled && !gameMode && media !== null);
   /** Fenster sichtbar – bleibt während der Schluss-Animation noch an, damit Video/Cover mit ausblenden. */
   let visible = $state(false);
-  // Musik aus anderen Apps (Spotify, Apple Music …): Video selbst suchen. YT Music liefert es über die Erweiterung.
+  // Musik aus anderen Apps (Spotify, Apple Music …): Video selbst suchen. YT Music liefert es über die Erweiterung –
+  // nur wenn YouTube deren Video nicht einbetten lässt (Fehler 150), sucht der Musik-Modus selbst Ersatz.
   const EXTENSION = "firefox-extension";
   const trackKey = $derived(media ? `${media.artist}\u0000${media.title}` : "");
-  let found = $state<{ key: string; id: string | null } | null>(null);
+  const givenVideo = $derived(media?.musicVideoId && !videoFailed(media.musicVideoId) ? media.musicVideoId : null);
+  const needsSearch = $derived(!!media && !givenVideo && (media.source !== EXTENSION || !!media.musicVideoId));
+  let found = $state<{ key: string; ids: string[] } | null>(null);
+  let searching = ""; // Lied, dessen Suche gerade läuft (Medien-Meldungen kommen oft – nicht doppelt suchen)
   $effect(() => {
-    if (!visible || !media || media.musicVideoId || media.source === EXTENSION) return;
+    if (!visible || !media || !needsSearch) return;
     const key = trackKey;
+    if (found?.key === key || searching === key) return;
+    searching = key;
     const track = { title: media.title, artist: media.artist, durationMs: media.durationMs };
-    findMusicVideo(track, api.searchMusicVideos)
-      .then((id) => (found = { key, id }))
-      .catch((err) => api.reportError("Musikvideo suchen", err));
+    findMusicVideos(track, api.searchMusicVideos)
+      .then((ids) => {
+        found = { key, ids };
+        if (ids.length === 0) api.logInfo(`Kein passendes Musikvideo für „${track.artist} – ${track.title}“ gefunden`);
+      })
+      .catch((err) => api.reportError("Musikvideo suchen", err))
+      .finally(() => searching === key && (searching = ""));
   });
-  const ownVideo = $derived(found?.key === trackKey ? found.id : null);
+  // Nach einem Einbett-Fehler rechnet firstWorking neu und nimmt das nächste passende Video.
+  const ownVideo = $derived(needsSearch && found?.key === trackKey ? firstWorking(found.ids) : null);
   /** Medien-Stand fürs Video: mit selbst gefundener Video-ID, damit es synchron mitläuft. */
-  const videoMedia = $derived(media && !media.musicVideoId && ownVideo ? { ...media, musicVideoId: ownVideo } : media);
+  const videoMedia = $derived(media && !givenVideo && ownVideo ? { ...media, musicVideoId: ownVideo } : media);
   const videoId = $derived(visible && !gameMode ? (videoMedia?.musicVideoId ?? null) : null);
   const nextVideoId = $derived(videoId ? (media?.nextMusicVideoId ?? null) : null);
   const accent = $derived(accentCss(now.accent));
@@ -126,7 +138,7 @@
   </div>
 
   <div class="layer" bind:this={layers.clock}><SceneClock /></div>
-  <div class="layer" bind:this={layers.queue}><SceneQueue playing={media?.playing ?? false} /></div>
+  <div class="layer" bind:this={layers.queue}><SceneQueue {media} /></div>
 
   <div class="layer" bind:this={layers.lyrics}>
     {#if lyrics.enabled}

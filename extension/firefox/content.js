@@ -21,7 +21,7 @@ let lastQueueCheck = 0;
 const QUEUE_CHECK_MS = 1000;
 
 function connect() {
-  port = browser.runtime.connect({ name: "ytmusic" });
+  port = (globalThis.browser ?? chrome).runtime.connect({ name: "ytmusic" });
   port.onMessage.addListener(onCommand);
   port.onDisconnect.addListener(() => (port = null));
 }
@@ -43,19 +43,13 @@ function player() {
   return document.querySelector("video");
 }
 
-/** Player-Objekt der Seite (Funktionen aufrufen ist erlaubt; nur Zahlen/Strings herauslesen). */
-function pagePlayer() {
-  return document.getElementById("movie_player")?.wrappedJSObject ?? null;
-}
-
 /** Position/Länge des laufenden Lieds – auch bei lückenloser Wiedergabe (siehe songTime.js). */
 function songTime(video) {
   let playerPosition = null;
   let playerDuration = null;
   try {
-    const page = pagePlayer();
-    playerPosition = page?.getCurrentTime?.();
-    playerDuration = page?.getDuration?.();
+    playerPosition = PrismaPage.player("getCurrentTime");
+    playerDuration = PrismaPage.player("getDuration");
   } catch (err) {
     console.warn("Prisma-Brücke: Zeit vom Player nicht gelesen", err);
   }
@@ -130,11 +124,7 @@ function lookUpNextVideo() {
 /** Spulen im laufenden Lied: über den Player (Sekunden pro Lied), sonst direkt am <video>. */
 function seek(video, seconds) {
   try {
-    const page = pagePlayer();
-    if (typeof page?.seekTo === "function") {
-      page.seekTo(seconds, true);
-      return;
-    }
+    if (PrismaPage.player("seekTo", seconds, true) !== undefined) return;
   } catch (err) {
     console.warn("Prisma-Brücke: Spulen über den Player nicht möglich", err);
   }
@@ -147,8 +137,7 @@ function playingVideoId() {
   // Während Werbung meldet der Player die ID der Werbung – dann nur Warteschlange/Adresse.
   const ad = document.querySelector("ytmusic-player-bar")?.hasAttribute("is-advertisement");
   if (!ad) try {
-    // Player-Funktion der Seite aufrufen ist erlaubt; nur einen String herauslesen.
-    const data = document.getElementById("movie_player")?.wrappedJSObject?.getVideoData?.();
+    const data = PrismaPage.player("getVideoData");
     fromPlayer = typeof data?.video_id === "string" ? data.video_id : null;
   } catch (err) {
     console.warn("Prisma-Brücke: Video-ID vom Player nicht gelesen", err);
@@ -167,16 +156,9 @@ function playingVideoId() {
   });
 }
 
-/**
- * Daten eines Warteschlangen-Eintrags als eigene Kopie. Wichtig: Objekte der Seite
- * (wrappedJSObject) dürfen keine Funktionen der Erweiterung aufrufen – schon
- * `runs.map(...)` wirft in Firefox „Permission denied“. JSON macht eine saubere Kopie.
- */
+/** Daten eines Warteschlangen-Eintrags als eigene Kopie (siehe pageAccess.js). */
 function queueData(el) {
-  const data = el.wrappedJSObject?.data ?? el.data;
-  if (!data) return null;
-  const { videoId, title, shortBylineText, longBylineText, thumbnail } = data;
-  return JSON.parse(JSON.stringify({ videoId, title, shortBylineText, longBylineText, thumbnail }));
+  return PrismaPage.queueItem(el);
 }
 
 /** Warteschlange ab dem laufenden Lied – höchstens 1×/s nachsehen, nur Änderungen senden. */
@@ -217,16 +199,14 @@ function findAll(value, key, out = []) {
 const APP_CLIENT = { clientName: "ANDROID_MUSIC", clientVersion: "7.27.52", androidSdkVersion: 34 };
 
 async function youtubeApi(endpoint, body, asClient = null) {
-  const ytcfg = window.wrappedJSObject.ytcfg; // Einstellungen der Seite (Client-Version)
   const client = {
-    clientName: ytcfg.get("INNERTUBE_CLIENT_NAME"),
-    clientVersion: ytcfg.get("INNERTUBE_CLIENT_VERSION"),
-    hl: ytcfg.get("HL"),
-    gl: ytcfg.get("GL"),
+    clientName: PrismaPage.config("INNERTUBE_CLIENT_NAME"),
+    clientVersion: PrismaPage.config("INNERTUBE_CLIENT_VERSION"),
+    hl: PrismaPage.config("HL"),
+    gl: PrismaPage.config("GL"),
     ...asClient,
   };
-  // content.fetch = Anfrage wie von der Seite selbst (gleiche Herkunft).
-  const response = await content.fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
+  const response = await PrismaPage.fetch(`https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ context: { client }, ...body }),

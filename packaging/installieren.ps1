@@ -97,8 +97,12 @@ if ($xpi) {
     Write-Host "   $($xpi.FullName)"
     Write-Host "   auf ein Firefox-Fenster ziehen und „Hinzufügen“ klicken."
 } else {
-    Write-Host "   Anleitung für die Firefox-Erweiterung: Firefox-Erweiterung\README.md"
+    Write-Host "   Firefox: Anleitung in Firefox-Erweiterung\README.md"
 }
+Write-Host "   Chrome, Edge, Opera, Brave: Erweiterungen-Seite öffnen (z. B. chrome://extensions),"
+Write-Host "   „Entwicklermodus“ an, „Entpackte Erweiterung laden“ → Ordner"
+Write-Host "   $(Join-Path $paket 'Chrome-Edge-Erweiterung')"
+Write-Host "   (Ordner danach nicht löschen – der Browser lädt sie bei jedem Start von dort.)"
 
 # ---------------------------------------------------------------- 4. Start
 Schritt "Fertig"

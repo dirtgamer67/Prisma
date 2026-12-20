@@ -1,5 +1,5 @@
 ﻿# Baut das verschickbare Prisma-Paket: release\Prisma-Paket\ und release\Prisma-Paket.zip
-# Inhalt: Prisma-Installer, Jarvis (ohne private Dateien), Firefox-Erweiterung, Einrichtungs-Skript.
+# Inhalt: Prisma-Installer, Jarvis (ohne private Dateien), Browser-Erweiterung (Firefox + Chrome/Edge), Einrichtungs-Skript.
 # Aufruf im Prisma-Ordner:  powershell -ExecutionPolicy Bypass -File scripts\make-package.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -19,7 +19,7 @@ New-Item -ItemType Directory $ziel | Out-Null
 Copy-Item $setup.FullName (Join-Path $ziel $setup.Name)
 Copy-Item (Join-Path $root "packaging\Installieren.bat"), (Join-Path $root "packaging\installieren.ps1"), (Join-Path $root "packaging\LIES MICH.txt") $ziel
 
-Write-Host "3/4 Jarvis und Firefox-Erweiterung kopieren (ohne private Dateien) …"
+Write-Host "3/4 Jarvis und Browser-Erweiterungen kopieren (ohne private Dateien) …"
 if (Test-Path (Join-Path $jarvis "jarvis.py")) {
     # Nicht mit: Einstellungen, Protokoll, Zwischenspeicher – die entstehen auf jedem PC neu.
     robocopy $jarvis (Join-Path $ziel "Jarvis") /E /NFL /NDL /NJH /NJS /NP `
@@ -33,6 +33,9 @@ $ext = Join-Path $ziel "Firefox-Erweiterung"
 robocopy (Join-Path $root "extension\firefox") $ext /E /NFL /NDL /NJH /NJS /NP | Out-Null
 Get-ChildItem (Join-Path $root "extension\dist") -Filter "*.xpi" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime | Select-Object -Last 1 | Copy-Item -Destination $ext
+node (Join-Path $root "scripts\build-chromium.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Chrome-/Edge-Erweiterung bauen fehlgeschlagen" }
+robocopy (Join-Path $root "extension\dist\chromium") (Join-Path $ziel "Chrome-Edge-Erweiterung") /E /NFL /NDL /NJH /NJS /NP | Out-Null
 
 Write-Host "4/4 ZIP packen …"
 $zip = Join-Path $root "release\Prisma-Paket.zip"

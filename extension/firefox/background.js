@@ -47,7 +47,7 @@ function sendToDock(message) {
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
 
-browser.runtime.onConnect.addListener((port) => {
+(globalThis.browser ?? chrome).runtime.onConnect.addListener((port) => {
   if (port.name !== "ytmusic") return;
   tabs.add(port);
   ensureSocket();

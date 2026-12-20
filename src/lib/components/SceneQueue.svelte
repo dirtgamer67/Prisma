@@ -1,23 +1,38 @@
 <script lang="ts">
   // „Läuft gerade“-Liste im Musik-Modus (MusicScene): laufendes Lied hervorgehoben,
-  // die nächsten darunter, nach unten immer blasser. Kommt von YT Music über die Erweiterung.
-  import { onMount } from "svelte";
+  // die nächsten darunter, nach unten immer blasser. Mit YT Music die echte Warteschlange (Erweiterung),
+  // bei anderen Apps (Spotify, Apple Music …) der Verlauf: laufendes Lied + zuletzt gespielte (playHistory.ts).
+  import { onMount, untrack } from "svelte";
   import * as api from "$lib/api";
-  import type { QueueItem } from "$lib/types";
+  import { historyItems, recordTrack, type HistoryTrack } from "$lib/playHistory";
+  import type { MediaInfo, QueueItem } from "$lib/types";
 
-  let { playing }: { playing: boolean } = $props();
-  let items = $state<QueueItem[]>([]);
+  let { media }: { media: MediaInfo | null } = $props();
+  const EXTENSION = "firefox-extension";
+  let queue = $state<QueueItem[]>([]);
+  let history = $state<HistoryTrack[]>([]);
+  // Jede Medien-Meldung prüfen; recordTrack gibt bei gleichem Lied dieselbe Liste zurück (kein Neuzeichnen).
+  $effect(() => {
+    const current = media;
+    untrack(() => {
+      const next = recordTrack(history, current);
+      if (next !== history) history = next;
+    });
+  });
+  const fromExtension = $derived(media?.source === EXTENSION && queue.length > 0);
+  const items = $derived(fromExtension ? queue : historyItems(history, media));
+  const playing = $derived(media?.playing ?? false);
 
   onMount(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     api
-      .onQueueChanged((next) => (items = next))
+      .onQueueChanged((next) => (queue = next))
       .then((fn) => (disposed ? fn() : (unlisten = fn)))
       .catch((err) => api.reportError("Warteschlange abonnieren", err));
     api
       .getQueue()
-      .then((current) => items.length === 0 && (items = current))
+      .then((current) => queue.length === 0 && (queue = current))
       .catch((err) => api.reportError("Warteschlange laden", err));
     return () => {
       disposed = true;
@@ -28,7 +43,7 @@
 
 {#if items.length > 0}
   <section class="queue" class:paused={!playing}>
-    <h2>Läuft gerade</h2>
+    <h2>{fromExtension ? "Läuft gerade" : "Zuletzt gespielt"}</h2>
     <ol>
       {#each items as item, index (item.videoId)}
         <li class:current={item.current} style:--fade={item.current ? 1 : Math.max(0.3, 0.92 - index * 0.1)}>

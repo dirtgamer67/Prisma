@@ -19,7 +19,7 @@ const API: &str = "https://music.youtube.com/youtubei/v1/search?prettyPrint=fals
 /// Suchfilter „Videos“ (wie in extension/firefox/content.js).
 const VIDEO_FILTER: &str = "EgWKAQIQAWoQEAMQBBAJEAoQBRAREBAQFQ%3D%3D";
 const CLIENT_VERSION: &str = "1.20250101.01.00";
-const MAX_CANDIDATES: usize = 5;
+const MAX_CANDIDATES: usize = 10;
 const MAX_QUERY: usize = 200;
 const MAX_CACHE: usize = 300;
 
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn skips_items_without_video_and_limits_count() {
         let mut sections = vec![json!({ "musicResponsiveListItemRenderer": { "flexColumns": [] } })];
-        sections.extend((0..8).map(|i| item(&format!("v{i}"), "MUSIC_VIDEO_TYPE_OMV", "T", "A • 1 • 3:00")));
+        sections.extend((0..MAX_CANDIDATES + 3).map(|i| item(&format!("v{i}"), "MUSIC_VIDEO_TYPE_OMV", "T", "A • 1 • 3:00")));
         let found = candidates(&json!({ "s": sections }));
         assert_eq!(found.len(), MAX_CANDIDATES);
         assert_eq!(found[0].id, "v0");

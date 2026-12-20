@@ -8,6 +8,7 @@
   import { positionAt } from "$lib/mediaClock";
   import type { MediaInfo } from "$lib/types";
   import { createDriftStats, nextSeekLead, syncStep } from "$lib/videoSync";
+  import { markVideoFailed, videoFailed } from "$lib/videoFailures.svelte";
   import {
     EMBED_ORIGIN,
     EMPTY_REPORT,
@@ -39,7 +40,6 @@
   }
   let { media, videoId, standby = false, onshowing }: Props = $props();
 
-  let failed = $state<string[]>([]); // Videos, die nicht eingebettet werden dürfen
   let src = $state<string | null>(null);
   let frame = $state<HTMLIFrameElement>();
 
@@ -61,7 +61,7 @@
     api.logInfo(`Musikvideo-Sync: Abweichung Ø ${average.toFixed(0)} ms, max ${max.toFixed(0)} ms, Vorhalt ${seekLead} s`),
   );
 
-  const wanted = $derived(videoId && !failed.includes(videoId) ? videoId : null);
+  const wanted = $derived(videoId && !videoFailed(videoId) ? videoId : null);
   const playing = $derived(media?.playing ?? false);
 
   // Anderes Lied → anderes Video (oder keins).
@@ -242,7 +242,7 @@
   function onPlayerError(code: number) {
     // 101/150: Einbetten verboten, 100: Video gelöscht/privat, 2/5: ungültig.
     api.logInfo(`Musikvideo ${loadedId} übersprungen (YouTube-Fehler ${code})`);
-    if (loadedId) failed = [...failed.slice(-50), loadedId];
+    if (loadedId) markVideoFailed(loadedId); // MusicScene nimmt dann das nächste passende Video
     stopVideo();
   }
 

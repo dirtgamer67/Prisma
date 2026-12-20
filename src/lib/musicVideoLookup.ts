@@ -18,7 +18,7 @@ interface VideoMatch {
   mainArtist(artist: string): string;
   cleanTitle(title: string): string;
   parseLength(text: string): number | null;
-  pickMusicVideo(track: Track, candidates: (RawCandidate & { durationMs: number | null })[]): string | null;
+  rankMusicVideos(track: Track, candidates: (RawCandidate & { durationMs: number | null })[]): string[];
 }
 const match = () => (globalThis as unknown as { PrismaVideoMatch: VideoMatch }).PrismaVideoMatch;
 
@@ -28,23 +28,27 @@ export function searchQuery(track: Track): string {
   return `${m.mainArtist(track.artist)} ${m.cleanTitle(track.title)}`.trim();
 }
 
-/** Passendes Video aus den Treffern (Länge steht am Ende der Zeile „Kanal • Aufrufe • 3:34“). */
-export function pickFrom(track: Track, raw: RawCandidate[]): string | null {
+/** Passende Videos aus den Treffern, bestes zuerst (Länge steht am Ende der Zeile „Kanal • Aufrufe • 3:34“). */
+export function rankFrom(track: Track, raw: RawCandidate[]): string[] {
   const m = match();
   const candidates = raw.map((c) => ({ ...c, durationMs: m.parseLength(c.byline.split("•").pop() ?? "") }));
-  return m.pickMusicVideo(track, candidates);
+  return m.rankMusicVideos(track, candidates);
 }
 
-const memo = new Map<string, string | null>();
+const memo = new Map<string, string[]>();
 const key = (track: Track) => `${track.artist}\u0000${track.title}`;
 
-/** Video-ID zum Lied (gemerkt, auch „nichts gefunden“). Fehler der Suche gehen an den Aufrufer. */
-export async function findMusicVideo(track: Track, search: (query: string) => Promise<RawCandidate[]>): Promise<string | null> {
-  if (!track.title.trim() || !track.artist.trim()) return null;
+/**
+ * Passende Video-IDs zum Lied, bestes zuerst (gemerkt, auch „nichts gefunden“ = leer).
+ * Lässt YouTube eins nicht einbetten, nimmt der Musik-Modus das nächste. Fehler der Suche gehen an den Aufrufer.
+ */
+export async function findMusicVideos(track: Track, search: (query: string) => Promise<RawCandidate[]>): Promise<string[]> {
+  if (!track.title.trim() || !track.artist.trim()) return [];
   const k = key(track);
-  if (memo.has(k)) return memo.get(k) ?? null;
-  const id = pickFrom(track, await search(searchQuery(track)));
+  const known = memo.get(k);
+  if (known) return known;
+  const ids = rankFrom(track, await search(searchQuery(track)));
   if (memo.size > 300) memo.clear();
-  memo.set(k, id);
-  return id;
+  memo.set(k, ids);
+  return ids;
 }

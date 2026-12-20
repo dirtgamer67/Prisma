@@ -73,13 +73,14 @@
    * 2. genau gleicher Titel und Länge ±3 s – auch als Nutzer-Video, wenn es vom Kanal
    *    des Interpreten kommt oder als erstes Ergebnis sehr beliebt ist (Label-Kanäle);
    * 3. offiziell vom Interpreten mit Länge ±3 s (Titel in anderer Schrift).
-   * `null`, wenn keins passt.
+   * Liefert alle passenden IDs in dieser Reihenfolge (leer, wenn keins passt) – lässt
+   * YouTube das erste nicht einbetten, kommt das nächste dran.
    * track: { title, artist, durationMs }; candidates: [{ id, type, title, byline, durationMs }]
    */
-  function pickMusicVideo(track, candidates) {
+  function rankMusicVideos(track, candidates) {
     const titles = titleKeys(track.title);
     const names = artists(track.artist).map(normalize).filter((name) => name.length >= 2);
-    if (titles.length === 0 || names.length === 0) return null;
+    if (titles.length === 0 || names.length === 0) return [];
     const channel = (c) => normalize(String(c.byline || "").split("•")[0]);
     const byArtist = (c) => {
       const ch = channel(c);
@@ -98,8 +99,14 @@
       lengthDiff(c) <= SAME_LENGTH_MS &&
       (byArtist(c) || (index === 0 && parseViews(c.byline) >= POPULAR_VIEWS));
     const byLength = (c) => official(c) && lengthDiff(c) !== null && lengthDiff(c) <= SAME_LENGTH_MS;
-    return (candidates.find(byTitle) ?? candidates.find(sameTitle) ?? candidates.find(byLength))?.id ?? null;
+    const ranked = [...candidates.filter(byTitle), ...candidates.filter(sameTitle), ...candidates.filter(byLength)];
+    return [...new Set(ranked.map((c) => c.id))];
   }
 
-  globalThis.PrismaVideoMatch = { normalize, artists, mainArtist, cleanTitle, parseLength, parseViews, pickMusicVideo };
+  /** Das beste passende Video (siehe rankMusicVideos) oder `null`. */
+  function pickMusicVideo(track, candidates) {
+    return rankMusicVideos(track, candidates)[0] ?? null;
+  }
+
+  globalThis.PrismaVideoMatch = { normalize, artists, mainArtist, cleanTitle, parseLength, parseViews, rankMusicVideos, pickMusicVideo };
 })();

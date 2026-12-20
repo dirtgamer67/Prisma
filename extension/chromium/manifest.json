@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Prisma – YT-Music-Brücke",
+  "version": "0.2.0",
+  "description": "Meldet Titel, genaue Position und Songtext von YouTube Music an das Prisma-Dock. Verbindet sich nur mit 127.0.0.1; keine Daten an Dritte.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAms8iImTvoJ5y1v0RS9M3lbyATvCxXMwzkZH7p+IL5tt2zA4FN5TvUUkLgTjsr4a1Mvs71pC3JkkUnzTCo3v+4Kve7GZxzoMxiEPGNu41pZ6EpSvlr7qfTSoxa5Eq0kmooRZIatcV4MNBC+JDQVdLXjPZHVHlW6B/KX92ravGzEJujM5bmOupmiX2VVFU49cRjbXDO0fTM8FvQyp+TnEfqNYAU7bGKyx30+RFLYYF5BTt4zHbnJy74aXD7WhaxrJm9UhEw4p179AWAbT/ibXcYb4YACEP38vKz6HueyGoxEokxHW5dl2Riw8gIVYh9EPWV04IHYGPy0fNv3M08rmUgwIDAQAB",
+  "icons": { "48": "icon.png", "128": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["pageWorld.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["pageAccess.js", "videoMatch.js", "ytLyrics.js", "queue.js", "playingId.js", "songTime.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
