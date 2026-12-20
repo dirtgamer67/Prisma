@@ -20,6 +20,9 @@ vite.config.ts.timestamp-*
 # --- Signierte Firefox-Erweiterung (npm run sign-extension) ---
 /extension/dist/
 
+# --- Verschickbares Paket (scripts/make-package.ps1) ---
+/release/
+
 # --- Logs ---
 *.log
 logs/

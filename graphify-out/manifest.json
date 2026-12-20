@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797728501.1632273,
-    "seen": 1797728523.0166955,
-    "ast_hash": "264b74f42e8ce71be42b42c2bdd760cc",
+    "mtime": 1797728951.3742568,
+    "seen": 1797728954.3675165,
+    "ast_hash": "ac49bd1b66601591ebc6435e1b7647a6",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis.rs": {
-    "mtime": 1797726928.0396187,
-    "seen": 1797728523.0166955,
-    "ast_hash": "525b8d52c435036bd7e2c87b980910bb",
+    "mtime": 1797728685.6350152,
+    "seen": 1797728954.3675165,
+    "ast_hash": "896aedc98b6e3baa91a9d087ec27be8a",
     "semantic_hash": ""
   },
   "src-tauri/src/jarvis_protocol.rs": {
@@ -1485,6 +1485,24 @@
     "mtime": 1797727527.0468414,
     "seen": 1797728523.0166955,
     "ast_hash": "cec65c8e8aa95207ee87a831a3c651c2",
+    "semantic_hash": ""
+  },
+  "packaging/installieren.ps1": {
+    "mtime": 1797728741.7501736,
+    "seen": 1797728954.3675165,
+    "ast_hash": "15831a3755bc8f35e65dddbc253d8a1a",
+    "semantic_hash": ""
+  },
+  "scripts/make-package.ps1": {
+    "mtime": 1797728769.571743,
+    "seen": 1797728954.3675165,
+    "ast_hash": "f34cc3493536e76f7bb356f38eee0ad6",
+    "semantic_hash": ""
+  },
+  "packaging/LIES MICH.txt": {
+    "mtime": 1797728769.5722466,
+    "seen": 1797728954.3675165,
+    "ast_hash": "c534bbdfce6d99545c1e2393efeeb3f0",
     "semantic_hash": ""
   },
   "package-lock.json": {

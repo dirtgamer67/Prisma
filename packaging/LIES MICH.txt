@@ -1,0 +1,25 @@
+﻿PRISMA – Glas-Dock für Windows 11
+=================================
+
+Installieren
+------------
+1. Den ganzen Ordner irgendwohin entpacken (nicht direkt aus der ZIP starten).
+2. Doppelklick auf  Installieren.bat
+   - Windows zeigt evtl. „Der Computer wurde durch Windows geschützt“ (Prisma ist nicht
+     mit einem gekauften Zertifikat signiert): „Weitere Informationen“ → „Trotzdem ausführen“.
+3. Das Skript installiert Prisma und fragt, ob auch der Sprachassistent Jarvis eingerichtet
+   werden soll. Für Jarvis installiert es – nur aus offiziellen Quellen – Python, Jarvis'
+   Python-Pakete und Ollama (das Gratis-Gehirn, ca. 5 GB Download).
+
+Gut zu wissen
+-------------
+- Prisma ersetzt die Windows-Taskleiste. Notfall-Taste: Strg + Alt + Umschalt + T
+  holt die Windows-Taskleiste sofort zurück. Beim Beenden von Prisma kommt sie auch zurück.
+- Einstellungen: Startmenü von Prisma → Zahnrad.
+- Jarvis: Kugel neben der Lupe. Klick = sprechen, Doppelklick = stopp, Rechtsklick = Fenster.
+  Schreiben: Alt + Leertaste, Frage tippen, „An Jarvis schicken“.
+  Klügere Antworten mit eigenem Claude-Schlüssel: Einstellungen → Dock (kostet ein paar Cent
+  pro Frage, Schlüssel von platform.claude.com).
+- Musik: Spotify, Apple Music usw. erkennt Prisma von selbst. Für YouTube Music in Firefox
+  gibt es eine Erweiterung (Ordner „Firefox-Erweiterung“).
+- Deinstallieren: Windows-Einstellungen → Apps → Prisma.

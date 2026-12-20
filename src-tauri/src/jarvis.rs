@@ -188,6 +188,29 @@ pub fn jarvis_action(app: AppHandle, action: String, yes: Option<bool>, text: Op
 }
 
 /// Jarvis im Hintergrund starten (ohne Konsolenfenster, sein eigenes Fenster bleibt versteckt).
+/// pythonw.exe suchen: erst im PATH, dann am Standard-Ort der Python-Installation (gleich nach der
+/// Einrichtung kennt Prismas eigener PATH ein frisch installiertes Python noch nicht).
+fn pythonw() -> std::path::PathBuf {
+    let in_path = std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+        .map(|dir| dir.join("pythonw.exe"))
+        .find(|exe| exe.is_file() && !exe.to_string_lossy().contains("WindowsApps")); // Store-Platzhalter
+    in_path
+        .or_else(|| {
+            let base = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Programs").join("Python");
+            let mut found: Vec<_> = std::fs::read_dir(base)
+                .ok()?
+                .flatten()
+                .map(|entry| entry.path().join("pythonw.exe"))
+                .filter(|exe| exe.is_file())
+                .collect();
+            found.sort(); // Python312 < Python313 → neueste zuletzt
+            found.pop()
+        })
+        .unwrap_or_else(|| "pythonw".into())
+}
+
 fn launch(app: &AppHandle) -> Result<(), String> {
     {
         let mut last = LAST_START.lock().map_err(|_| "Jarvis-Start gesperrt".to_string())?;
@@ -197,7 +220,7 @@ fn launch(app: &AppHandle) -> Result<(), String> {
         *last = Some(Instant::now());
     }
     let dir = folder().ok_or("Ordner von Jarvis nicht gefunden")?;
-    std::process::Command::new("pythonw")
+    std::process::Command::new(pythonw())
         .arg("jarvis.py")
         .arg("--prisma")
         .current_dir(&dir)
