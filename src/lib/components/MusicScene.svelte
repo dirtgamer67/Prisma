@@ -30,12 +30,11 @@
   const active = $derived(musicMode.enabled && !gameMode && media !== null);
   /** Fenster sichtbar – bleibt während der Schluss-Animation noch an, damit Video/Cover mit ausblenden. */
   let visible = $state(false);
-  // Musik aus anderen Apps (Spotify, Apple Music …): Video selbst suchen. YT Music liefert es über die Erweiterung –
-  // nur wenn YouTube deren Video nicht einbetten lässt (Fehler 150), sucht der Musik-Modus selbst Ersatz.
-  const EXTENSION = "firefox-extension";
+  // Kein (einbettbares) Video mitgeliefert – andere Apps (Spotify, Apple Music …), die Erweiterung fand keins
+  // oder YouTube sperrt ihres (Fehler 150): der Musik-Modus sucht selbst (ein Mal pro Lied, gemerkt).
   const trackKey = $derived(media ? `${media.artist}\u0000${media.title}` : "");
   const givenVideo = $derived(media?.musicVideoId && !videoFailed(media.musicVideoId) ? media.musicVideoId : null);
-  const needsSearch = $derived(!!media && !givenVideo && (media.source !== EXTENSION || !!media.musicVideoId));
+  const needsSearch = $derived(!!media && !givenVideo);
   let found = $state<{ key: string; ids: string[] } | null>(null);
   let searching = ""; // Lied, dessen Suche gerade läuft (Medien-Meldungen kommen oft – nicht doppelt suchen)
   $effect(() => {

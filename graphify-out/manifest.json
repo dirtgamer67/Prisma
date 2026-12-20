@@ -12,21 +12,21 @@
     "semantic_hash": ""
   },
   "extension/firefox/background.js": {
-    "mtime": 1797605533.6710017,
-    "seen": 1797621849.4677186,
-    "ast_hash": "8fcacfece391c7181cedecfc30dc900a",
+    "mtime": 1797773105.1431599,
+    "seen": 1797773529.549572,
+    "ast_hash": "0ff404dc12f1ca37b8a64932242add14",
     "semantic_hash": ""
   },
   "extension/firefox/content.js": {
-    "mtime": 1797645910.883525,
-    "seen": 1797645937.8727586,
-    "ast_hash": "7ee42653858f04523e31ee74c3138e01",
+    "mtime": 1797773105.142111,
+    "seen": 1797773529.549572,
+    "ast_hash": "31f7ce1f72cbb9fb14fd5c5a74e1a0f5",
     "semantic_hash": ""
   },
   "extension/firefox/manifest.json": {
-    "mtime": 1797645910.8705077,
-    "seen": 1797645937.8727586,
-    "ast_hash": "ec01efcb23396846106570a326a4c0cb",
+    "mtime": 1797773105.1437888,
+    "seen": 1797773529.549572,
+    "ast_hash": "d8fd8b4d5fb9407b3010d005841a2ffd",
     "semantic_hash": ""
   },
   "extension/firefox/playingId.js": {
@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "extension/firefox/videoMatch.js": {
-    "mtime": 1797604908.126739,
-    "seen": 1797621849.4677186,
-    "ast_hash": "539523e01bd73eb5a7abd434f746763d",
+    "mtime": 1797772905.3689861,
+    "seen": 1797773529.549572,
+    "ast_hash": "c89657d411b79b9bb3d91b34b43cc38c",
     "semantic_hash": ""
   },
   "extension/firefox/ytLyrics.js": {
@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797727298.9733973,
-    "seen": 1797728523.0166955,
-    "ast_hash": "f96b639ca5f5a65633a152ee750dc1dc",
+    "mtime": 1797773133.9198608,
+    "seen": 1797773529.549572,
+    "ast_hash": "a55bbf0d569bfeee1967f1ba4d6b7b69",
     "semantic_hash": ""
   },
   "scripts/measure-idle.ps1": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/bridge.rs": {
-    "mtime": 1797615667.5479708,
-    "seen": 1797621849.4677186,
-    "ast_hash": "5d4253f4a0190886ebd737b9eaf423bf",
+    "mtime": 1797773161.1247978,
+    "seen": 1797773529.549572,
+    "ast_hash": "e19b9670507ed7602abeb9404a4b5729",
     "semantic_hash": ""
   },
   "src-tauri/src/commands.rs": {
@@ -306,15 +306,15 @@
     "semantic_hash": ""
   },
   "src/lib/components/MusicScene.svelte": {
-    "mtime": 1797727489.3388317,
-    "seen": 1797728523.0166955,
-    "ast_hash": "f9ef65d180cd7081eb8b8de8899d95c0",
+    "mtime": 1797773018.6790018,
+    "seen": 1797773529.549572,
+    "ast_hash": "f2ea9fc0cfe51aee2c145485705d9e44",
     "semantic_hash": ""
   },
   "src/lib/components/MusicVideo.svelte": {
-    "mtime": 1797622940.3296013,
-    "seen": 1797623502.4022982,
-    "ast_hash": "47c275c2bf4a1ca4ca0d073c60c53a89",
+    "mtime": 1797772948.3607123,
+    "seen": 1797773529.549572,
+    "ast_hash": "e4cd535124917c1a4d43a2386e7f319e",
     "semantic_hash": ""
   },
   "src/lib/components/PreviewPanel.svelte": {
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/SceneQueue.svelte": {
-    "mtime": 1797639552.1883812,
-    "seen": 1797645937.8727586,
-    "ast_hash": "0d31bc176196449960a0f39bed8d87c3",
+    "mtime": 1797773036.9114344,
+    "seen": 1797773529.549572,
+    "ast_hash": "847d0c336bd6131bf6ef6a4bd29f5fe0",
     "semantic_hash": ""
   },
   "src/lib/components/StartButton.svelte": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797728951.3742568,
-    "seen": 1797728954.3675165,
-    "ast_hash": "ac49bd1b66601591ebc6435e1b7647a6",
+    "mtime": 1797773504.1682897,
+    "seen": 1797773529.549572,
+    "ast_hash": "bbeceec6736eac43e75adef76fa5a349",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "extension/firefox/README.md": {
-    "mtime": 1797727298.9739914,
-    "seen": 1797728523.0166955,
-    "ast_hash": "582ec004872005284afe142b149fa5f1",
+    "mtime": 1797773294.3064313,
+    "seen": 1797773529.549572,
+    "ast_hash": "8b4a1d73f83bc2eac0991eabed5bd794",
     "semantic_hash": ""
   },
   "src/app.html": {
@@ -1464,9 +1464,9 @@
     "semantic_hash": ""
   },
   "src-tauri/src/video_search.rs": {
-    "mtime": 1797727370.1070328,
-    "seen": 1797728523.0166955,
-    "ast_hash": "3b3e0dfd7f605310073ebc50e3932568",
+    "mtime": 1797773205.833937,
+    "seen": 1797773529.549572,
+    "ast_hash": "e37afa9b7201ee28c56861ada33f7fc2",
     "semantic_hash": ""
   },
   "src/lib/components/JarvisKeySetting.svelte": {
@@ -1476,33 +1476,81 @@
     "semantic_hash": ""
   },
   "src/lib/musicVideoLookup.test.ts": {
-    "mtime": 1797727454.1056151,
-    "seen": 1797728523.0166955,
-    "ast_hash": "640f7e8e599c657d8c31ec4196ea5eb2",
+    "mtime": 1797772934.6381953,
+    "seen": 1797773529.549572,
+    "ast_hash": "c65db4e261bfb86160f2c93496af1f3f",
     "semantic_hash": ""
   },
   "src/lib/musicVideoLookup.ts": {
-    "mtime": 1797727527.0468414,
-    "seen": 1797728523.0166955,
-    "ast_hash": "cec65c8e8aa95207ee87a831a3c651c2",
+    "mtime": 1797772921.6167028,
+    "seen": 1797773529.549572,
+    "ast_hash": "033a6134d659fa6e17bfafde364cdadd",
     "semantic_hash": ""
   },
   "packaging/installieren.ps1": {
-    "mtime": 1797728741.7501736,
-    "seen": 1797728954.3675165,
-    "ast_hash": "15831a3755bc8f35e65dddbc253d8a1a",
+    "mtime": 1797773265.155327,
+    "seen": 1797773529.549572,
+    "ast_hash": "e3bc5c1e3a4d2440c37f414c0db9f5f9",
     "semantic_hash": ""
   },
   "scripts/make-package.ps1": {
-    "mtime": 1797728769.571743,
-    "seen": 1797728954.3675165,
-    "ast_hash": "f34cc3493536e76f7bb356f38eee0ad6",
+    "mtime": 1797773265.1542983,
+    "seen": 1797773529.549572,
+    "ast_hash": "27352d632a508e7e167a3506d8fba0d9",
     "semantic_hash": ""
   },
   "packaging/LIES MICH.txt": {
-    "mtime": 1797728769.5722466,
-    "seen": 1797728954.3675165,
-    "ast_hash": "c534bbdfce6d99545c1e2393efeeb3f0",
+    "mtime": 1797773265.155327,
+    "seen": 1797773529.549572,
+    "ast_hash": "d6d0d485b8eb7cf34f5aab005e35b22e",
+    "semantic_hash": ""
+  },
+  "extension/chromium/manifest.json": {
+    "mtime": 1797773122.2588816,
+    "seen": 1797773529.549572,
+    "ast_hash": "9fd311bfe96919e851ace296f640e834",
+    "semantic_hash": ""
+  },
+  "extension/chromium/pageWorld.js": {
+    "mtime": 1797773122.2387395,
+    "seen": 1797773529.549572,
+    "ast_hash": "285a7521af65fdf3e919bb3bd13a2e0a",
+    "semantic_hash": ""
+  },
+  "extension/firefox/pageAccess.js": {
+    "mtime": 1797773105.0416217,
+    "seen": 1797773529.549572,
+    "ast_hash": "c03c7f9ba6640d9ba4bc9581fe1ddaf2",
+    "semantic_hash": ""
+  },
+  "scripts/build-chromium.mjs": {
+    "mtime": 1797773133.8356233,
+    "seen": 1797773529.549572,
+    "ast_hash": "88b994c2255bb9fab77b01f01f6f9ae0",
+    "semantic_hash": ""
+  },
+  "src/lib/playHistory.test.ts": {
+    "mtime": 1797773018.5745108,
+    "seen": 1797773529.549572,
+    "ast_hash": "63b78ed009351f6f27beb3bf9977db7d",
+    "semantic_hash": ""
+  },
+  "src/lib/playHistory.ts": {
+    "mtime": 1797772999.7823184,
+    "seen": 1797773529.549572,
+    "ast_hash": "015187050ab678804f1f38b2abfb2907",
+    "semantic_hash": ""
+  },
+  "src/lib/videoFailures.svelte.ts": {
+    "mtime": 1797772921.5121913,
+    "seen": 1797773529.549572,
+    "ast_hash": "d3e32f30012311b4a22d37e6ed640510",
+    "semantic_hash": ""
+  },
+  "src/lib/videoFailures.test.ts": {
+    "mtime": 1797772934.6612244,
+    "seen": 1797773529.549572,
+    "ast_hash": "4a10e5d0a2d80770ccd11aaa910b87d2",
     "semantic_hash": ""
   },
   "package-lock.json": {

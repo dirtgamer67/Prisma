@@ -52,6 +52,13 @@ describe("Musikvideo zum Lied finden", () => {
     expect(match.pickMusicVideo({ title: "バグチュ - Baguchu (feat. Ci flower)", artist: "Mikan", durationMs: 105_000 }, mikan)).toBe("mk");
   });
 
+  it("nimmt offizielle Videos mit längerem Intro (bis 30 s), aber keine ganz andere Fassung", () => {
+    const official = video("mv", "M@GICAL CURE! LOVE SHOT!", "SAWTOWNE • 46 Mio. Aufrufe • 3:38", 218_000);
+    const track = { title: "M@GICAL CURE! LOVE SHOT! (feat. Hatsune Miku)", artist: "SAWTOWNE, Hatsune Miku", durationMs: 201_000 };
+    expect(match.pickMusicVideo(track, [official])).toBe("mv");
+    expect(match.pickMusicVideo({ ...track, durationMs: 160_000 }, [official])).toBeNull();
+  });
+
   it("nimmt bei Titel in anderer Schrift das Video vom selben Interpreten mit gleicher Länge", () => {
     const candidates = [
       video("fan", "Superfusion (nightcore)", "CHAOS DIZZY! ☆", 150_000, UGC),

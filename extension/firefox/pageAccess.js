@@ -44,11 +44,16 @@
   }
 
   // --- Firefox: direkt über wrappedJSObject ---
+  // Wichtig: die Funktion direkt mit einzelnen Werten aufrufen (`player[method](...args)`), nie
+  // `fn.apply(player, args)` – dann müsste die Seite das Array der Erweiterung lesen („Permission denied“).
+  // Ergebnis-Objekte mit dem JSON der Seite kopieren (Objekte der Seite, siehe CLAUDE.md).
   function playerFirefox(method, args) {
     const player = document.getElementById("movie_player")?.wrappedJSObject;
-    const fn = player?.[method];
-    if (typeof fn !== "function") return undefined;
-    return copy(fn.apply(player, args) ?? null);
+    if (typeof player?.[method] !== "function") return undefined;
+    const result = player[method](...args);
+    if (result === undefined || result === null) return null;
+    if (typeof result !== "object") return result;
+    return JSON.parse(window.wrappedJSObject.JSON.stringify(result));
   }
 
   globalThis.PrismaPage = {

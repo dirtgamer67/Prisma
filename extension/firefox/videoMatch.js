@@ -5,8 +5,11 @@
 "use strict";
 
 (() => {
-  /** Längenunterschied, ab dem ein Video nicht mehr zum Lied passt (Intro, andere Fassung). */
-  const MAX_LENGTH_DIFF_MS = 15000;
+  /**
+   * Längenunterschied, ab dem ein offizielles Video mit passendem Titel nicht mehr zum Lied passt
+   * (andere Fassung). Musikvideos haben oft 15–30 s Intro/Abspann (z. B. SAWTOWNE „M@GICAL CURE!“: +17 s).
+   */
+  const MAX_LENGTH_DIFF_MS = 30000;
   /** Ohne passenden Titel (z. B. japanischer Videotitel) nur bei fast gleicher Länge. */
   const SAME_LENGTH_MS = 3000;
   /** Von YouTube als Nutzer-Video eingestuft (Fans, Cover – aber manchmal auch das Label). */
@@ -69,7 +72,7 @@
 
   /**
    * Welches Suchergebnis ist das Musikvideo? Der Reihe nach:
-   * 1. offiziell, Kanal = einer der Interpreten, Titel enthält das Lied, Länge ±15 s;
+   * 1. offiziell, Kanal = einer der Interpreten, Titel enthält das Lied, Länge ±30 s;
    * 2. genau gleicher Titel und Länge ±3 s – auch als Nutzer-Video, wenn es vom Kanal
    *    des Interpreten kommt oder als erstes Ergebnis sehr beliebt ist (Label-Kanäle);
    * 3. offiziell vom Interpreten mit Länge ±3 s (Titel in anderer Schrift).
