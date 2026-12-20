@@ -34,6 +34,24 @@ function Winget-Installieren($id, $name) {
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { throw "$name konnte nicht installiert werden (Code $LASTEXITCODE)." }  # -1978335189 = schon installiert
 }
 
+# Protokoll auf dem Desktop – bei Problemen diese Datei schicken.
+$protokoll = Join-Path ([Environment]::GetFolderPath("Desktop")) "Prisma-Installation.txt"
+try { Start-Transcript -Path $protokoll -Force | Out-Null } catch {}
+trap {
+    Write-Host ""
+    Write-Host "FEHLER: $_" -ForegroundColor Red
+    Write-Host "Das Protokoll liegt auf dem Desktop: Prisma-Installation.txt" -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch {}
+    exit 1
+}
+
+# Direkt aus der ZIP gestartet? Dann hat Windows nur dieses Skript ausgepackt, der Rest fehlt.
+if ($paket -match '\\Temp\\|\\Temporary Internet Files\\' -and -not (Test-Path (Join-Path $paket "Jarvis"))) {
+    throw "Bitte die ZIP zuerst entpacken (Rechtsklick auf die ZIP → 'Alle extrahieren') und dann Installieren.bat im entpackten Ordner starten."
+}
+# Aus dem Internet geladene Dateien sind markiert – sonst blockiert Windows Installer und Skripte.
+Get-ChildItem $paket -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+
 Write-Host "Prisma – Glas-Dock für Windows 11" -ForegroundColor White
 Write-Host "Dieses Skript installiert Prisma und auf Wunsch den Sprachassistenten Jarvis."
 
@@ -41,13 +59,16 @@ Write-Host "Dieses Skript installiert Prisma und auf Wunsch den Sprachassistente
 Schritt "1. Prisma installieren"
 $setup = Get-ChildItem $paket -Filter "Prisma*setup*.exe" | Select-Object -First 1
 if (-not $setup) { throw "Prisma-Installer fehlt im Paket." }
-Start-Process $setup.FullName -ArgumentList "/S" -Wait
+$lauf = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
+if ($lauf.ExitCode -ne 0) {
+    throw "Der Prisma-Installer brach ab (Code $($lauf.ExitCode)). Hat Windows ihn blockiert (SmartScreen / intelligente App-Steuerung)? Dann $($setup.Name) einmal per Doppelklick starten: 'Weitere Informationen' → 'Trotzdem ausführen'."
+}
 $prisma = @("$env:LOCALAPPDATA\Prisma\prisma.exe", "$env:ProgramFiles\Prisma\prisma.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($prisma) { Ok "Prisma installiert: $prisma" } else { Hinweis "Prisma-Installer ist fertig, prisma.exe aber nicht am Standard-Ort gefunden." }
 
 # ---------------------------------------------------------------- 2. Jarvis
 Schritt "2. Sprachassistent Jarvis (optional)"
-Write-Host "   Jarvis hört auf „Jarvis“, beantwortet Fragen und bedient Programme. Er denkt gratis auf diesem PC"
+Write-Host "   Jarvis hört auf 'Jarvis', beantwortet Fragen und bedient Programme. Er denkt gratis auf diesem PC"
 Write-Host "   (braucht eine Grafikkarte mit ~8 GB, lädt einmalig ca. 6 GB) – oder mit einem eigenen Claude-Schlüssel."
 if (Frage "   Jarvis mit einrichten?") {
     # Python
@@ -95,12 +116,12 @@ $xpi = Get-ChildItem (Join-Path $paket "Firefox-Erweiterung") -Filter "*.xpi" -E
 if ($xpi) {
     Write-Host "   Für genaue Songtexte und Musikvideos mit YT Music: die Datei"
     Write-Host "   $($xpi.FullName)"
-    Write-Host "   auf ein Firefox-Fenster ziehen und „Hinzufügen“ klicken."
+    Write-Host "   auf ein Firefox-Fenster ziehen und 'Hinzufügen' klicken."
 } else {
     Write-Host "   Firefox: Anleitung in Firefox-Erweiterung\README.md"
 }
 Write-Host "   Chrome, Edge, Opera, Brave: Erweiterungen-Seite öffnen (z. B. chrome://extensions),"
-Write-Host "   „Entwicklermodus“ an, „Entpackte Erweiterung laden“ → Ordner"
+Write-Host "   'Entwicklermodus' an, 'Entpackte Erweiterung laden' → Ordner"
 Write-Host "   $(Join-Path $paket 'Chrome-Edge-Erweiterung')"
 Write-Host "   (Ordner danach nicht löschen – der Browser lädt sie bei jedem Start von dort.)"
 
@@ -109,4 +130,5 @@ Schritt "Fertig"
 Write-Host "   Prisma ersetzt die Taskleiste. Notfall-Taste: Strg+Alt+Umschalt+T holt die Windows-Taskleiste zurück."
 if ($prisma -and (Frage "   Prisma jetzt starten?")) { Start-Process $prisma }
 Write-Host ""
+try { Stop-Transcript | Out-Null } catch {}
 Read-Host "Enter zum Schließen"

@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "extension/firefox/videoMatch.js": {
-    "mtime": 1797772905.3689861,
-    "seen": 1797773529.549572,
-    "ast_hash": "c89657d411b79b9bb3d91b34b43cc38c",
+    "mtime": 1797774012.9531538,
+    "seen": 1797774246.8626602,
+    "ast_hash": "434779666d65808a2ac4fe8b3159d9f8",
     "semantic_hash": ""
   },
   "extension/firefox/ytLyrics.js": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "src/lib/components/MusicScene.svelte": {
-    "mtime": 1797773018.6790018,
-    "seen": 1797773529.549572,
-    "ast_hash": "f2ea9fc0cfe51aee2c145485705d9e44",
+    "mtime": 1797774041.214886,
+    "seen": 1797774246.8626602,
+    "ast_hash": "9c1fd9563fbc93e302d66e07bf1d47ff",
     "semantic_hash": ""
   },
   "src/lib/components/MusicVideo.svelte": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "src/lib/videoMatch.test.ts": {
-    "mtime": 1797604895.914944,
-    "seen": 1797621849.4677186,
-    "ast_hash": "43396507338714a7e0b4420137cc16ea",
+    "mtime": 1797774024.4071796,
+    "seen": 1797774246.8626602,
+    "ast_hash": "9d444a278c7b0755c53e51b1458fe346",
     "semantic_hash": ""
   },
   "src/lib/videoSwitch.svelte.ts": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797773504.1682897,
-    "seen": 1797773529.549572,
-    "ast_hash": "bbeceec6736eac43e75adef76fa5a349",
+    "mtime": 1797774057.5206752,
+    "seen": 1797774246.8626602,
+    "ast_hash": "5c7c6c94091014ade01394193785aa17",
     "semantic_hash": ""
   },
   "PLAN.md": {
@@ -1518,9 +1518,9 @@
     "semantic_hash": ""
   },
   "extension/firefox/pageAccess.js": {
-    "mtime": 1797773105.0416217,
-    "seen": 1797773529.549572,
-    "ast_hash": "c03c7f9ba6640d9ba4bc9581fe1ddaf2",
+    "mtime": 1797774012.9531538,
+    "seen": 1797774246.8626602,
+    "ast_hash": "7033a591705ea737e38a6cddba118616",
     "semantic_hash": ""
   },
   "scripts/build-chromium.mjs": {

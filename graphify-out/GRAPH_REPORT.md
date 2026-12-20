@@ -1,7 +1,7 @@
 # Graph Report - Prisma  (2026-12-20)
 
 ## Corpus Check
-- 242 files · ~113,538 words
+- 242 files · ~113,702 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 2, .bat 1, .icns 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `282b934f`
+- Built from commit: `f4ad8c9b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -156,36 +156,36 @@
 3. `AppState` - 29 edges
 4. `run()` - 24 edges
 5. `svelte` - 21 edges
-6. `to_wide()` - 19 edges
+6. `Aufbau des Docks` - 19 edges
 7. `bubble()` - 19 edges
-8. `Aufbau des Docks` - 19 edges
+8. `to_wide()` - 19 edges
 9. `logged()` - 18 edges
-10. `prepare()` - 17 edges
+10. `createNowPlaying()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Code-Regeln` --references--> `reportError()`  [INFERRED]
-  CLAUDE.md → src/lib/api.ts
 - `Aufbau des Docks` --references--> `onPointerMove()`  [INFERRED]
   CLAUDE.md → src/lib/components/Dock.svelte
-- `Bekannte Grenzen` --references--> `report()`  [INFERRED]
-  CLAUDE.md → extension/firefox/content.js
+- `Code-Regeln` --references--> `reportError()`  [INFERRED]
+  CLAUDE.md → src/lib/api.ts
 - `Aufbau des Docks` --references--> `hide()`  [INFERRED]
   CLAUDE.md → src/lib/components/MusicScene.svelte
+- `Bekannte Grenzen` --references--> `report()`  [INFERRED]
+  CLAUDE.md → extension/firefox/content.js
 - `Aufbau des Docks` --references--> `clear()`  [INFERRED]
   CLAUDE.md → src/lib/components/PanelNeck.svelte
 
 ## Import Cycles
-- 1-file cycle: `src-tauri/src/search_commands.rs -> src-tauri/src/search_commands.rs`
 - 1-file cycle: `src-tauri/src/hyperglass/mod.rs -> src-tauri/src/hyperglass/mod.rs`
+- 1-file cycle: `src-tauri/src/search_commands.rs -> src-tauri/src/search_commands.rs`
 - 1-file cycle: `src-tauri/src/shortcut.rs -> src-tauri/src/shortcut.rs`
-- 2-file cycle: `src-tauri/src/dock_window.rs -> src-tauri/src/docks.rs -> src-tauri/src/dock_window.rs`
 - 2-file cycle: `src-tauri/src/hyperglass/mod.rs -> src-tauri/src/hyperglass/render.rs -> src-tauri/src/hyperglass/mod.rs`
+- 2-file cycle: `src-tauri/src/dock_window.rs -> src-tauri/src/docks.rs -> src-tauri/src/dock_window.rs`
 - 3-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/window_filter.rs -> src-tauri/src/lib.rs`
-- 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
-- 4-file cycle: `src-tauri/src/app_info.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/app_info.rs`
+- 4-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/settings.rs -> src-tauri/src/paths.rs -> src-tauri/src/lib.rs`
 - 4-file cycle: `src-tauri/src/fullscreen.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/fullscreen.rs`
+- 4-file cycle: `src-tauri/src/app_info.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/app_info.rs`
 - 5-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/win32.rs -> src-tauri/src/window_filter.rs -> src-tauri/src/lib.rs`
 - 5-file cycle: `src-tauri/src/fullscreen.rs -> src-tauri/src/monitors.rs -> src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/fullscreen.rs`
 - 5-file cycle: `src-tauri/src/lib.rs -> src-tauri/src/state.rs -> src-tauri/src/window_tracker.rs -> src-tauri/src/taskbar.rs -> src-tauri/src/monitors.rs -> src-tauri/src/lib.rs`
@@ -705,24 +705,24 @@ Cohesion: 0.40
 Nodes (4): key, open_start_menu(), tap_key(), open_start_menu()
 
 ## Knowledge Gaps
-- **28 isolated node(s):** `prisma`, `Launched`, `Focused`, `Minimized`, `Levels` (+23 more)
+- **28 isolated node(s):** `Extension`, `Properties`, `Session`, `State`, `Gone` (+23 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 977 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **14 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `svelte` connect `svelte` to `MusicVideo.svelte`, `JarvisKeySetting.svelte`, `StartMenu.svelte`, `ControlCenter.svelte`, `package.json`, `WifiList.svelte`, `SceneClock.svelte`, `Dock.svelte`, `SceneLyrics.svelte`, `MusicScene.svelte`, `SceneVideos.svelte`, `MiniPlayer.svelte`, `ControlCenter.svelte`, `controlState.svelte.ts`, `SceneQueue.svelte`, `SearchPanel.svelte`, `PreviewPanel.svelte`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
-- **What connects `prisma`, `Launched`, `Focused` to the rest of the system?**
+- **Why does `run()` connect `run` to `media.rs`, `apply`, `wallpaper.rs`, `audio_capture.rs`, `guard.rs`, `mod.rs`, `restore`, `settings.rs`, `apps_folder.rs`, `search_window.rs`, `tray_host.rs`, `jarvis.rs`, `popup_window.rs`, `network.rs`, `docks.rs`, `timer.rs`, `queue.rs`, `lib.rs`, `audio_volume.rs`, `to_raw`, `paths.rs`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+- **What connects `Extension`, `Properties`, `Session` to the rest of the system?**
   _28 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `media.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.1051693404634581 - nodes in this community are weakly interconnected._
-- **Why does `vitest` connect `vitest` to `MusicVideo.svelte`, `createDockMotion`, `package.json`, `Dock.svelte`, `MusicScene.svelte`, `MiniPlayer.svelte`, `JarvisPanel.svelte`, `glassMerge.ts`, `ThemeSettings.svelte`, `ControlCenter.svelte`, `SceneClock.svelte`, `CalendarView.svelte`, `bubble.ts`, `DockPanels.svelte`, `musicVideoLookup.ts`, `SceneLyrics.svelte`, `ytLyrics.test.ts`, `queue.test.ts`, `createGlassFollow`, `ControlCenter.svelte`, `sceneIntro.ts`, `createPreviewHover`, `neckFlow.ts`, `results.ts`, `startMenu.test.ts`, `morph.ts`, `PanelNeck.svelte`, `nowPlaying.svelte.ts`, `SceneVideos.svelte`, `SceneQueue.svelte`, `types.ts`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+- **Why does `tick()` connect `content.js` to `StartMenu.svelte`, `SceneClock.svelte`, `svelte`, `ControlCenter.svelte`, `SearchPanel.svelte`, `PreviewPanel.svelte`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `MusicVideo.svelte` be split into smaller, more focused modules?**
   _Cohesion score 0.06498015873015874 - nodes in this community are weakly interconnected._
-- **Why does `reportError()` connect `api.ts` to `JarvisKeySetting.svelte`, `Dock.svelte`, `MusicScene.svelte`, `MiniPlayer.svelte`, `JarvisPanel.svelte`, `SettingsWindow.svelte`, `ThemeSettings.svelte`, `SceneClock.svelte`, `bubble.ts`, `StartMenu.svelte`, `WifiList.svelte`, `ControlCenter.svelte`, `SearchPanel.svelte`, `glassShape`, `createDockPanels`, `nowPlaying.svelte.ts`, `createTimerState`, `SceneQueue.svelte`, `Projektplan: Prisma – eigenes Glas-Dock für Windows`, `PreviewPanel.svelte`?**
-  _High betweenness centrality (0.008) - this node is a cross-community bridge._
+- **Why does `vitest` connect `vitest` to `MusicVideo.svelte`, `createDockMotion`, `package.json`, `Dock.svelte`, `MusicScene.svelte`, `MiniPlayer.svelte`, `JarvisPanel.svelte`, `glassMerge.ts`, `ThemeSettings.svelte`, `ControlCenter.svelte`, `SceneClock.svelte`, `CalendarView.svelte`, `bubble.ts`, `DockPanels.svelte`, `musicVideoLookup.ts`, `SceneLyrics.svelte`, `ytLyrics.test.ts`, `queue.test.ts`, `createGlassFollow`, `ControlCenter.svelte`, `sceneIntro.ts`, `createPreviewHover`, `neckFlow.ts`, `results.ts`, `startMenu.test.ts`, `morph.ts`, `PanelNeck.svelte`, `nowPlaying.svelte.ts`, `SceneVideos.svelte`, `SceneQueue.svelte`, `types.ts`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `dock_window.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.11553030303030302 - nodes in this community are weakly interconnected._
