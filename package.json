@@ -16,7 +16,7 @@
     "sign-extension": "web-ext sign --source-dir extension/firefox --artifacts-dir extension/dist --channel unlisted",
     "build-chromium": "node scripts/build-chromium.mjs"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-log": "^2.10.2"

@@ -93,4 +93,6 @@ Einstellungen liegen in `%APPDATA%\prisma\settings.json`, Protokolle in `%APPDAT
 
 ## Lizenz
 
-`package.json` nennt MIT. Eine eigene Lizenzdatei fehlt noch.
+Inhaber sind [schlagii](https://github.com/slogic3d-cloud) und [dirtgamer67](https://github.com/dirtgamer67). Nur sie dürfen
+die Software verkaufen, verändern, weiterentwickeln und weitergeben. Andere dürfen sie unverändert privat benutzen.
+Genau steht es in [LICENSE](LICENSE).
